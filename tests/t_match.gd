@@ -1,0 +1,66 @@
+extends RefCounted
+var h
+
+static func play(m: MatchSim, max_ticks: int, skills := [0.75, 0.75, 0.75, 0.75], log := {}) -> int:
+	var t := 0
+	while m.ph != MatchSim.Ph.OVER and t < max_ticks:
+		var inp := []
+		for i in 4:
+			inp.append(Bot.think(m, i, skills[i]))
+		m.step(inp)
+		t += 1
+		for e in m.events:
+			if e.type == "hit":
+				log["k%d" % e.kind] = log.get("k%d" % e.kind, 0) + 1
+			elif e.type == "point":
+				log["points"] = log.get("points", 0) + 1
+				log["shots"] = log.get("shots", 0) + e.rally
+				log["max"] = maxi(log.get("max", 0), e.rally)
+				log["why%d" % e.why] = log.get("why%d" % e.why, 0) + 1
+			elif e.type == "exit" and e.smash:
+				log["exit%d" % e.kind] = log.get("exit%d" % e.kind, 0) + 1
+		m.events.clear()
+	return t
+
+func test_bots_quick() -> void:
+	bots(6)
+
+func test_bots_100() -> void:
+	bots(100)
+
+func bots(n: int) -> void:
+	var log := {}
+	var ticks := 0
+	var done := 0
+	for g in n:
+		var m := MatchSim.new(g % 4 == 3, 3, 1)
+		m.replays = false
+		m.traj = g * 1000
+		var t := play(m, 60 * 60 * 40, [0.6 + 0.1 * (g % 4), 0.7, 0.9 - 0.1 * (g % 3), 0.75], log)
+		ticks += t
+		if m.ph == MatchSim.Ph.OVER and m.sets.max() == 1:
+			done += 1
+		else:
+			h.ok(false, "match %d stuck: ph %d games %s" % [g, m.ph, m.games])
+	h.ok(done == n, "%d of %d matches finished" % [done, n])
+	var mix := ""
+	for k in T.K_NAME.size():
+		mix += "%s %d  " % [T.K_NAME[k], log.get("k%d" % k, 0)]
+	var ends := ""
+	for k in MatchSim.WHY_TXT.size():
+		if log.get("why%d" % k, 0):
+			ends += "%s %d  " % [MatchSim.WHY_TXT[k], log["why%d" % k]]
+	print("    %d matches, %d points, avg rally %.1f, longest %d, %.0f min simulated" % [n, log.points, float(log.shots) / log.points, log.max, ticks / 3600.0])
+	print("    shots: ", mix)
+	print("    ends:  ", ends, " x3 %d x4 %d" % [log.get("exit1", 0), log.get("exit2", 0)])
+
+func test_save_load_replays_identically() -> void:
+	var a := MatchSim.new()
+	play(a, 1500)
+	var snap := a.save()
+	h.ok(snap.size() == MatchSim.SIZE, "state size %d" % snap.size())
+	var b := MatchSim.new()
+	b.load(snap)
+	play(a, 2500)
+	play(b, 2500)
+	h.ok(a.save() == b.save(), "resimulated state must be bit-identical")

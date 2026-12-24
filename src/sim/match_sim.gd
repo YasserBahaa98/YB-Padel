@@ -1,0 +1,775 @@
+class_name MatchSim extends RefCounted
+## The whole match as one deterministic state machine: step(inputs) advances 1/60 s.
+## Slots 0,1 are team 0 (+z half), slots 2,3 are team 1 (-z half). No randomness anywhere.
+
+enum Ph { RESET, SERVE, TOSS, RALLY, POINT, OVER }
+enum Why { NONE, OUT, NET, DOUBLE, FAULTS, MESH, OUTPLAYED, X3, X4, BACK, OWN }
+const WHY_TXT: Array[String] = ["", "Out", "Into the net", "Second bounce", "Double fault", "Into your own fence", "Winner", "Por tres!", "Por cuatro!", "Came back over the net", "Own side"]
+
+var tick := 0
+var ph := Ph.RESET
+var pt := 0                       # ticks in phase
+var pts: Array[int] = [0, 0]
+var games: Array[int] = [0, 0]
+var sets: Array[int] = [0, 0]
+var tb := false
+var tb_first := 0                 # team that served first in the tie-break
+var srv_team := 0
+var srv_idx: Array[int] = [0, 0]  # which of the pair serves next, per team
+var faults := 0
+var gold_side := 0                # receivers' choice on golden point, 0 deuce / 1 ad
+var last_team := 0
+var last_slot := -1
+var last_kind := -1
+var bounces := 0                  # floor bounces since the last hit
+var walled := false               # touched a wall since bouncing
+var crossed := false
+var exited := 0                   # 0 no, 1 over the side, 2 over the back
+var is_serve := false
+var must_bounce := false          # serve return may not be volleyed
+var cord := false
+var rally := 0
+var winner := -1                  # of the last point / match
+var why := Why.NONE
+var hot := 0                      # 0 none, 1 replay-worthy
+var traj := 0                     # bumped whenever the ball's path changes unpredictably
+var ball := Ball.new()
+var pl: Array[Pl] = [Pl.new(), Pl.new(), Pl.new(), Pl.new()]
+
+# config, not rolled back
+var games_to := T.GAMES_DEFAULT
+var sets_to := 1
+var duel := false                 # 1v1
+var replays := true
+
+var events: Array[Dictionary] = []   # cleared by the caller
+var _path := PackedVector3Array()
+var _path_ev := PackedByteArray()
+var _path_traj := -1
+var _path_t0 := 0
+var _tmp := Ball.new()
+
+func _init(duel_ := false, games_ := T.GAMES_DEFAULT, sets_ := 1) -> void:
+	duel = duel_
+	games_to = games_
+	sets_to = sets_
+	if duel:
+		pl[1].on = false
+		pl[3].on = false
+	_spots(true)
+
+static func team(slot: int) -> int:
+	return slot >> 1
+
+static func zs(tm: int) -> float:
+	return 1.0 if tm == 0 else -1.0
+
+func server() -> int:
+	return srv_team * 2 + (0 if duel else srv_idx[srv_team])
+
+func golden() -> bool:
+	return not tb and pts[0] == 3 and pts[1] == 3
+
+## 0 = deuce (server's right), 1 = ad
+func serve_side() -> int:
+	if golden():
+		return gold_side
+	return (pts[0] + pts[1]) & 1
+
+func receiver() -> int:
+	var tm := 1 - srv_team
+	return tm * 2 + (0 if duel else serve_side())
+
+## world x sign of the server's half
+func serve_x() -> float:
+	return zs(srv_team) * (1.0 if serve_side() == 0 else -1.0)
+
+func ev(type: String, d := {}) -> void:
+	d["type"] = type
+	d["tick"] = tick
+	events.append(d)
+
+# ------------------------------------------------------------------ save / load
+
+const SIZE := 48 + Pl.SIZE * 4
+
+func save() -> PackedFloat64Array:
+	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
+		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
+		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel), games_to, sets_to, float(replays),
+		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, 0, 0, 0])
+	for q in pl:
+		q.save(a)
+	return a
+
+func load(a: PackedFloat64Array) -> void:
+	tick = int(a[0]); ph = int(a[1]) as Ph; pt = int(a[2])
+	pts = [int(a[3]), int(a[4])]; games = [int(a[5]), int(a[6])]; sets = [int(a[7]), int(a[8])]
+	tb = a[9] > 0.5; tb_first = int(a[10]); srv_team = int(a[11]); srv_idx = [int(a[12]), int(a[13])]
+	faults = int(a[14]); gold_side = int(a[15]); last_team = int(a[16]); last_slot = int(a[17]); last_kind = int(a[18])
+	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
+	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
+	traj = int(a[30]); duel = a[31] > 0.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
+	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]
+	for i in 4:
+		pl[i].load(a, 48 + i * Pl.SIZE)
+	_path_traj = -1
+
+# ------------------------------------------------------------------ main step
+
+func step(inputs: Array) -> void:
+	tick += 1
+	pt += 1
+	for i in 4:
+		if pl[i].on:
+			_player(i, inputs[i])
+	_separate()
+	match ph:
+		Ph.RESET:
+			_walk_to_spots()
+			if pt >= T.RESET_T:
+				_spots(true)
+				_go(Ph.SERVE)
+				ev("ready", {"slot": server()})
+		Ph.SERVE:
+			_hold_ball()
+		Ph.TOSS:
+			_step_ball()
+			if pt > 70:            # never swung: catch it and start again
+				_go(Ph.SERVE)
+		Ph.RALLY:
+			_step_ball()
+			_judge_limits()
+		Ph.POINT:
+			_step_ball()
+			if pt >= (T.REPLAY_T if hot > 0 and replays else T.POINT_T):
+				_next_point()
+		Ph.OVER:
+			_step_ball()
+
+func _go(p: Ph) -> void:
+	ph = p
+	pt = 0
+
+# ------------------------------------------------------------------ point set-up
+
+func spot(i: int) -> Vector3:
+	var tm := team(i)
+	var z := zs(tm)
+	var sx := serve_x()
+	if tm == srv_team:
+		if i == server():
+			return Vector3(sx * 1.6, 0, z * 7.5)
+		return Vector3(-sx * 2.4, 0, z * 2.6)
+	if i == receiver():
+		return Vector3(-sx * 2.9, 0, z * 8.2)
+	return Vector3(sx * 2.4, 0, z * 7.2)
+
+func _spots(snap: bool) -> void:
+	for i in 4:
+		if snap:
+			pl[i].p = spot(i)
+			pl[i].v = Vector3.ZERO
+	ball.v = Vector3.ZERO
+
+func _walk_to_spots() -> void:
+	for i in 4:
+		var q := pl[i]
+		if not q.on:
+			continue
+		var left := maxi(1, T.RESET_T - pt)
+		var d := spot(i) - q.p
+		var stepv := d / left
+		if left > 12:
+			stepv = d.limit_length(0.16) if d.length() / left < 0.16 else stepv
+		q.p += stepv
+		q.v = stepv * T.HZ
+
+func _hold_ball() -> void:
+	var q := pl[server()]
+	ball.p = q.p + Vector3(0.35 * zs(srv_team), 0.95, -0.45 * zs(srv_team))
+	ball.v = Vector3.ZERO
+	ball.s = Vector3.ZERO
+	ball.kick = 0.0
+	if pt > T.SERVE_CLOCK:       # nobody home: the serve plays itself so a match can never stall
+		q.charge = 0.3
+		q.b = Inp.FLAT
+		q.ax = -serve_x() * 0.5
+		q.az = 0.6
+		q.err = 0
+		_toss()
+		ball.p.y = 0.8
+		_hit(server())
+
+func _toss() -> void:
+	ball.v = Vector3(0, -2.4, 0)
+	ball.s = Vector3.ZERO
+	traj += 1
+	_go(Ph.TOSS)
+
+func _next_point() -> void:
+	faults = 0
+	if winner >= 0:
+		_award(winner)
+	winner = -1
+	hot = 0
+	if ph != Ph.OVER:
+		_start_reset()
+
+func _start_reset() -> void:
+	why = Why.NONE
+	gold_side = 0
+	_go(Ph.RESET)
+	for q in pl:
+		if q.st != Pl.IDLE:
+			q.st = Pl.IDLE
+			q.t = 0
+		q.b = 0
+
+func _award(w: int) -> void:
+	pts[w] += 1
+	var l := 1 - w
+	if tb:
+		if pts[w] >= 7 and pts[w] - pts[l] >= 2:
+			_game(w)
+		else:
+			var n := pts[0] + pts[1]
+			if n % 2 == 1:
+				srv_idx[srv_team] = 1 - srv_idx[srv_team]
+				srv_team = 1 - srv_team
+	elif pts[w] >= 4:            # golden point: 4 always wins
+		_game(w)
+
+func _game(w: int) -> void:
+	var l := 1 - w
+	pts = [0, 0]
+	games[w] += 1
+	ev("game", {"team": w})
+	if tb:
+		srv_team = 1 - tb_first
+	else:
+		srv_idx[srv_team] = 1 - srv_idx[srv_team]
+		srv_team = 1 - srv_team
+	if (games[w] >= games_to and games[w] - games[l] >= 2) or tb:
+		tb = false
+		sets[w] += 1
+		ev("set", {"team": w})
+		if sets[w] >= sets_to:
+			winner = w
+			ev("match", {"team": w})
+			_go(Ph.OVER)
+			return
+		games = [0, 0]
+	elif games[0] == games_to and games[1] == games_to:
+		tb = true
+		tb_first = srv_team
+		ev("tiebreak")
+
+# ------------------------------------------------------------------ rules
+
+func _end(w: int, y: Why) -> void:
+	if ph != Ph.RALLY:
+		return
+	winner = w
+	why = y
+	hot = 0
+	if w == last_team:
+		if last_slot >= 0:
+			pl[last_slot].winners += 1
+		if last_kind == T.K.SAVE or exited > 0 or rally >= 14:
+			hot = 1
+	elif last_slot >= 0:
+		pl[last_slot].errors += 1
+		if rally >= 18:
+			hot = 1
+	_go(Ph.POINT)
+	ev("point", {"team": w, "why": y, "hot": hot, "slot": last_slot, "kind": last_kind, "rally": rally})
+
+func _fault(y: Why) -> void:
+	faults += 1
+	if faults >= 2:
+		_end(1 - srv_team, Why.FAULTS)
+		return
+	ev("fault", {"why": y})
+	_start_reset()
+	pt = T.RESET_T / 3
+
+func _step_ball() -> void:
+	for i in T.SUB:
+		var z0 := ball.p.z
+		var y0 := ball.v.y
+		var e := ball.step(T.DT / T.SUB)
+		if (z0 > 0.0) != (ball.p.z > 0.0):
+			if ph == Ph.RALLY:
+				crossed = zs(last_team) * ball.p.z < 0.0
+		if e != Ball.NONE:
+			ev("ball", {"hit": e, "p": ball.p, "n": ball.n, "speed": maxf(absf(y0) if e == Ball.FLOOR else 0.0, ball.v.length())})
+			if ph == Ph.RALLY:
+				_judge(e)
+			elif ph == Ph.TOSS and e == Ball.FLOOR and pt > 40:
+				_go(Ph.SERVE)
+
+func _judge(e: int) -> void:
+	var l := last_team
+	var r := 1 - l
+	var on_r := zs(r) * ball.p.z > 0.0
+	match e:
+		Ball.CORD:
+			cord = true
+			traj += 1
+		Ball.NET:
+			traj += 1
+		Ball.EXIT:
+			if on_r and bounces >= 1 and exited == 0:
+				exited = 1 if absf(ball.p.x) >= T.HALF_W else 2
+				var smash := last_kind in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.VIBORA]
+				if smash and last_slot >= 0:
+					pl[last_slot].outs += 1
+				ev("exit", {"kind": exited, "smash": smash, "slot": last_slot, "p": ball.p})
+		Ball.GLASS, Ball.MESH:
+			if is_serve:
+				if bounces == 0:
+					_fault(Why.OUT)
+				elif e == Ball.MESH and bounces == 1:
+					_fault(Why.MESH)
+				else:
+					walled = true
+				return
+			if on_r and bounces == 0 and crossed:
+				_end(r, Why.OUT)
+			elif not on_r and not crossed and e == Ball.MESH:
+				_end(r, Why.MESH)
+			else:
+				walled = true
+		Ball.FLOOR:
+			var ins := Ball.inside(ball.p)
+			if is_serve and bounces == 0:
+				var good := ins and on_r and absf(ball.p.z) <= T.SERVICE + T.R and ball.p.x * serve_x() < T.R
+				if good and cord:
+					ev("let")
+					_start_reset()
+					pt = T.RESET_T / 3
+				elif good:
+					bounces = 1
+				else:
+					_fault(Why.OUT if crossed else Why.NET)
+				return
+			if bounces == 0:
+				if ins and on_r:
+					bounces = 1
+				elif not crossed or not on_r:
+					_end(r, Why.NET)
+				else:
+					_end(r, Why.OUT)
+			else:
+				if exited == 1:
+					_end(l, Why.X3)
+				elif exited == 2:
+					_end(l, Why.X4)
+				elif not on_r:
+					_end(l, Why.BACK)
+				else:
+					bounces = 2
+					_end(l, Why.DOUBLE if last_kind == T.K.SERVE or rally < 2 else Why.OUTPLAYED)
+
+func _judge_limits() -> void:
+	if ph == Ph.RALLY and (pt > 60 * 12 or absf(ball.p.x) > 40.0 or absf(ball.p.z) > 40.0):
+		if bounces == 0:
+			_end(1 - last_team, Why.OUT)
+		else:
+			_end(last_team, Why.X4 if exited == 2 else Why.OUTPLAYED)
+
+## May this team strike the ball right now?
+func playable(slot: int) -> bool:
+	var tm := team(slot)
+	if ph != Ph.RALLY or tm == last_team or bounces > 1 or not crossed:
+		return false
+	if must_bounce and (bounces == 0 or slot != receiver()):
+		return false
+	return ball.p.z * zs(tm) > -0.05
+
+# ------------------------------------------------------------------ players
+
+func _player(i: int, inp: int) -> void:
+	var q := pl[i]
+	var tm := team(i)
+	var z := zs(tm)
+	var btn := Inp.btn(inp)
+	var press := btn & ~q.prev
+	q.prev = btn
+	q.t += 1
+	if q.emote_t > 0:
+		q.emote_t -= 1
+	elif press & Inp.EMOTE:
+		q.emote = (btn & Inp.EMOTE) >> 6
+		q.emote_t = 130
+		ev("emote", {"slot": i, "id": q.emote})
+	if q.dash_cd > 0:
+		q.dash_cd -= 1
+	if q.split > 0:
+		q.split -= 1
+	if ph == Ph.RESET:
+		return
+	if ph == Ph.SERVE and golden() and tm != srv_team and press & Inp.LOB:
+		gold_side = 1 - gold_side
+		_go(Ph.RESET)
+		pt = T.RESET_T / 2
+		ev("gold", {"side": gold_side})
+		return
+
+	var serving := (ph == Ph.SERVE or ph == Ph.TOSS) and i == server()
+	var mv := Inp.move(inp)
+	var aim := Inp.aim(inp)
+
+	# --- shot state machine
+	match q.st:
+		Pl.IDLE:
+			if btn & Inp.SHOT and ph != Ph.OVER and (press & Inp.SHOT or q.t > 2) and (serving or ph == Ph.RALLY):
+				q.st = Pl.CHARGE
+				q.t = 0
+				q.charge = 0.0
+				q.b = _pick(btn)
+				if serving and ph == Ph.SERVE:
+					_toss()
+		Pl.CHARGE:
+			q.charge = clampf(float(q.t - T.TAP) / (T.CHARGE_T - T.TAP), 0.0, 1.0)
+			if btn & Inp.SHOT:
+				q.b = _pick(btn & (q.b | Inp.TOUCH)) if btn & q.b & Inp.SHOT else _pick(btn)
+			else:
+				q.b = (q.b & Inp.SHOT) | (btn & Inp.TOUCH) | (q.b & Inp.TOUCH)
+				q.ax = aim.x
+				q.az = aim.y
+				_plan(i)
+		Pl.SWING:
+			if q.hit_at > 0 and tick == q.hit_at:
+				if _reachable(q) and (playable(i) or (serving and ph == Ph.TOSS)):
+					_hit(i)
+					q.rec = T.RECOVER_BIG if q.over else (4 if q.charge <= 0.0 else T.RECOVER)
+				else:
+					q.rec = T.RECOVER
+				q.st = Pl.RECOVER
+				q.t = 0
+			elif q.hit_at == 0 and q.t > T.LEAD + 3:
+				q.st = Pl.RECOVER
+				q.t = 0
+				q.rec = T.RECOVER
+		Pl.RECOVER:
+			if q.t > q.rec:
+				q.st = Pl.IDLE
+				q.t = 3
+
+	# --- movement
+	var maxs := T.SPEED_1V1 if duel else T.SPEED
+	if exited == 1 and ph == Ph.RALLY and tm != last_team:
+		maxs *= T.ADRENALINE
+	if q.split > 0:
+		maxs *= T.SPLIT_BOOST
+	if q.st == Pl.CHARGE:
+		maxs *= T.CHARGE_SLOW
+	elif q.st == Pl.RECOVER:
+		maxs *= 0.35
+	if q.dash == 0 and press & Inp.DASH and q.dash_cd == 0 and mv.length() > 0.2 and not serving and q.st != Pl.SWING:
+		q.dash = T.DASH_T
+		q.dash_cd = T.DASH_CD
+		q.v = Vector3(mv.x, 0, mv.y).normalized() * T.DASH_SPEED
+		ev("dash", {"slot": i})
+	if q.dash > 0:
+		q.dash -= 1
+	elif q.st == Pl.SWING:
+		if q.hit_at > tick:
+			var ideal := _stand(q, Vector3(q.hx, q.hy, q.hz), z)
+			var d := ideal - q.p
+			q.v = (d * T.HZ / float(q.hit_at - tick)).limit_length(T.GLIDE)
+		else:
+			q.v *= 0.8
+	else:
+		var want := Vector3(mv.x, 0, mv.y) * maxs
+		q.v = q.v.move_toward(want, T.ACCEL * T.DT * (1.0 if want.length() > 0.1 else 1.3))
+	if serving:
+		q.v.z = 0.0
+		if ph == Ph.TOSS:
+			q.v.x = 0.0
+	_collide(q, z, serving)
+
+func _pick(btn: int) -> int:
+	for k in [Inp.LOB, Inp.TOP, Inp.SLICE, Inp.FLAT]:
+		if btn & k:
+			return k | (btn & Inp.TOUCH)
+	return Inp.FLAT
+
+func _collide(q: Pl, z: float, serving: bool) -> void:
+	var o := q.p
+	var n := q.p + q.v * T.DT
+	if serving:
+		var sx := serve_x()
+		n.x = sx * clampf(n.x * sx, 0.45, 4.4)
+		q.p = n
+		return
+	var az := clampf(n.z * z, 0.45, 9.55 if absf(o.x) < T.HALF_W else T.OUT_Z)
+	var wall := T.HALF_W - T.P_RADIUS
+	var out := T.HALF_W + T.P_RADIUS
+	var ax := absf(o.x)
+	var sgn := signf(o.x)
+	if ax > wall and ax < out:                       # standing in the doorway
+		az = clampf(az, 0.45, T.DOOR - 0.25)
+	elif az > T.DOOR - 0.2:
+		if ax <= wall:
+			if absf(n.x) > wall:
+				n.x = signf(n.x) * wall
+				if exited == 1 and signf(ball.p.x) == signf(n.x):   # slide along the fence to the door
+					az = maxf(az - T.SPEED * T.DT, 0.45)
+		else:
+			n.x = sgn * maxf(absf(n.x), out)
+	n.x = clampf(n.x, -T.OUT_X, T.OUT_X)
+	n.z = az * z
+	q.p = n
+
+func _separate() -> void:
+	for t in 2:
+		var a := pl[t * 2]
+		var b := pl[t * 2 + 1]
+		if a.on and b.on and ph != Ph.RESET:
+			var d := b.p - a.p
+			var l := d.length()
+			if l < 0.75:
+				var push := (d / l if l > 0.01 else Vector3.RIGHT) * (0.75 - l) * 0.5
+				a.p = _nudge(a.p, a.p - push, zs(t))
+				b.p = _nudge(b.p, b.p + push, zs(t))
+
+func _nudge(o: Vector3, n: Vector3, z: float) -> Vector3:
+	if absf(o.x) < T.HALF_W:
+		return Vector3(clampf(n.x, -T.HALF_W + T.P_RADIUS, T.HALF_W - T.P_RADIUS), 0, z * clampf(n.z * z, 0.45, 9.55))
+	return o
+
+## Where to stand to meet a ball at b with the current swing side.
+func _stand(q: Pl, b: Vector3, z: float) -> Vector3:
+	var lat := (0.28 if q.over else T.LAT) * q.side * z      # right hand is +x for team 0
+	return Vector3(b.x - lat, 0, b.z + z * (0.3 if q.over else T.FWD))
+
+func _reachable(q: Pl) -> bool:
+	return Vector2(ball.p.x - q.hx, ball.p.z - q.hz).length() < 0.5 and absf(ball.p.y - q.hy) < 0.5
+
+## Cost of meeting the ball at b from position p; ~0 is ideal. Fills over/side on q-like values.
+static func swing_cost(b: Vector3, p: Vector3, z: float, over: bool, volley: bool) -> float:
+	var df := (p.z - b.z) * z - (0.3 if over else T.FWD)
+	if over:
+		return absf(b.y - T.Y_OVER) + 0.35 * absf(df)
+	return absf(df) + 0.3 * absf(b.y - (T.Y_VOLLEY if volley else T.Y_GROUND))
+
+## The button was released: look ahead along the ball's real path and commit to a contact tick.
+func _plan(i: int) -> void:
+	var q := pl[i]
+	var z := zs(team(i))
+	q.st = Pl.SWING
+	q.t = 0
+	q.hit_at = 0
+	q.err = 0
+	var serving := ph == Ph.TOSS and i == server()
+	var ok := serving or (ph == Ph.RALLY and team(i) != last_team and (not must_bounce or i == receiver()))
+	_tmp.copy_from(ball)
+	var tr: Array[Vector3] = []
+	var bn := bounces
+	var pb := PackedByteArray()
+	var cr := crossed
+	for k in T.LEAD_MAX + 1:
+		tr.append(_tmp.p)
+		var legal := bn <= 1 and (bn == 1 or not must_bounce) and (cr or serving) and _tmp.p.z * z > 0.05
+		pb.append((1 if legal else 0) | (2 if bn == 0 else 0))
+		for s in T.SUB:
+			var z0 := _tmp.p.z
+			if _tmp.step(T.DT / T.SUB) == Ball.FLOOR and not serving:
+				bn += 1
+			if (z0 > 0.0) != (_tmp.p.z > 0.0):
+				cr = not cr
+	var best := -1
+	var bc := 99.0
+	if ok:
+		q.over = tr[T.LEAD].y > T.OVER_MIN and not serving
+		var vol := pb[T.LEAD] & 2 != 0
+		var costs := PackedFloat32Array()
+		for k in tr.size():
+			var c := 99.0
+			if k >= T.LEAD_MIN and pb[k] & 1 and tr[k].y < T.Y_MAX:
+				if serving:
+					c = absf(tr[k].y - 0.72)
+				else:
+					c = swing_cost(tr[k], q.p, z, q.over, vol)
+			costs.append(c)
+			bc = minf(bc, c)
+		for k in tr.size():      # among equally good ticks take the one closest to ideal
+			if costs[k] <= bc + 0.05 and (best < 0 or absi(k - T.LEAD) < absi(best - T.LEAD)):
+				best = k
+	if best >= 0:
+		var b := tr[best]
+		var rel := (b.x - q.p.x) * z
+		q.side = 1 if rel > -0.12 else -1
+		if q.over:
+			q.side = 1
+		q.hx = b.x; q.hy = b.y; q.hz = b.z
+		var need := (_stand(q, b, z) - q.p).length()
+		var left := need - T.GLIDE * best * T.DT
+		q.last_q = clampf(1.0 - (need - 0.45) / 1.3, 0.0, 1.0)      # footwork quality
+		if left < T.REACH or serving:
+			q.hit_at = tick + best
+			q.err = best - T.LEAD
+			if serving:
+				q.last_q = 1.0
+	if q.hit_at == 0:
+		q.hx = q.p.x + 0.7 * z; q.hy = 1.0; q.hz = q.p.z - 0.4 * z
+	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": q.over})
+
+func shot_kind(q: Pl, tm: int, serving: bool) -> int:
+	var touch := q.b & Inp.TOUCH != 0
+	var c := q.charge
+	if serving:
+		return T.K.SERVE
+	if absf(q.p.x) > T.HALF_W:
+		return T.K.SAVE
+	if q.over:
+		if q.b & Inp.LOB:
+			return T.K.LOB
+		if touch:
+			return T.K.DROP
+		if q.b & Inp.SLICE:
+			return T.K.VIBORA if c > 0.5 else T.K.BANDEJA
+		if walled and bounces > 0:
+			return T.K.BAJADA
+		return T.K.KICK if q.b & Inp.TOP else T.K.SMASH
+	if q.b & Inp.LOB:
+		return T.K.LOB
+	if touch:
+		return T.K.DROP if q.b & Inp.SLICE else T.K.CHIQUITA
+	if c <= 0.0:
+		return T.K.BLOCK
+	if bounces == 0:
+		return T.K.VOLLEY
+	return T.K.TOP if q.b & Inp.TOP else (T.K.SLICE if q.b & Inp.SLICE else T.K.FLAT)
+
+func _hit(i: int) -> void:
+	var q := pl[i]
+	var tm := team(i)
+	var z := zs(tm)
+	var serving := ph == Ph.TOSS
+	var k := shot_kind(q, tm, serving)
+	var d: Array = T.SHOT[k]
+	var c := q.charge
+	var off_wall := walled and not serving
+	var in_speed := ball.v.length()
+
+	# execution: timing, footwork, stretch. No dice.
+	var late := maxf(0.0, absf(q.err) - T.PERFECT) / float(T.LEAD_MAX - T.LEAD - T.PERFECT)
+	var risk := 0.45 + 0.75 * c * float(d[8])
+	var sev := clampf(late * risk + (1.0 - q.last_q) * 0.22 * risk, 0.0, 1.0)
+	var sgn := signf(q.err)
+	var good := clampf(1.0 - late * 0.7 - (1.0 - q.last_q) * 0.35, 0.2, 1.0)
+	var perfect := absi(q.err) <= T.PERFECT and q.last_q > 0.6
+
+	# target
+	var tx := q.ax * T.HALF_W * 0.93
+	var dep := clampf(q.az * T.HALF_L, d[5], d[6])
+	if serving:
+		var bx := -serve_x()
+		tx = bx * clampf((q.ax * bx) * 5.0, 0.35, 4.75)
+	var tgt := Vector3(tx, T.R, -z * dep)
+	var flat := tgt - ball.p
+	flat.y = 0
+	flat = flat.rotated(Vector3.UP, sgn * q.side * z * z * sev * T.ERR_ANGLE)
+	flat = flat.normalized() * maxf(1.0, flat.length() + sgn * sev * T.ERR_DEPTH * (1.0 if sgn > 0 else 0.55))
+	tgt = ball.p + flat
+	tgt.y = T.R
+	var clr: float = d[4]
+	if sgn < 0:
+		clr -= sev * T.ERR_NET
+
+	var pace := lerpf(d[0], d[1], c) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
+	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
+		pace += minf(in_speed, 25.0) * 0.12
+	var top: float = d[2]
+	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
+	if serving:
+		if q.b & Inp.TOP: top = 6.0
+		elif q.b & Inp.FLAT: top = 0.0
+		else: top = -7.0
+	var r := Shots.solve(ball.p, tgt, top, side, pace, clr)
+	ball.v = r[0]
+	ball.s = r[1]
+	ball.kick = float(d[7]) * (0.35 + 0.65 * c) * good if k == T.K.SMASH or k == T.K.KICK else 0.0
+
+	q.last_k = k
+	q.hits += 1
+	if perfect:
+		q.perfects += 1
+	if k == T.K.SAVE:
+		q.saves += 1
+	last_team = tm
+	last_slot = i
+	last_kind = k
+	bounces = 0
+	walled = false
+	crossed = false
+	cord = false
+	exited = 0
+	is_serve = serving
+	must_bounce = serving
+	traj += 1
+	rally = 1 if serving else rally + 1
+	if serving:
+		_go(Ph.RALLY)
+	pt = 0
+	for j in 4:                      # split-step: set feet get a flying start
+		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
+			pl[j].split = T.SPLIT_T
+	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": c, "q": good, "foot": q.last_q,
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side})
+
+# ------------------------------------------------------------------ look-ahead (bots, timing ring, landing marker)
+
+const PATH_N := 200
+
+## Ball position per tick from now on; index 0 is the current tick.
+func path_at(k: int) -> Vector3:
+	_ensure_path()
+	return _path[clampi(tick - _path_t0 + k, 0, _path.size() - 1)]
+
+## Floor bounces of the live ball by tick k from now (counting those already made).
+func path_bounces(k: int) -> int:
+	_ensure_path()
+	return _path_ev[clampi(tick - _path_t0 + k, 0, _path_ev.size() - 1)]
+
+func _ensure_path() -> void:
+	if _path_traj == traj and tick >= _path_t0 and tick - _path_t0 < 60:
+		return
+	_path_traj = traj
+	_path_t0 = tick
+	_tmp.copy_from(ball)
+	_path.clear()
+	_path_ev.clear()
+	var bn := bounces
+	for k in PATH_N:
+		_path.append(_tmp.p)
+		_path_ev.append(bn)
+		if bn < 3:
+			for s in T.SUB:
+				if _tmp.step(T.DT / T.SUB) == Ball.FLOOR:
+					bn += 1
+
+## Ticks until the best contact for someone standing at p, or -1. Drives the timing ring.
+func best_contact(slot: int, horizon := 80) -> int:
+	if ph != Ph.RALLY or team(slot) == last_team or (must_bounce and slot != receiver()):
+		return -1
+	var z := zs(team(slot))
+	var p := pl[slot].p
+	var best := -1
+	var bc := 1.3
+	for k in range(0, horizon):
+		var b := path_at(k)
+		var bn := path_bounces(k)
+		if bn > 1:
+			break
+		if (must_bounce and bn == 0) or b.z * z < 0.1 or b.y > T.Y_MAX or absf(b.x - p.x) > 2.2:
+			continue
+		var c := swing_cost(b, p, z, b.y > T.OVER_MIN, bn == 0)
+		if c < bc:
+			bc = c
+			best = k
+	return best

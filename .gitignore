@@ -1,0 +1,9 @@
+.godot/
+build/
+shots/
+node_modules/
+.wrangler/
+.dev.vars
+secret.cfg
+*.blend1
+/android/

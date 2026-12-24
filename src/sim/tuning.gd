@@ -1,0 +1,102 @@
+class_name T
+## Every gameplay number lives here. Units: metres, seconds, m/s; "ticks" are 1/60 s.
+
+const HZ := 60
+const DT := 1.0 / 60.0
+const SUB := 2                     # ball sub-steps per tick
+
+# --- court ---
+const HALF_W := 5.0
+const HALF_L := 10.0
+const SERVICE := 6.95
+const NET_MID := 0.88
+const NET_POST := 0.92
+const DOOR := 1.9                  # |z| below this on the side walls is open doorway
+const OUT_X := 12.0                # how far out players may run
+const OUT_Z := 13.0
+const WALL_LOW := 3.0
+const WALL_HIGH := 4.0
+
+# --- ball ---
+const R := 0.04
+const G := 9.81
+const DRAG := 0.019
+const MAGNUS := 0.021
+const E_FLOOR := 0.77
+const E_GLASS := 0.73
+const E_MESH := 0.42
+const MU_FLOOR := 0.24
+const MU_GLASS := 0.16
+const MU_MESH := 0.5
+const SPIN_E := 0.012              # topspin lifts, backspin deadens the floor bounce (per m/s of spin)
+
+# --- movement ---
+const SPEED := 5.4
+const SPEED_1V1 := 6.3
+const ACCEL := 38.0
+const CHARGE_SLOW := 0.62
+const DASH_SPEED := 9.5
+const DASH_T := 11
+const DASH_CD := 75
+const SPLIT_BOOST := 1.22          # reward for being set when the opponent strikes
+const SPLIT_T := 26
+const ADRENALINE := 1.4            # chasing a ball that has left the court
+const P_RADIUS := 0.4
+
+# --- swing ---
+const LEAD := 9                    # ticks from release to ideal contact (also hides network latency)
+const LEAD_MIN := 2
+const LEAD_MAX := 17
+const PERFECT := 1                 # |err| in ticks
+const GOOD := 3
+const CHARGE_T := 40               # ticks to full charge
+const TAP := 7                     # shorter than this is a block
+const GLIDE := 4.2                 # m/s of automatic footwork into the ball
+const REACH := 0.95                # leftover distance to the ideal spot that still makes contact
+const FWD := 0.42                  # ideal contact: this far in front ...
+const LAT := 0.72                  # ... and this far to the side
+const Y_GROUND := 0.9
+const Y_VOLLEY := 1.25
+const Y_OVER := 2.7
+const OVER_MIN := 1.95             # ball higher than this at contact means an overhead
+const Y_MAX := 3.2
+const RECOVER := 9
+const RECOVER_BIG := 17
+
+const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
+const ERR_DEPTH := 3.6             # m long/short at worst timing
+const ERR_NET := 0.75              # m of net clearance lost when late
+
+enum K { SERVE, FLAT, TOP, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA }
+const K_NAME: Array[String] = ["SERVE", "DRIVE", "TOPSPIN", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA"]
+
+# pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
+const SHOT := {
+	K.SERVE:    [13.0, 19.0,  -3.0,  2.0, 0.22, 4.2, 6.6, 0.0, 0.7],
+	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
+	K.TOP:      [13.0, 21.0,  12.0,  0.0, 0.45, 4.0, 9.4, 0.0, 0.8],
+	K.SLICE:    [11.0, 16.0, -11.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
+	K.LOB:      [ 6.2,  4.6,   1.0,  0.0, 2.6,  6.5, 9.4, 0.0, 0.5],
+	K.BLOCK:    [12.0, 12.0,  -4.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
+	K.VOLLEY:   [14.0, 24.0,  -6.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
+	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
+	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
+	K.SMASH:    [21.0, 38.0,   1.0,  0.0, 0.12, 2.6, 9.4, 0.50, 1.0],
+	K.KICK:     [18.0, 30.0,  11.0,  4.0, 0.14, 2.6, 9.0, 0.40, 1.0],
+	K.BANDEJA:  [13.0, 17.0,  -9.0,  2.0, 0.25, 5.0, 9.5, 0.0, 0.35],
+	K.VIBORA:   [16.0, 23.0,  -6.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
+	K.SAVE:     [11.0, 15.0,   2.0,  0.0, 0.5,  4.0, 9.0, 0.0, 0.5],
+	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
+}
+
+# --- match flow (ticks) ---
+const RESET_T := 80
+const POINT_T := 130
+const REPLAY_T := 330
+const MATCH_T := 600
+const SERVE_CLOCK := 60 * 14
+const GAMES_DEFAULT := 3
+
+# --- network ---
+const HISTORY := 40                # ticks of rollback kept
+const MAX_LATE := 12               # host accepts input this many ticks late
