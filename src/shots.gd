@@ -1211,7 +1211,7 @@ func clip() -> void:
 			["SMASH", "Left mouse on a high ball", over, {"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, K.SMASH],
 			["", "", 3, 2],
 			["SMASH x4", "Perfect, full power, aimed short: out over the back wall", X4, {}, K.SMASH, 2],
-			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4)}, K.KICK, 1],
+			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4), "opp": Vector3(-4, 0, -1), "opp2": Vector3(-3.4, 0, -4)}, K.KICK, 1],
 			["", "", 0, 1],
 			["EXIT SAVE", "Dash out of the side door and bring it back", SAVE, {}, K.SAVE, 1]]:
 		if e[0] == "":
@@ -1223,13 +1223,15 @@ func clip() -> void:
 		app.view._cut = true
 		say.call(e[0], e[1])
 		var got := [-1]
+		var out := 0
 		for i in 600:
 			await get_tree().process_frame
+			out = maxi(out, m.exited)
 			if m.last_slot == 0 and got[0] < 0:
 				got[0] = m.last_kind
-			if m.ph != MatchSim.Ph.RALLY or (got[0] >= 0 and m.pt > 90):
+			if m.ph != MatchSim.Ph.RALLY or (e.size() < 6 and got[0] >= 0 and m.pt > 90):
 				break
-		print("CLIP %s: %s" % [e[0], "ok" if got[0] == e[4] and (e.size() < 6 or m.exited > 0) else "WRONG %s exit %d" % [got[0], m.exited]])
+		print("CLIP %s: %s" % [e[0], "ok" if got[0] == e[4] and (e.size() < 6 or out == e[5]) else "WRONG %s exit %d" % [got[0], out]])
 		if e.size() > 5:                                 # stay for the replay
 			await _till(func() -> bool: return app.view.in_replay, 200)
 			say.call(e[0], "Instant replay")
@@ -1238,6 +1240,11 @@ func clip() -> void:
 			await _frames(70)
 
 	look.call(4, 2)
+	var front := Camera3D.new()
+	add_child(front)
+	front.fov = 40
+	front.position = Vector3(1.0, 1.5, 4.4)
+	front.look_at(Vector3(0.25, 1.0, 8.6))
 	for i in range(1, Fruit.EMOTES.size()):
 		if i == 1:
 			var m := _scene(ground.duplicate(true))
@@ -1248,7 +1255,11 @@ func clip() -> void:
 		Net.local_input = func() -> int:
 			t[0] += 1
 			return Inp.pack(Vector2.ZERO, Vector2(0, 0.7), i << 6 if t[0] < 4 else 0)
-		await _frames(105)
+		for k in 105:
+			front.make_current()
+			await get_tree().process_frame
+	front.queue_free()
+	app.view.cam.make_current()
 
 	look.call(1, 1)
 	_game()
