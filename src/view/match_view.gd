@@ -218,6 +218,13 @@ func _live(dt: float) -> void:
 	else:
 		_off *= exp(-dt * 24.0)
 	var shown := bp + _off
+	if m.ph == MatchSim.Ph.SERVE and fruits[m.server()]:           # the free hand holds it, then lets it drop
+		var lh := fruits[m.server()].left_pos + Vector3(0, 0.05, 0)
+		if lh.distance_to(bp) < 1.2:
+			_off = lh - bp
+			shown = lh
+	elif m.ph == MatchSim.Ph.TOSS:
+		shown = bp + _off
 	_ball_at(shown, m.ball.v, m.ball.s, dt)
 	var live := m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY, MatchSim.Ph.POINT]
 	ball.visible = live or m.ph == MatchSim.Ph.OVER and m.pt < 60
@@ -257,6 +264,12 @@ func _live(dt: float) -> void:
 		if (m.ph == MatchSim.Ph.POINT and m.pt > 20) or m.ph == MatchSim.Ph.OVER:
 			d.mood = (1 if m.winner == tm else -1) if m.winner >= 0 else 0
 		d.serve = m.ph == MatchSim.Ph.SERVE and i == m.server()
+		d.reach = 1.0 - q.last_q if q.hit_at > 0 and not (m.ph == MatchSim.Ph.TOSS) else 0.0
+		d.live = m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY]
+		d.style = int(who[i].char) + m.pts[0] + m.pts[1] * 3 + m.games[0] + i
+		if d.mood < 0 and m.last_team == tm and m.last_slot != i and m.last_slot >= 0:      # the partner's look
+			d.look = roll.pl_pos(m.last_slot) + Vector3(0, 1.3, 0)
+		_reflexes(m, i, q, tm, shown, now)
 		d.yaw = _facing(q, tm, m, shown)
 		fruits[i].drive(d, dt)
 		tags[i].visible = true
@@ -264,6 +277,18 @@ func _live(dt: float) -> void:
 	_aids(m, dt, shown)
 	if auto_cam:
 		_camera(m, dt, shown)
+
+## Split-step as an opponent is about to strike; flinch when a fast ball goes by close.
+func _reflexes(m: MatchSim, i: int, q: Pl, tm: int, b: Vector3, now: float) -> void:
+	if m.ph != MatchSim.Ph.RALLY or q.st != Pl.IDLE:
+		return
+	for j in 4:
+		var o := m.pl[j]
+		if o.on and MatchSim.team(j) != tm and o.st == Pl.SWING and o.hit_at > 0 and absf(float(o.hit_at) - now - 8.0) < 0.9 and q.v.length() < 3.0:
+			fruits[i].hop()
+	var rel := b - (q.p + Vector3(0, 1.1, 0))
+	if m.ball.v.length() > 13.0 and rel.length() < 1.25 and rel.dot(m.ball.v) < 0.0:
+		fruits[i].flinch(b)
 
 func _facing(q: Pl, tm: int, m: MatchSim, b: Vector3) -> float:
 	var base := PI if tm == 0 else 0.0
@@ -628,7 +653,7 @@ func _record() -> void:
 	var ps := []
 	for i in 4:
 		var q := m.pl[i]
-		ps.append([q.p, q.v, q.st, q.t, q.charge, q.hit_at, q.over, q.side, Vector3(q.hx, q.hy, q.hz), q.b])
+		ps.append([q.p, q.v, q.st, q.t, q.charge, q.hit_at, q.over, q.side, Vector3(q.hx, q.hy, q.hz), q.b, 1.0 - q.last_q])
 	_rec.append([m.tick, m.ball.p, m.ball.v, ps])
 	if _rec.size() > REC:
 		_rec.pop_front()
@@ -717,7 +742,7 @@ func _replay(dt: float) -> void:
 		d.hit_in = float(pa[5]) - _rp if pa[5] > 0 else 99.0
 		d.over = pa[6]; d.side = pa[7]; d.contact = pa[8]; d.btn = pa[9]
 		d.look = bp
-		d.emote = 0; d.mood = 0; d.serve = false
+		d.emote = 0; d.mood = 0; d.serve = false; d.live = true; d.reach = pa[10]
 		var base := PI if tm == 0 else 0.0
 		var to: Vector3 = bp - d.pos
 		var lim := 0.35 if d.st in [Pl.SWING, Pl.RECOVER] else 0.9

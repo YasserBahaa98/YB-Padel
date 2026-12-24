@@ -153,8 +153,8 @@ func _till(c: Callable, most := 1200) -> void:
 
 ## Consecutive ticks from a close camera on one sheet, for judging motion.
 func _strip(n: String, place: Callable, count := 18, every := 2, cols := 6) -> void:
-	var w := 640
-	var hh := 480
+	var w := 640 * 6 / cols
+	var hh := 480 * 6 / cols
 	var sheet := Image.create(w * cols / 2, hh * ceili(float(count) / cols) / 2, false, Image.FORMAT_RGB8)
 	var c := Camera3D.new()
 	add_child(c)
@@ -276,7 +276,56 @@ func _one(n: String, o: Dictionary, lead := 22, count := 24) -> void:
 	await _till(func() -> bool:
 		var k: int = app.view.contact_in(m, 0)
 		return k >= 0 and k < lead or m.pl[0].st == Pl.SWING)
+	app.hud.process_mode = Node.PROCESS_MODE_DISABLED
 	app.hud.hide()
+	Opt.ring = false
+	for l: Label3D in app.view.tags:
+		l.pixel_size = 0.0
 	await _strip("strip_" + n, func(c: Camera3D) -> void:
 		var p := m.pl[0].p
-		c.look_at_from_position(p + Vector3(4.2, 1.7, -3.4), p + Vector3(0, 1.15, 0)), count, 2)
+		c.look_at_from_position(p + Vector3(3.4, 1.5, -3.0), p + Vector3(0, 1.2, 0)), count, 2)
+
+## Free-running body tests: sprint, brake, shuffle, hop, lunge, flinch.
+func moves() -> void:
+	studio()
+	var f := Fruit.make(4)
+	add_child(f)
+	var d := Fruit.still(Vector3(-3.0, 0, 0), 0.0)
+	d.live = true
+	var plan := [[30, Vector3(6.5, 0, 0)], [16, Vector3.ZERO], [26, Vector3(-1.6, 0, 0)], [22, Vector3(0, 0, 5.4)], [26, Vector3(0, 0, -5.0)], [24, Vector3.ZERO]]
+	var step := [0, 0]
+	await _strip("strip_moves", func(c: Camera3D) -> void:
+		for r in 3:
+			var pl: Array = plan[mini(step[0], plan.size() - 1)]
+			d.vel = Vector3(d.vel).move_toward(pl[1], 38.0 / 60.0)
+			d.pos += d.vel / 60.0
+			d.look = Vector3(0, 1.2, 8)
+			step[1] += 1
+			if step[1] >= pl[0]:
+				step[1] = 0; step[0] += 1
+			if step[0] == 5 and step[1] == 6: f.hop()
+			f.drive(d, 1.0 / 60)
+		c.look_at_from_position(d.pos + Vector3(1.6, 1.4, 5.4), d.pos + Vector3(0, 1.0, 0)), 48, 1, 8)
+
+func moods() -> void:
+	studio()
+	var fs := []
+	for i in 8:
+		var f := Fruit.make(i)
+		add_child(f)
+		fs.append(f)
+	cam(Vector3(0, 1.5, 8.6), Vector3(0, 1.0, 0), 42)
+	for e in 2:
+		for k in 260:
+			for i in 8:
+				var d := Fruit.still(Vector3((i - 3.5) * 1.35, 0, 0), 0.0)
+				if e == 0:
+					d.mood = 1 if i < 4 else -1
+					d.style = i
+				else:
+					d.emote = maxi(1, i)
+					d.emote_t = 130.0 - float(k % 130)
+				fs[i].drive(d, 1.0 / 60)
+			await get_tree().process_frame
+			if k in [50, 62, 180, 215]:
+				await snap("moods%d_%d" % [e, k])

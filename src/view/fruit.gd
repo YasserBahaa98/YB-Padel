@@ -3,10 +3,35 @@ class_name Fruit extends Node3D
 ## squash, leaves and lean. Model space: faces +Z, right hand on -X.
 
 const SCALE := 1.12
-const L1 := 0.27
-const L2 := 0.25
 const GRIP := 0.345            # grip to racket sweet spot
+const ARM := 0.50              # comfortable reach; beyond it the body goes along
 const EMOTES: Array[String] = ["", "Vamos!", "Come get it", "Slow clap", "Ha. Ha.", "Hips don't lie", "Boooring", "Kiss goodbye"]
+
+## Damped springs (backward Euler, so stable at any frame rate). Overshoot and settle come for free.
+class Sp:
+	var x := 0.0
+	var v := 0.0
+	func _init(x0 := 0.0) -> void: x = x0
+	func to(t: float, w: float, z: float, dt: float) -> float:
+		v = (v + w * w * dt * (t - x)) / (1.0 + 2.0 * z * w * dt + w * w * dt * dt)
+		x += v * dt
+		return x
+
+class Sp3:
+	var x := Vector3.ZERO
+	var v := Vector3.ZERO
+	func _init(x0 := Vector3.ZERO) -> void: x = x0
+	func to(t: Vector3, w: float, z: float, dt: float) -> Vector3:
+		v = (v + (t - x) * (w * w * dt)) / (1.0 + 2.0 * z * w * dt + w * w * dt * dt)
+		x += v * dt
+		return x
+	## Follow p exactly this frame but remember how fast it moved, so letting go looks natural.
+	func pull(p: Vector3, k: float, dt: float) -> Vector3:
+		var o := x
+		x = x.lerp(p, k)
+		if dt > 0.0001:
+			v = v.lerp(((x - o) / dt).limit_length(9.0), k)
+		return x
 
 var info: Dictionary
 var skel: Skeleton3D
@@ -16,34 +41,52 @@ var eye_mat: ShaderMaterial
 var skin_mat: ShaderMaterial
 var racket_pos := Vector3.ZERO       # world position of the sweet spot
 var racket_dir := Vector3.UP
+var left_pos := Vector3.ZERO         # world position of the free hand
 var step_cb := Callable()            # called on each footfall with (world pos, strength)
 
 var _b := {}                         # bone name -> index
 var _rest := {}                      # bone name -> model-space rest origin
 var _par := {}
 var _g := {}                         # bone name -> model-space pose this frame
-var _phase := 0.0
-var _yaw := 0.0
-var _hand := Vector3(-0.2, 0.98, 0.36)
-var _dir := Vector3(0.2, 0.8, 0.5).normalized()
-var _lh := Vector3(0.12, 0.98, 0.36)
-var _twist := 0.0
-var _lean := Vector2.ZERO
-var _vprev := Vector3.ZERO
-var _sq := 0.0
-var _sqv := 0.0
-var _tuft := Vector2.ZERO
-var _tuftv := Vector2.ZERO
-var _crouch := 0.3
-var _look := Vector2.ZERO
-var _blink := 0.0
 var _t := randf() * 10.0
+var _yaw := Sp.new()
+var _ready_yaw := false
+var _hip := Sp.new()                 # hip and chest turn separately: the hips lead every swing
+var _chest := Sp.new()
+var _lx := Sp.new()                  # lean: forward, sideways
+var _lz := Sp.new()
+var _crouch := Sp.new(0.3)
+var _root := Sp3.new()               # weight shift
+var _hand := Sp3.new(Vector3(-0.2, 0.9, 0.36))
+var _dir := Sp3.new(Vector3(0.2, 0.8, 0.5))
+var _lh := Sp3.new(Vector3(0.12, 0.9, 0.36))
+var _sq := Sp.new()                  # squash (+) and stretch (-)
+var _tufx := Sp.new()
+var _tufz := Sp.new()
+var _jx := Sp.new()                  # the top half wobbles after the bottom half
+var _jz := Sp.new()
+var _hx := Sp.new()                  # head
+var _hy := Sp.new()
+var _brow := Sp.new()
+var _vprev := Vector3.ZERO
+var _phase := 0.0
+var _blink := 0.0
 var _shape := {"smile": 0.0, "grit": 0.0, "shout": 0.0, "frown": 0.0}
-var _was_air := false
-var _brow := 0.0
-var _feet := [Vector3(0.14, 0, 0.03), Vector3(-0.14, 0, -0.03)]
+var _air := 0.0
+var _hop := -1.0                     # seconds into a split-step hop
+var _wide := 0.0                     # feet spread after landing
+var _flinch := 0.0
+var _flinch_d := Vector3.ZERO
 var _flash := 0.0
-var _foot_side := 0
+var _fw := [Vector3.ZERO, Vector3.ZERO]      # planted feet, world space
+var _fs := [Vector3.ZERO, Vector3.ZERO]      # where the current step started
+var _ft := [Vector3.ZERO, Vector3.ZERO]      # and where it is going
+var _fp := [1.0, 1.0]                        # step progress
+var _fl := [0.0, 0.0]                        # step height
+var _pit := [0.0, 0.0]
+var _last_foot := 0
+var _placed := false
+var _u_span := 9.0
 
 static func make(char_i: int) -> Fruit:
 	var f := Fruit.new()
@@ -75,182 +118,289 @@ func _build() -> void:
 	add_child(racket)
 
 func bump(v: float) -> void:
-	_sqv += v
+	_sq.v += v
 
 func flash(v := 1.0) -> void:
 	_flash = v
 
+## Little hop that lands as the opponent strikes, ready to push off either way.
+func hop() -> void:
+	if _hop < 0.0 and _air < 0.02:
+		_hop = 0.0
+		_sq.v -= 1.2
+
+## The ball went past close and fast: lean away, hands up, eyes wide. `from` is the ball's world position.
+func flinch(from: Vector3) -> void:
+	if _flinch <= 0.0:
+		_flinch = 0.45
+		_flinch_d = Basis(Vector3.UP, -_yaw.x) * (global_position - from)
+		_flinch_d.y = 0.0
+		_flinch_d = _flinch_d.normalized()
+		_sq.v += 1.6
+
 static func _k(rate: float, dt: float) -> float:
 	return 1.0 - exp(-rate * dt)
 
-## d: pos vel yaw st t charge hit_in over side contact btn kind look emote emote_t mood serve ball_hand dash speed_scale
+static func _ss(x: float, a: float, b: float) -> float:
+	return smoothstep(a, b, x)
+
+## d: see still(). Everything below is in the fruit's own space: +z is where it faces, -x is its racket hand.
 func drive(d: Dictionary, dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = clampf(dt, 0.0005, 0.05)
 	_t += dt
 	position = d.pos
 	var vel: Vector3 = d.vel
-	_yaw = lerp_angle(_yaw, d.yaw, _k(12.0, dt))
-	rotation.y = _yaw
-	var inv := Basis(Vector3.UP, _yaw).inverse()
+	if not _ready_yaw:
+		_ready_yaw = true
+		_yaw.x = d.yaw
+	_yaw.to(_yaw.x + wrapf(float(d.yaw) - _yaw.x, -PI, PI), 17.0, 0.9, dt)
+	rotation.y = _yaw.x
+	var inv := Basis(Vector3.UP, _yaw.x).inverse()
 	var lv := inv * vel
-	var acc := inv * (vel - _vprev) / maxf(dt, 0.001)
+	var acc := (inv * (vel - _vprev) / dt).limit_length(60.0)
 	_vprev = vel
 	var speed := lv.length()
 	var st: int = d.st
 	var over: bool = d.over
 	var c: Vector3 = (inv * (Vector3(d.contact) - Vector3(d.pos))) / SCALE
-
-	# --- jump for overheads, timed so the peak is the contact
-	var air := 0.0
 	var hit_in: float = d.hit_in
-	if over and st in [Pl.SWING, Pl.RECOVER] and hit_in < 90.0:
-		var hgt := clampf((c.y - 1.86), 0.0, 0.75)
-		var u := hit_in / 13.0
-		if absf(u) < 1.0:
-			air = hgt * (1.0 - u * u)
 	var mood: int = d.mood
 	var emote: int = d.emote
 	var et: float = d.emote_t
-	if emote == 0 and mood > 0:
-		air = maxf(air, absf(sin(_t * 7.5)) * 0.20 * mood)
-	if _was_air and air <= 0.02:
-		_sqv += 3.2
-		if step_cb.is_valid():
-			step_cb.call(global_position, 1.0)
-	_was_air = air > 0.06
+	var ch := clampf(float(d.charge), 0.0, 1.0)
+	var stretch: float = d.reach if st in [Pl.SWING, Pl.RECOVER] else 0.0
 
-	# --- gait
-	var gw := smoothstep(0.25, 1.6, speed)
-	var tc := lerpf(0.60, 0.40, clampf(speed / 8.0, 0.0, 1.0))
+	# --- swing pose first: it decides what hips, chest, feet and weight do
+	var S := _swing(d, c, ch, hit_in, st, over, stretch)
+	var E := _attitude(emote, et, mood, d)
+	var ew: float = E.w if st == Pl.IDLE else 0.0
+	var alert: float = 1.0 if mood == 0 and emote == 0 and d.live else 0.0
+
+	# --- off the ground: overhead jumps peak at contact, split-steps, celebrations
+	var air := 0.0
+	if over and st in [Pl.SWING, Pl.RECOVER] and hit_in < 90.0:
+		var hgt := clampf(c.y - 1.80, 0.0, 0.8)
+		var u := hit_in / _u_span if hit_in > 0.0 else -hit_in / 12.0
+		if u < 1.0:
+			air = hgt * (1.0 - u * u)
+	if _hop >= 0.0:
+		_hop += dt
+		air = maxf(air, 0.105 * sin(PI * clampf(_hop / 0.20, 0.0, 1.0)))
+		if _hop >= 0.20:
+			_hop = -1.0
+			_wide = 1.0
+	air = maxf(air, float(E.air) * ew)
+	if _air <= 0.03 and air > 0.03:
+		_sq.v -= 1.5 + 5.0 * clampf(air, 0.0, 0.4)
+	elif _air > 0.03 and air <= 0.03:
+		_sq.v += 2.6
+		_crouch.v += 5.0
+		if step_cb.is_valid():
+			step_cb.call(global_position, 0.8)
+	_air = air
+	_wide = maxf(0.0, _wide - dt * 2.6)
+	_flinch = maxf(0.0, _flinch - dt)
+	var fl := sin(PI * clampf(_flinch / 0.45, 0.0, 1.0))
+
+	# --- running: quick feet, hips toward where we are going, chest still minding the ball
+	var gw := _ss(speed, 1.5, 2.6)
+	var tc := lerpf(0.50, 0.30, clampf(speed / 7.5, 0.0, 1.0))
+	var duty := lerpf(0.52, 0.36, clampf(speed / 7.0, 0.0, 1.0))
 	var o_phase := _phase
-	_phase = fposmod(_phase + dt / tc * gw, 1.0)
-	if gw > 0.5 and (int(_phase * 2.0) != int(o_phase * 2.0)):
-		if step_cb.is_valid():
-			step_cb.call(global_position, clampf(speed / 9.0, 0.1, 1.0))
-	var dirv := lv / speed if speed > 0.05 else Vector3.FORWARD
-	var stride := speed * tc * 0.42
-	var ready := 1.0 - gw
-	var want_c := 0.32 if mood == 0 else 0.05
-	if st == Pl.CHARGE:
-		want_c = 0.5
-	elif st == Pl.SWING and not over:
-		want_c = clampf(1.15 - c.y, 0.25, 1.0)
-	if mood < 0:
-		want_c = 0.15
-	_crouch = lerpf(_crouch, want_c, _k(11.0, dt))
-	var bounce := sin(_t * 9.0) * 0.010 * ready * (1.0 if mood == 0 and emote == 0 else 0.3)
-	var bob := -absf(sin(_phase * TAU)) * 0.045 * gw + bounce
+	_phase = fposmod(_phase + dt / tc * _ss(speed, 0.6, 1.6), 1.0)
+	if gw > 0.5 and int(_phase * 2.0) != int(o_phase * 2.0) and step_cb.is_valid() and air < 0.05:
+		step_cb.call(global_position, clampf(speed / 7.5, 0.1, 1.0))
+	var dirv := lv / speed if speed > 0.05 else Vector3.BACK
+	var ang := atan2(lv.x, lv.z)
+	if absf(ang) > 1.9:                                      # backpedal: hips square up the other way
+		ang -= signf(ang) * PI
+	var run_yaw := clampf(ang * 0.72, -1.05, 1.05) * gw
+	var sw := sin(_phase * TAU)
+	var hip_y := _hip.to(float(S.hip) + run_yaw * (1.0 - float(S.exact)) - sw * 0.16 * gw + float(E.yaw) * ew, 24.0, 0.72, dt)
+	var chest_y := _chest.to(float(S.chest) + run_yaw * 0.28 * (1.0 - float(S.exact)) + sw * 0.20 * gw + float(E.yaw) * 0.4 * ew, 21.0, 0.62, dt)
 
-	# --- springs
-	_lean = _lean.lerp(Vector2(clampf(lv.z * 0.035 + acc.z * 0.0035, -0.38, 0.42), clampf(-lv.x * 0.035 - acc.x * 0.0035, -0.40, 0.40)), _k(9.0, dt))
-	_sqv += (-_sq * 260.0 - _sqv * 15.0) * dt
-	_sq = clampf(_sq + _sqv * dt, -0.22, 0.26)
-	var tacc := Vector2(clampf(-acc.z * 0.012, -0.8, 0.8), clampf(acc.x * 0.012, -0.8, 0.8))
-	_tuftv += ((tacc - _tuft) * 190.0 - _tuftv * 9.0) * dt
-	_tuftv.x += _sqv * dt * 2.0
-	_tuft = (_tuft + _tuftv * dt).clamp(Vector2(-0.9, -0.9), Vector2(0.9, 0.9))
+	# --- weight
+	var cr := lerpf(0.42 * alert + 0.10, 0.30, gw) + float(S.crouch) + _wide * 0.30 + fl * 0.35 + float(E.crouch) * ew
+	_crouch.to(cr, 17.0, 0.62, dt)
+	var lean_f := clampf(lv.z * 0.045 + acc.z * 0.0045, -0.42, 0.50) + float(S.lean) + float(E.pitch) * ew - fl * _flinch_d.z * -0.35
+	var lean_s := clampf(-lv.x * 0.040 - acc.x * 0.0045, -0.45, 0.45) + float(S.tilt) - fl * _flinch_d.x * 0.45
+	_lx.to(lean_f, 15.0, 0.60, dt)
+	_lz.to(lean_s, 15.0, 0.60, dt)
+	var sway := sw * 0.05 * gw + float(E.sway) * ew + sin(_t * 2.1) * 0.018 * (1.0 - gw)
+	_root.to(Vector3(S.root) + Vector3(float(E.sway) * ew * 0.45 + sin(_t * 2.1) * 0.014 * (1.0 - gw), 0, 0), 22.0, 0.75, dt)
 
-	# --- swing
-	var S := _swing(d, c, dt)
-	var tw_t: float = S.twist
-	var arm_exact: float = S.exact
-	_twist = lerpf(_twist, tw_t, _k(26.0 if st in [Pl.SWING, Pl.RECOVER] else 9.0, dt))
-	var lean_f: float = S.lean
+	# --- jelly: squash, wobble, leaves
+	_sq.to(0.0, 19.0, 0.36, dt)
+	_sq.x = clampf(_sq.x, -0.24, 0.26)
+	_jx.to(clampf(-acc.z * 0.0045, -0.22, 0.22), 21.0, 0.24, dt)
+	_jz.to(clampf(acc.x * 0.0045, -0.22, 0.22), 21.0, 0.24, dt)
+	_tufx.v += _sq.v * dt * 3.0
+	_tufx.to(clampf(-acc.z * 0.014, -0.8, 0.8), 14.0, 0.28, dt)
+	_tufz.to(clampf(acc.x * 0.014, -0.8, 0.8), 14.0, 0.28, dt)
 
-	# --- emotes and moods override arms
-	var E := _emote(emote, et, mood)
-	var ew: float = E.w
-	if ew > 0.0 and st == Pl.IDLE:
-		S.hand = Vector3(S.hand).lerp(E.r, ew); S.dir = Vector3(S.dir).slerp(E.rd, ew); S.left = Vector3(S.left).lerp(E.l, ew)
-	else:
-		ew = 0.0
-	if d.serve and st == Pl.IDLE:
-		S.left = Vector3(0.20, 0.92, 0.40)
-	var kh := _k(26.0 if st != Pl.IDLE else 11.0, dt)
-	_hand = _hand.lerp(S.hand, maxf(kh, arm_exact))
-	_dir = _dir.slerp(Vector3(S.dir).normalized(), maxf(kh, arm_exact)).normalized()
-	_lh = _lh.lerp(S.left, _k(14.0, dt))
+	# --- hands: free between swings, exact at contact
+	var hand_t: Vector3 = S.hand
+	var dir_t: Vector3 = S.dir
+	var left_t: Vector3 = S.left
+	if ew > 0.0:
+		hand_t = hand_t.lerp(E.r, ew); dir_t = dir_t.lerp(E.rd, ew); left_t = left_t.lerp(E.l, ew)
+	if fl > 0.0 and st == Pl.IDLE:
+		hand_t = hand_t.lerp(Vector3(-0.16, 1.34, 0.40), fl); dir_t = dir_t.lerp(Vector3(0.4, 1, 0.1), fl); left_t = left_t.lerp(Vector3(0.18, 1.36, 0.40), fl)
+	var ex: float = S.exact
+	var w := 15.0 if st == Pl.IDLE else 30.0
+	_hand.to(hand_t, w, 0.72, dt)
+	_dir.to(dir_t.normalized(), w * 1.05, 0.66, dt)
+	_lh.to(left_t, 15.0 if st == Pl.IDLE else 20.0, 0.68, dt)
+	if ex > 0.0:
+		_hand.pull(hand_t, ex, dt)
+		_dir.pull(dir_t.normalized(), ex, dt)
 
-	# --- hips, body
-	var hip_y: float = _rest["hips"].y - 0.10 * _crouch + bob + air
-	var sway := sin(_phase * TAU) * 0.035 * gw + float(E.sway) * ew
-	var hipb := Basis.from_euler(Vector3(_lean.x * 0.5, _twist * 0.35 + float(E.yaw) * ew, _lean.y * 0.6 + sway))
-	_g["root"] = Transform3D(Basis.IDENTITY, Vector3.ZERO)
-	_g["hips"] = Transform3D(hipb, Vector3(sway * 0.6, hip_y, -0.02 * _crouch))
-	var sq := _sq + sin(_t * 2.3) * 0.008
-	var bb := hipb * Basis.from_euler(Vector3(_lean.x * 0.5 + 0.10 * _crouch + lean_f + float(E.pitch) * ew, _twist * 0.65, _lean.y * 0.4))
-	var body_t := Transform3D(bb, _g["hips"] * _off("body"))
-	_g["body"] = Transform3D(bb.scaled_local(Vector3(1.0 + sq * 0.55, 1.0 - sq, 1.0 + sq * 0.55)), body_t.origin)
-	# head follows the ball
-	var lk: Vector3 = inv * (Vector3(d.look) - (Vector3(d.pos) + Vector3(0, 1.25, 0)))
-	var ly := clampf(atan2(lk.x, maxf(lk.z, 0.05)) - _twist, -0.75, 0.75)
-	var lp := clampf(atan2(lk.y, Vector2(lk.x, lk.z).length()), -0.5, 0.95)
-	if mood < 0:
-		lp = -0.45; ly = sin(_t * 1.7) * 0.35
-	if ew > 0.5:
-		lp = E.look.y; ly = E.look.x
-	_look = _look.lerp(Vector2(ly, lp), _k(13.0, dt))
-	var tb := bb * Basis.from_euler(Vector3(-_look.y * 0.32 - _lean.x * 0.4 - _tuft.x * 0.06, _look.x * 0.42, float(E.tilt) * ew - _tuft.y * 0.06))
+	# --- hips, body, head
+	var hop_y := absf(sin(_t * 8.4)) * 0.022 * alert * (1.0 - gw) * (1.0 if st == Pl.IDLE else 0.25)
+	var bob := absf(sin(_phase * TAU + 0.6)) * (0.035 + 0.006 * speed) * gw - 0.03 * gw + hop_y
+	var hy: float = _rest["hips"].y - 0.115 * _crouch.x + bob + air
+	var lean_b := Basis.from_euler(Vector3(_lx.x, 0, _lz.x))
+	var hipb := Basis.from_euler(Vector3(_lx.x * 0.45, 0, _lz.x * 0.55 + sway)) * Basis(Vector3.UP, hip_y)
+	_g["root"] = Transform3D.IDENTITY
+	_g["hips"] = Transform3D(hipb, Vector3(_root.x.x + sway * 0.4, hy, _root.x.z - 0.03 * _crouch.x))
+	var sq := _sq.x + sin(_t * 2.3) * 0.010
+	var bb := Basis.from_euler(Vector3(_lx.x + 0.07 * _crouch.x, 0, _lz.x + sway * 0.4)) * Basis(Vector3.UP, lerpf(hip_y, chest_y, 0.72))
+	var body_o: Vector3 = _g["hips"] * _off("body")
+	_g["body"] = Transform3D(bb.scaled_local(Vector3(1.0 + sq * 0.55, 1.0 - sq, 1.0 + sq * 0.55)), body_o)
+	var lk: Vector3 = inv * (Vector3(d.look) - (Vector3(d.pos) + Vector3(0, 1.25 + air, 0)))
+	var ly := clampf(atan2(lk.x, maxf(lk.z, 0.05)) - chest_y, -0.85, 0.85)
+	var lp := clampf(atan2(lk.y, Vector2(lk.x, lk.z).length()), -0.55, 1.0)
+	if E.has("look") and ew > 0.4:
+		ly = E.look.x; lp = E.look.y
+	_hx.to(ly, 19.0, 0.72, dt)
+	_hy.to(lp, 19.0, 0.72, dt)
+	var tb := bb * Basis.from_euler(Vector3(-_hy.x * 0.34 - _lx.x * 0.45 + _jx.x, _hx.x * 0.46, float(E.tilt) * ew + _jz.x))
 	_g["top"] = Transform3D(tb.scaled_local(Vector3(1.0 + sq * 0.4, 1.0 - sq * 0.9, 1.0 + sq * 0.4)), _g["body"] * _off("top"))
-	_child("tuft", "top", Basis.from_euler(Vector3(_tuft.x * 0.55, 0, _tuft.y * 0.55)))
-	_child("tuft2", "tuft", Basis.from_euler(Vector3(_tuft.x * 0.9, 0, _tuft.y * 0.9)))
+	_child("tuft", "top", Basis.from_euler(Vector3(_tufx.x * 0.6, 0, _tufz.x * 0.6)))
+	_child("tuft2", "tuft", Basis.from_euler(Vector3(_tufx.x * 0.95, 0, _tufz.x * 0.95)))
+	_face(d, dt, mood, E, ew, st, ch)
 
-	_face(d, dt, mood, emote, ew, st)
+	_legs(d, dt, S, E, ew, gw, duty, tc, speed, dirv, hip_y, hipb, air, st, over)
 
-	# --- legs
-	for i in 2:
-		var sd := 1.0 if i == 0 else -1.0
-		var n := "L" if i == 0 else "R"
-		var ph := fposmod(_phase + (0.0 if i == 0 else 0.5), 1.0)
-		var fp := Vector3(sd * (0.135 + 0.055 * ready * (0.4 + _crouch)), 0, 0.02 * sd + 0.02)
-		var lift := 0.0
-		var pitch := 0.0
-		if ph < 0.42:                                       # stance
-			var s := ph / 0.42
-			fp += dirv * stride * (0.5 - s) * gw
-			pitch = smoothstep(0.7, 1.0, s) * 0.5 * gw
-		else:
-			var s := (ph - 0.42) / 0.58
-			fp += dirv * stride * (-0.5 + (s * s * (3.0 - 2.0 * s))) * gw
-			lift = sin(s * PI) * (0.06 + 0.022 * speed) * gw
-			pitch = lerpf(0.9, -0.25, s) * gw
-		if ready > 0.5 and (st == Pl.SWING or st == Pl.RECOVER) and not over:      # step into the ball
-			fp.z += (0.16 if (sd > 0) == (int(d.side) > 0) else -0.12) * ready
-		if ew > 0.0:
-			fp += (E.fl if i == 0 else E.fr) * ew
-		if air > 0.0:
-			fp.y += air
-			fp.z -= 0.16 * clampf(air * 3.0, 0, 1) * (1.0 if i == 0 else 0.3)
-			pitch += 0.9 * clampf(air * 3.0, 0, 1)
-		_feet[i] = _feet[i].lerp(fp, _k(40.0, dt))
-		var ank: Vector3 = _feet[i] + Vector3(0, _rest["footL"].y + lift, 0)
-		var hip: Vector3 = _g["hips"] * _off("thigh" + n)
-		_limb("thigh" + n, "shin" + n, "foot" + n, hip, ank, Vector3(sd * 0.25, 0.1, 1.0), Vector3.DOWN, Vector3.BACK)
-		_g["foot" + n] = Transform3D(Basis.from_euler(Vector3(pitch, sd * 0.22 + hipb.get_euler().y * 0.4, 0)), _g["foot" + n].origin)
-
-	# --- arms
-	var shR: Vector3 = _g["body"] * _off("armR")
-	var hr := _hand + Vector3(0, (hip_y - _rest["hips"].y) * (1.0 - arm_exact) + (0.0 if arm_exact > 0 else 0.0), 0)
-	_limb("armR", "foreR", "handR", shR, hr, Vector3(-0.35, -0.8, -0.5), Vector3.LEFT, Vector3.DOWN)
-	var shL: Vector3 = _g["body"] * _off("armL")
-	var hl := _lh + Vector3(0, hip_y - _rest["hips"].y, 0)
-	_limb("armL", "foreL", "handL", shL, hl, Vector3(0.45, -0.8, -0.3), Vector3.RIGHT, Vector3.DOWN)
+	# --- arms: pose offsets ride along with the leaning, bobbing body
+	var rest_o: Vector3 = _rest["body"]
+	var carry := 1.0 - ex
+	var hr := _hand.x
+	var hl := body_o + lean_b * (_lh.x - rest_o)
+	hr = hr.lerp(body_o + lean_b * (hr - rest_o), carry)
+	_limb("armR", "foreR", "handR", _g["body"] * _off("armR"), hr, Vector3(-0.45, -0.75, -0.5), Vector3.LEFT, Vector3.DOWN)
+	_limb("armL", "foreL", "handL", _g["body"] * _off("armL"), hl, Vector3(0.45, -0.8, -0.3), Vector3.RIGHT, Vector3.DOWN)
 	# racket: Z along the head, Y the hitting face normal
-	var z := _dir
+	var z := _dir.x.normalized()
 	var fn := Vector3(S.face)
-	var y := (fn - z * fn.dot(z))
+	var y := fn - z * fn.dot(z)
 	y = y.normalized() if y.length() > 0.05 else z.cross(Vector3.RIGHT).normalized()
 	var rb := Basis(y.cross(z), y, z)
 	_g["handR"] = Transform3D(rb, _g["handR"].origin)
-	racket.transform = Transform3D(rb.scaled(Vector3.ONE * SCALE), (_g["handR"].origin + rb * Vector3(-0.085, -0.03, 0.0) * 0.0) * SCALE)
-	racket.position += rb * Vector3(-0.030, -0.030, 0.0) * SCALE
-	var gt := Transform3D(Basis(Vector3.UP, _yaw), position)
+	racket.transform = Transform3D(rb.scaled(Vector3.ONE * SCALE), _g["handR"].origin * SCALE + rb * Vector3(-0.030, -0.030, 0.0) * SCALE)
+	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
 	racket_pos = gt * (racket.position + z * GRIP * SCALE)
 	racket_dir = gt.basis * z
+	left_pos = gt * (Vector3(_g["handL"].origin) * SCALE)
 
 	_apply()
 	_flash = maxf(0.0, _flash - dt * 5.0)
 	skin_mat.set_shader_parameter("flash", _flash * 0.6)
+
+# ------------------------------------------------------------------ feet
+
+## Slow: each foot stays planted in the world and takes a real step when the body has moved on.
+## Fast: a run cycle whose stance foot travels at ground speed. The two cross-fade.
+func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw: float, duty: float, tc: float, speed: float, dirv: Vector3, hip_y: float, hipb: Basis, air: float, st: int, over: bool) -> void:
+	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
+	var gi := gt.affine_inverse()
+	var hb := Basis(Vector3.UP, hip_y * 0.6)
+	var busy := st == Pl.SWING or st == Pl.RECOVER
+	var stride := minf(speed * tc * duty, 0.86)
+	for i in 2:
+		var sd := 1.0 if i == 0 else -1.0
+		var n := "L" if i == 0 else "R"
+		# where this foot would like to stand
+		var home := hb * Vector3(sd * (0.145 + 0.075 * clampf(_crouch.x, 0.0, 1.2) + 0.07 * _wide), 0, 0.03 * sd) + Vector3(_root.x.x, 0, _root.x.z) * 0.6
+		home += Vector3(S.fl if i == 0 else S.fr)
+		if ew > 0.0:
+			var e: Vector3 = E.fl if i == 0 else E.fr
+			home += Vector3(e.x, 0, e.z) * ew
+		var want := gt * (home * SCALE) + Vector3(d.vel) * 0.09
+		want.y = 0.0
+		if not _placed:
+			_fw[i] = want
+			_fs[i] = want
+		# stepping
+		if _fp[i] >= 1.0:
+			var err: float = (want - Vector3(_fw[i])).length()
+			var other: float = _fp[1 - i]
+			var limit := 0.075 if busy else 0.13
+			if air < 0.03 and err > limit and ((other >= 1.0 and (_last_foot != i or err > limit * 1.8)) or err > 0.42):
+				_fs[i] = _fw[i]
+				_ft[i] = want
+				_fp[i] = 0.0
+				_fl[i] = clampf(0.035 + err * 0.22, 0.04, 0.13)
+				_last_foot = i
+		if _fp[i] < 1.0:
+			_fp[i] = minf(1.0, _fp[i] + dt / (0.105 if busy or speed > 1.0 else 0.15))
+			_ft[i] = Vector3(_ft[i]).lerp(want, _k(16.0, dt))
+			_fw[i] = Vector3(_fs[i]).lerp(_ft[i], _ss(_fp[i], 0.0, 1.0))
+			if _fp[i] >= 1.0:
+				_crouch.v += 0.5
+				if step_cb.is_valid() and gw < 0.5:
+					step_cb.call(_fw[i], 0.15)
+		var lift: float = sin(PI * _fp[i]) * _fl[i]
+		var fp: Vector3 = (gi * Vector3(_fw[i])) / SCALE
+		fp.y = 0.0
+		var pitch: float = sin(PI * _fp[i]) * 0.35 + float(S.heel_l if i == 0 else S.heel_r)
+		# running
+		if gw > 0.0:
+			var ph := fposmod(_phase + (0.0 if i == 0 else 0.5), 1.0)
+			var g := hb * Vector3(sd * 0.095, 0, 0.0)
+			var gl := 0.0
+			var gp := 0.0
+			if ph < duty:
+				var s := ph / duty
+				g += dirv * stride / SCALE * (0.55 - s)
+				gp = _ss(s, 0.55, 1.0) * 0.75
+			else:
+				var s := (ph - duty) / (1.0 - duty)
+				g += dirv * stride / SCALE * (-0.45 + _ss(s, 0.0, 1.0))
+				gl = sin(s * PI) * (0.07 + 0.030 * speed) * (1.0 - 0.25 * s)
+				gp = lerpf(1.15, -0.30, _ss(s, 0.1, 0.95))
+			if absf(atan2(dirv.x, dirv.z)) > 1.9:
+				gp *= -0.35
+			fp = fp.lerp(g, gw)
+			lift = lerpf(lift, gl, gw)
+			pitch = lerpf(pitch, gp, gw)
+			if gw > 0.6:                           # hand the feet back to the stepper where they are
+				_fw[i] = gt * (fp * SCALE)
+				_fw[i].y = 0.0
+				_fp[i] = 1.0
+		if ew > 0.0:
+			lift += float((E.fl if i == 0 else E.fr).y) * ew
+		if air > 0.0:                              # tuck: trailing leg kicks back, scissors on the way down
+			var a := clampf(air * 4.0, 0.0, 1.0)
+			var body := hb * Vector3(sd * 0.13, 0, 0.0)
+			if over:
+				var late := _ss(-float(d.hit_in), -3.0, 5.0)
+				body.z += lerpf(-0.24, 0.14, late) if i == 1 else lerpf(0.12, -0.14, late)
+				lift += air * 0.9 + (0.10 if i == 1 else 0.02) * a * (1.0 - late)
+				pitch = lerpf(pitch, 1.0 - 0.6 * late, a)
+			else:
+				lift += air
+				pitch = lerpf(pitch, 0.45, a)
+			if air > 0.03:
+				fp = fp.lerp(body + Vector3(_root.x.x, 0, _root.x.z), a * 0.8)
+				_fw[i] = gt * (fp * SCALE)
+				_fw[i].y = 0.0
+		_pit[i] = lerpf(_pit[i], pitch, _k(30.0, dt))
+		var ank := fp + Vector3(0, float(_rest["footL"].y) + lift + 0.05 * sin(clampf(_pit[i], 0.0, 1.4)), 0)
+		var hip: Vector3 = _g["hips"] * _off("thigh" + n)
+		_limb("thigh" + n, "shin" + n, "foot" + n, hip, ank, hb * Vector3(sd * 0.22, 0.1, 1.0), Vector3.DOWN, Vector3.BACK)
+		_g["foot" + n] = Transform3D(Basis(Vector3.UP, hip_y * 0.75 + sd * 0.20) * Basis(Vector3.RIGHT, _pit[i]), _g["foot" + n].origin)
+	_placed = true
 
 func _off(n: String) -> Vector3:
 	return _rest[n] - _rest[_par[n]]
@@ -295,127 +445,223 @@ func _aim(d: Vector3, bend: Vector3, k: float, rest_f: Basis, _axis: Vector3) ->
 
 # ------------------------------------------------------------------ swings
 
-static func _ease_in(x: float, p: float) -> float:
-	return pow(clampf(x, 0.0, 1.0), p)
-
-func _swing(d: Dictionary, c: Vector3, _dt: float) -> Dictionary:
-	var st: int = d.st
-	var rdy := {"hand": Vector3(-0.24, 0.80, 0.40), "dir": Vector3(0.42, 0.42, 0.80), "left": Vector3(0.12, 0.86, 0.50), "face": Vector3(-0.2, -0.4, 1.0), "twist": 0.0, "exact": 0.0, "lean": 0.0}
-	if d.mood < 0:
-		rdy.hand = Vector3(-0.36, 0.62, 0.10); rdy.dir = Vector3(-0.1, -0.8, 0.5); rdy.left = Vector3(0.40, 0.58, 0.05)
-	if st == Pl.IDLE:
-		if Vector3(d.vel).length() > 3.2 and d.mood == 0:      # pump the arms when sprinting
-			var sw := sin(_phase * TAU)
-			rdy.hand = Vector3(-0.34, 0.92 + 0.06 * sw, 0.16 + 0.22 * sw); rdy.dir = Vector3(-0.1, 0.75, 0.6)
-			rdy.left = Vector3(0.38, 0.92 - 0.06 * sw, 0.10 - 0.24 * sw)
-		return rdy
-	var ch := clampf(float(d.charge), 0.0, 1.0)
-	var big := 0.45 + 0.55 * ch
+## Full-body target for the current stroke. Order of events after letting go: front foot and hips at once,
+## then chest, then the hand drops into the slot, and the racket head whips through last.
+func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: bool, stretch: float) -> Dictionary:
 	var sd: float = d.side
 	var btn: int = d.btn
-	var back: Vector3; var bdir: Vector3; var fol: Vector3; var fdir: Vector3; var left := rdy.left as Vector3; var tw: float
-	if d.over:
-		back = Vector3(-0.36, 1.42, -0.20); bdir = Vector3(0.05, 0.35, -0.95)
-		fol = Vector3(0.20, 0.72, 0.42); fdir = Vector3(0.45, -0.55, 0.6)
-		if btn & Inp.SLICE:
-			fol = Vector3(0.12, 1.05, 0.50); fdir = Vector3(0.5, 0.1, 0.8)
-		left = Vector3(0.24, 1.62, 0.30)
-		tw = -0.85
-	elif sd > 0:
-		back = Vector3(-0.30 - 0.32 * big, 1.0, 0.10 - 0.34 * big); bdir = Vector3(-0.45, 0.65, -0.55 * big)
-		fol = Vector3(0.24, 1.24, 0.40); fdir = Vector3(0.55, 0.75, -0.1)
-		left = Vector3(0.10, 1.05, 0.46)
-		tw = -0.95 * big
-	else:
-		back = Vector3(0.24 + 0.12 * big, 0.98, 0.22 - 0.24 * big); bdir = Vector3(0.6, 0.6, -0.5 * big)
-		fol = Vector3(-0.58, 1.22, 0.26); fdir = Vector3(-0.55, 0.75, 0.0)
-		left = back + Vector3(0.10, 0.04, 0.02)
-		tw = 0.90 * big
-	if not d.over:
-		if btn & Inp.SLICE:
-			back.y += 0.30 * big; fol.y -= 0.42; fdir.y *= 0.2
-		elif btn & Inp.TOP:
-			back.y -= 0.20 * big; fol.y += 0.14
-		elif btn & Inp.LOB:
-			back.y -= 0.34 * big; bdir.y = -0.3; fol = Vector3(-0.10 * sd, 1.62, 0.30); fdir = Vector3(0.1, 0.9, -0.4)
-	bdir = bdir.normalized(); fdir = fdir.normalized()
-	if st == Pl.CHARGE:
-		var trem := sin(_t * 46.0) * 0.008 * ch
-		return {"hand": back + Vector3(trem, 0, trem), "dir": bdir, "left": left, "face": Vector3(sd * -0.6, -0.2, 0.7), "twist": tw, "exact": 0.0, "lean": 0.05}
+	var o := {"hand": Vector3(-0.22, 0.74, 0.38), "dir": Vector3(0.50, 0.34, 0.80), "left": Vector3(0.10, 0.80, 0.48), "face": Vector3(-0.2, -0.4, 1.0),
+		"hip": 0.0, "chest": 0.0, "exact": 0.0, "lean": 0.0, "tilt": 0.0, "crouch": 0.0, "root": Vector3.ZERO,
+		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "heel_l": 0.0, "heel_r": 0.0}
+	if st == Pl.IDLE:
+		var spd := Vector3(d.vel).length()
+		if spd > 2.6 and d.mood == 0:                      # arms pump against the legs
+			var s := sin(_phase * TAU) * clampf(spd / 6.0, 0.4, 1.0)
+			o.hand = Vector3(-0.36, 0.86 - 0.08 * s, 0.14 - 0.26 * s); o.dir = Vector3(-0.15, 0.75, 0.55)
+			o.left = Vector3(0.36, 0.88 + 0.10 * s, 0.10 + 0.30 * s)
+		elif d.serve:
+			o.left = Vector3(-0.06, 0.88, 0.50); o.hand = Vector3(-0.42, 0.82, -0.10); o.dir = Vector3(-0.35, 0.10, -0.85)
+			o.chest = -0.25; o.hip = -0.2; o.fl = Vector3(0, 0, 0.12); o.fr = Vector3(0, 0, -0.10)
+		else:                                              # racket head floats from side to side
+			o.hand += Vector3(sin(_t * 2.1) * 0.02, sin(_t * 8.4) * 0.010, 0)
+		return o
 
-	var hit_in: float = d.hit_in
-	if hit_in > 90.0:                     # a whiff still swings at where the ball might have been
+	var tap := 1.0 if ch <= 0.0 else 0.0                       # reflex block: no backswing, just get there
+	var big := lerpf(0.42 + 0.58 * ch, 0.16, tap)
+	var rside := sd > 0.0                                      # forehand
+	var back: Vector3; var bdir: Vector3; var fol: Vector3; var fdir: Vector3; var bl: Vector3
+	if over:
+		back = Vector3(-0.38, 1.36, -0.16); bdir = Vector3(0.05, 0.55, -0.80)
+		fol = Vector3(0.26, 0.66, 0.40); fdir = Vector3(0.55, -0.65, 0.35)
+		if btn & Inp.SLICE:
+			fol = Vector3(0.16, 1.00, 0.52); fdir = Vector3(0.65, 0.05, 0.7)
+		bl = Vector3(0.26, 1.62, 0.30)
+	elif rside:
+		back = Vector3(-0.30 - 0.34 * big, 1.04, 0.14 - 0.44 * big); bdir = Vector3(-0.35, 0.80, -0.60 * big)
+		fol = Vector3(0.28, 1.26, 0.34); fdir = Vector3(0.45, 0.65, -0.45)
+		bl = Vector3(0.02, 1.04, 0.50)
+	else:
+		back = Vector3(0.26 + 0.14 * big, 1.0, 0.20 - 0.30 * big); bdir = Vector3(0.55, 0.70, -0.55 * big)
+		fol = Vector3(-0.62, 1.22, 0.18); fdir = Vector3(-0.60, 0.65, -0.35)
+		bl = back + Vector3(0.10, 0.05, 0.03)
+	if not over:
+		if btn & Inp.LOB:
+			back.y -= 0.36 * big; bdir.y = -0.35; fol = Vector3(-0.08 * sd, 1.66, 0.28); fdir = Vector3(0.1, 0.85, -0.5)
+		elif btn & Inp.TOP:
+			back.y -= 0.26 * big; fol.y += 0.16
+		elif btn & Inp.SLICE:
+			back.y += 0.32 * big; fol.y -= 0.46; fdir.y *= 0.1
+	bdir = bdir.normalized(); fdir = fdir.normalized()
+	# coil
+	var hip0 := (-0.62 if rside else 0.58) * big
+	var chest0 := (-1.15 if rside else 1.10) * big
+	var fA := Vector3(0.02 * sd, 0, 0.17) * big                 # front foot
+	var fB := Vector3(-0.03 * sd, 0, -0.17) * big               # back foot
+	var foot0 := [fA, fB] if rside or over else [fB, fA]
+	var root0 := Vector3(-0.03 * sd, 0, -0.09) * big
+	if over:
+		hip0 = -0.55; chest0 = -1.0; root0 = Vector3(0, 0, -0.06)
+	if st == Pl.CHARGE:
+		var trem := sin(_t * 46.0) * 0.008 * ch * ch
+		o.hand = back + Vector3(trem, 0, trem); o.dir = bdir; o.left = bl; o.face = Vector3(sd * -0.6, -0.2, 0.7)
+		o.hip = hip0; o.chest = chest0; o.crouch = 0.22 + 0.42 * ch; o.root = root0; o.lean = 0.04 - (0.10 if over else 0.0)
+		o.fl = foot0[0]; o.fr = foot0[1]
+		o.heel_l = 0.0 if foot0[1] == fB else 0.25; o.heel_r = 0.0
+		return o
+
+	if hit_in > 90.0:                                          # a whiff still swings at where the ball might have been
 		c = Vector3(-0.62 * sd, 1.0, 0.45)
 		hit_in = 9.0 - float(d.t) if st == Pl.SWING else -float(d.t) - 3.0
-	var shoulder := Vector3(-0.30, (1.02 if not d.over else 1.25), 0.0)
-	var cdir := (c - shoulder)
-	if d.over:
-		cdir = Vector3(cdir.x * 0.35, 1.0, 0.18)
-	else:
-		cdir = Vector3(cdir.x, cdir.y * 0.45 - 0.02, cdir.z * 0.7)
+	var shoulder := Vector3(-0.28, 1.02 if not over else 1.25, 0.0)
+	var cdir := c - shoulder
+	cdir = Vector3(cdir.x * 0.35, 1.0, 0.20) if over else Vector3(cdir.x, cdir.y * 0.45 - 0.02, cdir.z * 0.7)
 	cdir = cdir.normalized()
 	var hand_c := c - cdir * GRIP
-	var face := Vector3(0, 0.0 if not d.over else 0.25, 1.0)
+	# the body goes with a ball that is out of arm's reach
+	var need := hand_c - shoulder
+	var over_reach := maxf(0.0, need.length() - ARM)
+	var go := Vector3(need.x, 0, need.z).normalized() * minf(over_reach, 0.45)
+	var low := clampf(0.95 - c.y, -0.1, 0.6) if not over else 0.0
+	var lunge := Vector3(c.x, 0, c.z).normalized() * stretch
+	var face := Vector3(0, 0.0 if not over else 0.30, 1.0)
+
 	if hit_in >= 0.0:
-		var span := maxf(float(d.t) + hit_in, 2.0)
-		var u := clampf(1.0 - hit_in / span, 0.0, 1.0)
-		var e := _ease_in(u, 2.1)
-		var ctrl := back.lerp(hand_c, 0.5) + (Vector3(-0.10 * sd, -0.10, -0.05) if not d.over else Vector3(-0.12, 0.10, -0.10))
-		var hp := back.lerp(ctrl, e).lerp(ctrl.lerp(hand_c, e), e)
-		return {"hand": hp, "dir": bdir.slerp(cdir, _ease_in(u, 3.0)), "left": left.lerp(Vector3(0.36, 1.0, 0.05), e), "face": face,
-			"twist": lerpf(tw, 0.12 * sd, e), "exact": _ease_in(u, 1.5), "lean": 0.16 * e if d.over else 0.06}
-	var a := clampf(-hit_in / (9.0 + 4.0 * ch), 0.0, 1.0)
-	var e2 := 1.0 - pow(1.0 - a, 2.4)
-	var mid := (hand_c + fol) * 0.5 + Vector3(0, 0.0, 0.26)
-	var hp2 := hand_c.lerp(mid, e2).lerp(mid.lerp(fol, e2), e2)
-	return {"hand": hp2, "dir": cdir.slerp(fdir, e2), "left": Vector3(0.40, 0.95, -0.02), "face": face.lerp(Vector3(sd * 0.8, 0, 0.3), e2),
-		"twist": lerpf(0.12 * sd, 0.75 * sd, e2), "exact": 1.0 - a * 0.8, "lean": (0.30 if d.over else 0.08) * (1.0 - a)}
+		_u_span = maxf(float(d.t) + hit_in, 2.0)
+		var u := clampf(1.0 - hit_in / _u_span, 0.0, 1.0)
+		var uh := _ss(u, -0.25, 0.80)
+		var uc := _ss(u, 0.0, 1.02)
+		var ua := pow(u, 1.45)                                  # hand: moving from the first frame, fastest at contact
+		var ur := pow(u, 2.7)                                   # racket head lags, then whips
+		var slot := back + (Vector3(-0.05 * sd, -0.20 * big, -0.10 * big) if not over else Vector3(0.06, -0.14, -0.14))
+		var pre := hand_c - (Vector3(0.16 * sd, 0.10 if btn & Inp.TOP else (-0.10 if btn & Inp.SLICE else 0.02), 0.26) if not over else Vector3(0.0, 0.10, 0.24)) * (0.4 + 0.6 * big)
+		var a := back.lerp(slot, ua); var b := slot.lerp(pre, ua); var e := pre.lerp(hand_c, ua)
+		o.hand = a.lerp(b, ua).lerp(b.lerp(e, ua), ua)
+		var lag := (cdir + Vector3(-0.75 * sd, 0.0, -0.75)).normalized() if not over else Vector3(0.02, -0.80, -0.55).normalized()
+		o.dir = bdir.slerp(lag, _ss(u, 0.0, 0.62)).slerp(cdir, ur)
+		o.left = bl.lerp(Vector3(0.38, 1.02, 0.02) if not over else Vector3(0.22, 1.0, 0.22), _ss(u, 0.15, 0.95))
+		o.face = face
+		o.hip = lerpf(hip0, 0.30 * sd, uh)
+		o.chest = lerpf(chest0, 0.10 * sd, uc)
+		o.exact = _ss(u, 0.0, 0.55)
+		o.lean = lerpf(-0.10 if over else 0.04, 0.10 + 0.22 * low, uh) + lunge.z * 0.30
+		if over:
+			o.lean = lerpf(-0.30, 0.12, _ss(u, 0.35, 1.0))
+		o.tilt = -lunge.x * 0.42 - need.x * 0.10
+		o.crouch = lerpf(0.25 + 0.40 * ch, 0.30 + low * 1.1, uh) + stretch * 0.55
+		o.root = root0.lerp(Vector3(0, 0, 0.12 * big) + go + lunge * 0.12, _ss(u, 0.0, 0.9))
+		var plant := _ss(u, 0.0, 0.45)
+		var f1 := Vector3(0.02 * sd, 0, 0.17).lerp(Vector3(0, 0, 0.27) + go * 0.8 + lunge * 0.38, plant)
+		var f2 := Vector3(-0.03 * sd, 0, -0.17) * (0.5 + 0.5 * big)
+		o.fl = f1 if rside else f2
+		o.fr = f2 if rside else f1
+		o.heel_r = 0.65 * uh if rside else 0.0
+		o.heel_l = 0.0 if rside else 0.65 * uh
+		return o
+	var a2 := clampf(-hit_in / (9.0 + 5.0 * ch), 0.0, 1.0)
+	var e2 := 1.0 - pow(1.0 - a2, 2.2)
+	var short := lerpf(1.0, 0.35, tap)                          # a block stops short, a full swing wraps around
+	fol = hand_c.lerp(fol, short); fdir = cdir.slerp(fdir, short)
+	var mid := (hand_c + fol) * 0.5 + Vector3(0, 0.02, 0.24 * short)
+	o.hand = hand_c.lerp(mid, e2).lerp(mid.lerp(fol, e2), e2)
+	o.dir = cdir.slerp(fdir, e2)
+	o.left = Vector3(0.42, 0.98, -0.08) if not (btn & Inp.TOP and rside) else Vector3(0.34, 1.18, 0.20)
+	o.face = face.lerp(Vector3(sd * 0.8, 0, 0.3), e2)
+	o.hip = lerpf(0.30, 0.62 * short, e2) * sd
+	o.chest = lerpf(0.10, 0.95 * short, e2) * sd
+	o.exact = clampf(1.0 - a2 * 1.1, 0.0, 1.0)
+	o.lean = ((0.42 if over else 0.12) + lunge.z * 0.30) * (1.0 - a2 * 0.7)
+	o.tilt = -lunge.x * 0.42 * (1.0 - a2 * 0.6)
+	o.crouch = (0.30 + low * 0.8 + stretch * 0.6) * (1.0 - a2 * 0.6) + (0.35 * a2 if over else 0.0)
+	o.root = (Vector3(0, 0, 0.12 * big) + go + lunge * 0.12) * (1.0 - a2 * 0.5)
+	var f3 := Vector3(0, 0, 0.27) + go * 0.8 + lunge * 0.38
+	var f4 := Vector3(-0.03 * sd, 0, -0.13)
+	if over:                                                   # lands on the legs it scissored
+		f3 = Vector3(0.02, 0, -0.10); f4 = Vector3(-0.02, 0, 0.16)
+	o.fl = f3 if rside else f4
+	o.fr = f4 if rside else f3
+	o.heel_r = 0.9 if rside and not over else 0.0
+	o.heel_l = 0.9 if not rside and not over else 0.0
+	return o
 
 # ------------------------------------------------------------------ attitude
 
-func _emote(id: int, tleft: float, mood: int) -> Dictionary:
-	var e := {"w": 0.0, "r": Vector3(-0.2, 1, 0.4), "rd": Vector3.UP, "l": Vector3(0.2, 1, 0.4), "sway": 0.0, "yaw": 0.0, "pitch": 0.0, "tilt": 0.0, "look": Vector2.ZERO,
-		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "face": "smile"}
+## Emotes the player triggers, plus how each fruit takes winning and losing. d.style picks the variant.
+func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
+	var e := {"w": 0.0, "r": Vector3(-0.2, 1, 0.4), "rd": Vector3.UP, "l": Vector3(0.2, 1, 0.4), "sway": 0.0, "yaw": 0.0, "pitch": 0.0, "tilt": 0.0, "crouch": 0.0, "air": 0.0,
+		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "face": "smile", "open": 0.25, "brow": 0.35}
+	var s := sin(_t * 10.0)
 	if id == 0:
+		if mood == 0:
+			return e
+		e.w = 1.0
+		var v: int = posmod(d.style, 4)
 		if mood > 0:
-			var p := absf(sin(_t * 7.5))
-			e.w = 1.0
-			e.r = Vector3(-0.34, 1.52 + 0.12 * p, 0.16); e.rd = Vector3(-0.2, 1, 0.1).normalized()
-			e.l = Vector3(0.36, 1.40 + 0.16 * p, 0.20); e.face = "shout"; e.look = Vector2(0, 0.3)
+			match v:
+				0:      # jumping, both arms up
+					var p := absf(sin(_t * 7.0))
+					e.air = p * 0.24; e.r = Vector3(-0.34, 1.50 + 0.14 * p, 0.14); e.rd = Vector3(-0.2, 1, 0.1); e.l = Vector3(0.36, 1.42 + 0.18 * p, 0.18)
+					e.crouch = 0.6 * (1.0 - p); e.face = "shout"; e.look = Vector2(0, 0.35)
+				1:      # low fist pumps, roaring
+					var p := pow(absf(sin(_t * 6.0)), 0.6)
+					e.l = Vector3(0.24, 0.78 + 0.34 * p, 0.42); e.r = Vector3(-0.44, 0.84, 0.04); e.rd = Vector3(-0.35, -0.5, 0.45)
+					e.crouch = 0.75 - 0.25 * p; e.pitch = 0.22 - 0.25 * p; e.fl = Vector3(0.08, 0, 0.08); e.fr = Vector3(-0.08, 0, -0.06); e.face = "shout"; e.brow = -0.7; e.look = Vector2(0, 0.1)
+				2:      # racket guitar solo
+					var p := sin(_t * 17.0)
+					e.r = Vector3(-0.18, 0.66 + 0.06 * p, 0.42); e.rd = Vector3(0.90, 0.26, 0.20); e.l = Vector3(0.42, 0.88 + 0.03 * sin(_t * 9.0), 0.36)
+					e.sway = 0.10 * sin(_t * 5.0); e.pitch = -0.22 + 0.10 * sin(_t * 5.0); e.tilt = 0.18 * sin(_t * 5.0); e.fr = Vector3(-0.10, 0, 0.06); e.look = Vector2(0.25, 0.45); e.crouch = 0.35; e.open = -0.4
+				3:      # arms wide to the stands, soaking it up
+					var p := sin(_t * 3.4)
+					e.l = Vector3(0.62, 1.10 + 0.14 * p, 0.12); e.r = Vector3(-0.62, 1.10 + 0.14 * p, 0.12); e.rd = Vector3(-0.8, 0.5, 0.1)
+					e.yaw = 0.35 * sin(_t * 1.6); e.pitch = -0.20; e.sway = 0.08 * p; e.look = Vector2(0, 0.5); e.open = -0.35
+		else:
+			e.face = "frown"; e.open = -0.25; e.brow = 0.6
+			match v:
+				0:      # deflated
+					e.r = Vector3(-0.36, 0.58, 0.10); e.rd = Vector3(-0.1, -0.9, 0.4); e.l = Vector3(0.38, 0.56, 0.06)
+					e.pitch = 0.24; e.crouch = 0.15; e.look = Vector2(sin(_t * 1.7) * 0.4, -0.5); e.tilt = 0.06 * sin(_t * 1.7)
+				1:      # hands on head, cannot believe it
+					e.l = Vector3(0.20, 1.52, 0.10); e.r = Vector3(-0.22, 1.50, 0.08); e.rd = Vector3(-0.5, 0.8, -0.3)
+					e.pitch = -0.16; e.tilt = 0.10 * sin(_t * 2.2); e.look = Vector2(0.2 * sin(_t * 2.2), 0.6); e.open = 0.5; e.crouch = 0.2
+				2:      # blames the strings
+					var p := absf(sin(_t * 6.0))
+					e.r = Vector3(-0.10, 0.86, 0.46); e.rd = Vector3(0.12, 1.0, 0.10); e.l = Vector3(0.08, 1.14 + 0.05 * p, 0.58)
+					e.look = Vector2(-0.05, -0.18); e.tilt = -0.14; e.brow = -0.6; e.open = 0.2
+				3:      # hands on hips, foot tapping
+					e.l = Vector3(0.36, 0.72, 0.04); e.r = Vector3(-0.36, 0.72, 0.04); e.rd = Vector3(-0.5, -0.8, -0.2)
+					e.fr = Vector3(-0.05, maxf(0.0, sin(_t * 13.0)) * 0.05, 0.12); e.look = Vector2(0.5 * sin(_t * 1.3), 0.05); e.tilt = 0.08; e.brow = -0.8; e.open = -0.1
 		return e
 	var u := 130.0 - tleft
 	e.w = smoothstep(0.0, 10.0, u) * smoothstep(0.0, 12.0, tleft)
-	var s := sin(_t * 10.0)
 	match id:
 		1:      # Vamos: knee up, fist pump
 			var p := absf(sin(_t * 8.0))
-			e.l = Vector3(0.26, 0.95 + 0.26 * p, 0.42); e.r = Vector3(-0.42, 0.85, 0.05); e.rd = Vector3(-0.3, -0.6, 0.4).normalized()
-			e.pitch = 0.18 - 0.22 * p; e.face = "shout"; e.fl = Vector3(0, 0.12 * p, 0.10); e.look = Vector2(0, 0.25)
+			e.l = Vector3(0.26, 0.92 + 0.30 * p, 0.42); e.r = Vector3(-0.44, 0.85, 0.05); e.rd = Vector3(-0.3, -0.6, 0.4)
+			e.pitch = 0.20 - 0.26 * p; e.face = "shout"; e.fl = Vector3(0, 0.16 * p, 0.10); e.look = Vector2(0, 0.25); e.crouch = 0.4 * (1.0 - p); e.brow = -0.5
 		2:      # Come get it: beckon with the free hand
-			e.l = Vector3(0.20, 1.02 + 0.09 * maxf(0, s), 0.50 - 0.12 * maxf(0, s)); e.r = Vector3(-0.40, 1.12, -0.12); e.rd = Vector3(-0.3, 0.6, -0.8).normalized()
-			e.tilt = 0.16; e.sway = 0.06; e.look = Vector2(0, 0.1); e.pitch = -0.08
+			e.l = Vector3(0.20, 1.02 + 0.10 * maxf(0, s), 0.52 - 0.14 * maxf(0, s)); e.r = Vector3(-0.42, 1.12, -0.12); e.rd = Vector3(-0.3, 0.6, -0.8)
+			e.tilt = 0.18; e.sway = 0.07; e.look = Vector2(0, 0.1); e.pitch = -0.10; e.fr = Vector3(-0.06, 0, -0.10); e.open = -0.3
 		3:      # Slow clap: hand against racket face
 			var p := pow(maxf(0.0, sin(_t * 5.0)), 6.0)
-			e.l = Vector3(0.24 - 0.17 * p, 1.05, 0.46); e.r = Vector3(-0.20, 0.86, 0.44); e.rd = Vector3(0.35, 0.9, 0.1).normalized()
-			e.tilt = -0.12; e.face = "frown"; e.look = Vector2(0.1, 0)
+			e.l = Vector3(0.26 - 0.19 * p, 1.05, 0.46); e.r = Vector3(-0.20, 0.86, 0.44); e.rd = Vector3(0.35, 0.9, 0.1)
+			e.tilt = -0.14; e.face = "frown"; e.look = Vector2(0.1, 0); e.open = -0.3
 		4:      # Point and laugh
-			e.l = Vector3(0.14, 1.12, 0.72); e.r = Vector3(-0.16, 0.76, 0.34); e.rd = Vector3(0.8, 0.2, 0.3).normalized()
-			e.pitch = -0.16 + 0.07 * sin(_t * 19.0); e.face = "smile"; e.look = Vector2(0, 0.22)
+			e.l = Vector3(0.14, 1.12, 0.72); e.r = Vector3(-0.16, 0.76, 0.34); e.rd = Vector3(0.8, 0.2, 0.3)
+			e.pitch = -0.18 + 0.09 * sin(_t * 19.0); e.face = "shout"; e.look = Vector2(0, 0.22); e.crouch = 0.15 + 0.1 * sin(_t * 19.0); e.open = -0.45
 		5:      # Hips don't lie
-			e.sway = sin(_t * 8.0) * 0.26; e.yaw = cos(_t * 8.0) * 0.30
-			e.l = Vector3(0.40, 1.25 + 0.14 * s, 0.10); e.r = Vector3(-0.40, 1.25 - 0.14 * s, 0.10); e.rd = Vector3(-0.3, 1, 0.1).normalized()
-			e.fl = Vector3(0.03, maxf(0, s) * 0.05, 0); e.fr = Vector3(-0.03, maxf(0, -s) * 0.05, 0); e.tilt = -0.10 * s
+			e.sway = sin(_t * 8.0) * 0.28; e.yaw = cos(_t * 8.0) * 0.36
+			e.l = Vector3(0.40, 1.25 + 0.16 * s, 0.10); e.r = Vector3(-0.40, 1.25 - 0.16 * s, 0.10); e.rd = Vector3(-0.3, 1, 0.1)
+			e.fl = Vector3(0.03, maxf(0, s) * 0.05, 0); e.fr = Vector3(-0.03, maxf(0, -s) * 0.05, 0); e.tilt = -0.12 * s; e.crouch = 0.3; e.look = Vector2(0, 0.1); e.open = -0.3
 		6:      # Boring: yawn, lean on the racket
-			e.r = Vector3(-0.40, 0.52, 0.22); e.rd = Vector3(-0.15, -1, 0.05).normalized(); e.l = Vector3(0.05, 1.12, 0.42)
-			e.tilt = 0.24; e.sway = -0.12; e.look = Vector2(-0.3, 0.5); e.face = "shout"
+			e.r = Vector3(-0.42, 0.52, 0.22); e.rd = Vector3(-0.15, -1, 0.05); e.l = Vector3(0.05, 1.12, 0.42)
+			e.tilt = 0.26; e.sway = -0.13; e.look = Vector2(-0.3, 0.5); e.face = "shout"; e.open = -0.6; e.fl = Vector3(-0.10, 0, 0.10)
 		7:      # Kiss goodbye: blow it, then bow
 			var k := smoothstep(30.0, 48.0, u)
 			var b := smoothstep(66.0, 84.0, u) * smoothstep(12.0, 30.0, tleft)
-			e.l = Vector3(0.05, 1.08, 0.40).lerp(Vector3(0.40, 1.20, 0.55), k); e.r = Vector3(-0.42, 0.90, -0.05).lerp(Vector3(-0.50, 1.0, -0.20), b)
-			e.rd = Vector3(-0.4, 0.4, -0.6).normalized(); e.pitch = 0.75 * b; e.face = "smile"
+			e.l = Vector3(0.05, 1.08, 0.40).lerp(Vector3(0.42, 1.20, 0.55), k); e.r = Vector3(-0.42, 0.90, -0.05).lerp(Vector3(-0.52, 1.0, -0.22), b)
+			e.rd = Vector3(-0.4, 0.4, -0.6); e.pitch = 0.80 * b; e.fr = Vector3(0, 0, -0.22) * b; e.crouch = 0.3 * b
 	return e
 
-func _face(d: Dictionary, dt: float, mood: int, emote: int, ew: float, st: int) -> void:
+func _face(d: Dictionary, dt: float, mood: int, E: Dictionary, ew: float, st: int, ch: float) -> void:
 	_blink -= dt
 	if _blink < -0.12:
 		_blink = 1.2 + fposmod(_t * 7.31, 3.2)
@@ -423,34 +669,37 @@ func _face(d: Dictionary, dt: float, mood: int, emote: int, ew: float, st: int) 
 	var brow := 0.0
 	var open := 0.0
 	if ew > 0.3:
-		want[_emote(emote, d.emote_t, mood).face] = 1.0
-		open = 0.25 if emote != 6 else -0.5
-		brow = 0.35
-	elif mood < 0:
-		want.frown = 1.0; brow = 0.6; open = -0.25
+		want[E.face] = 1.0
+		open = E.open
+		brow = E.brow
+	elif _flinch > 0.0:
+		want.shout = 0.8; open = 0.9; brow = 0.9
 	elif st == Pl.CHARGE:
-		want.grit = 0.5 + 0.5 * float(d.charge); brow = -0.8; open = -0.05
-	elif st == Pl.SWING or (st == Pl.RECOVER and d.t < 7.0):
-		want.shout = 0.55 + 0.45 * float(d.charge); brow = -0.5; open = 0.5
+		want.grit = 0.5 + 0.5 * ch; brow = -0.8; open = -0.05
+	elif st == Pl.SWING or (st == Pl.RECOVER and float(d.t) < 7.0):
+		want.shout = 0.55 + 0.45 * ch; brow = -0.5; open = 0.5
 	elif Vector3(d.vel).length() > 4.5:
 		want.grit = 0.6; open = 0.35; brow = 0.2
+	elif d.live:
+		brow = -0.25; open = 0.15
 	for k: String in _shape:
-		_shape[k] = lerpf(_shape[k], want[k], _k(18.0, dt))
+		_shape[k] = lerpf(_shape[k], want[k], _k(20.0, dt))
 		if mouth:
 			mouth.set("blend_shapes/" + k, _shape[k])
-	_brow = lerpf(_brow, brow, _k(14.0, dt))
-	var lid := lerpf(-0.15, -0.95, clampf(1.0 - float(info.lids) + open, 0.0, 1.0)) - _look.y * 0.25
-	if _blink < 0.0:
+	_brow.to(brow, 24.0, 0.6, dt)
+	var lid := lerpf(-0.15, -0.95, clampf(1.0 - float(info.lids) + open, 0.0, 1.0)) - _hy.x * 0.25
+	if _blink < 0.0 and _flinch <= 0.0:
 		lid = lerpf(lid, 1.15, sin(clampf(-_blink / 0.12, 0, 1) * PI))
 	for n: String in ["L", "R"]:
 		var sd := 1.0 if n == "L" else -1.0
 		_child("lid" + n, "top", Basis(Vector3.RIGHT, lid))
-		_child("brow" + n, "top", Basis(Vector3.BACK, sd * _brow * 0.38))
-		_g["brow" + n].origin += _g["top"].basis * Vector3(0, _brow * 0.018 + maxf(0.0, open) * 0.03, 0)
-	eye_mat.set_shader_parameter("look", Vector2(clampf(_look.x * 1.2, -1, 1), clampf(_look.y * 1.1, -0.9, 0.9)))
-	eye_mat.set_shader_parameter("pupil", 0.17 - 0.03 * float(st == Pl.CHARGE) + 0.02 * maxf(0.0, float(mood)))
+		_child("brow" + n, "top", Basis(Vector3.BACK, sd * _brow.x * 0.38))
+		_g["brow" + n].origin += _g["top"].basis * Vector3(0, _brow.x * 0.018 + maxf(0.0, open) * 0.03, 0)
+	eye_mat.set_shader_parameter("look", Vector2(clampf(_hx.x * 1.2, -1, 1), clampf(_hy.x * 1.1, -0.9, 0.9)))
+	eye_mat.set_shader_parameter("pupil", 0.17 - 0.03 * float(st == Pl.CHARGE) - 0.05 * float(_flinch > 0.0) + 0.02 * maxf(0.0, float(mood)))
 
 ## A neutral pose dictionary for menus and tests.
 static func still(pos := Vector3.ZERO, yaw := 0.0) -> Dictionary:
 	return {"pos": pos, "vel": Vector3.ZERO, "yaw": yaw, "st": Pl.IDLE, "t": 0.0, "charge": 0.0, "hit_in": 99.0, "over": false, "side": 1, "contact": Vector3.ZERO,
-		"btn": Inp.FLAT, "look": pos + Vector3(0, 1.3, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, 5), "emote": 0, "emote_t": 0.0, "mood": 0, "serve": false}
+		"btn": Inp.FLAT, "look": pos + Vector3(0, 1.3, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, 5), "emote": 0, "emote_t": 0.0, "mood": 0, "serve": false,
+		"reach": 0.0, "style": 0, "live": false}
