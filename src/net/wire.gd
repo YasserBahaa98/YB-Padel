@@ -12,11 +12,16 @@ static func put_floats(p: StreamPeerBuffer, a: PackedFloat64Array) -> void:
 			p.put_8(127)
 			p.put_float(f)
 
+## Empty if the packet was cut short.
 static func get_floats(p: StreamPeerBuffer, n: int) -> PackedFloat64Array:
 	var a := PackedFloat64Array()
 	a.resize(n)
 	for i in n:
+		if p.get_available_bytes() < 1:
+			return PackedFloat64Array()
 		var b := p.get_8()
+		if b == 127 and p.get_available_bytes() < 4:
+			return PackedFloat64Array()
 		a[i] = p.get_float() if b == 127 else float(b)
 	return a
 

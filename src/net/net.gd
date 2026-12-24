@@ -11,6 +11,7 @@ const VERSION := 1
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
+const COME_BACK := 12000.0       # ms spent trying to get back into a room we were already in
 
 var mode := "off"                 # off | solo | host | client
 var code := ""
@@ -37,8 +38,10 @@ var _ws_open := false
 var _ws_ping := 0.0
 var _retry := 0.0
 var _orphan := false             # the room said the host is gone, while the direct line may still be alive
+var _entered := false            # the room has let us in at least once
+var _lost := 0.0                 # when the room socket last went away
 var _token := ""
-var _peers := {}                  # id -> {rtc, relay, path, heard, echo, hello}
+var _peers := {}                  # id -> {rtc, relay, path, heard, born, echo, sent, left, drops, probe}
 var _frame := 0
 var _t0 := 0.0
 var _over_t := 0
@@ -95,10 +98,15 @@ func leave(reason := "") -> void:
 	_peers.clear()
 	if _ws:
 		_ws.close()
+		var t := Link.now()          # see the goodbye through, or the room takes this for a broken network and waits for us
+		while _ws_open and _ws.get_ready_state() != WebSocketPeer.STATE_CLOSED and Link.now() - t < 400.0:
+			OS.delay_msec(4)
+			_ws.poll()
 		_ws = null
 	_ws_open = false
 	_retry = 0.0
 	_orphan = false
+	_entered = false
 	var was := mode
 	mode = "off"
 	my_id = 0
@@ -129,7 +137,8 @@ func _connect() -> void:
 	_ws.handshake_headers = hd
 	_ws_open = false
 	_t0 = Link.now()
-	status = "Opening the club..." if mode == "host" else "Knocking on the door..."
+	if not _entered:                 # getting the socket back is not the player's business
+		status = "Opening the club..." if mode == "host" else "Knocking on the door..."
 	if _ws.connect_to_url(_url + "/room/" + code) != OK:
 		leave.call_deferred("Could not reach the server.")
 	changed.emit()
@@ -159,38 +168,42 @@ func _poll_ws() -> void:
 				var d: Variant = JSON.parse_string(s)
 				if d is Dictionary:
 					_signal(d)
-		elif b.size() > 1 and _peers.has(b[0]):
-			_peers[b[0]].relay._got(b.slice(1), true)
+		elif b.size() > 1:
+			if mode == "host" and not _peers.has(b[0]):      # someone we gave up on, still in the room
+				_add_peer(b[0], false)
+			if _peers.has(b[0]):
+				_peers[b[0]].relay._got(b.slice(1), true)
 	if _ws and st == WebSocketPeer.STATE_CLOSED:
 		_ws_closed(_ws.get_close_code())
 
 func _ws_closed(c: int) -> void:
-	var was := _ws_open
+	if _ws_open:
+		_lost = Link.now()
 	_ws = null
 	_ws_open = false
 	if c == 4009:                  # code collision: pick another
 		host()
-	elif c == 4004:
-		leave("The host left." if _orphan else "No room with code %s. Check the letters, or ask the host to open it." % code)
 	elif c == 4008:
 		leave("That room is full.")
 	elif _any_direct():            # the match survives on P2P; quietly get the room back
-		_orphan = _orphan or c == 4001
+		_orphan = _orphan or c in [4001, 4004]
 		_retry = Link.now() + 3000.0
 	elif c == 4001:
 		leave("The host left.")
-	elif not was:
-		leave("Could not enter the room. Check your internet, or ask for the latest zip.")
-	elif mode == "host" and not _peers.is_empty() or mode == "host":
+	elif _entered and (mode == "host" or Link.now() - _lost < COME_BACK):      # a short break in the network, ours or the host's
 		_retry = Link.now() + 2000.0
+	elif _entered:
+		leave("The host left." if c == 4004 else "Connection to the room was lost.")
+	elif c == 4004:
+		leave("No room with code %s. Check the letters, or ask the host to open it." % code)
 	else:
-		leave("Connection to the room was lost.")
+		leave("Could not enter the room. Check your internet, or ask for the latest zip.")
 
 func _any_direct() -> bool:
-	for id in _peers:
-		if _peers[id].path == "direct" and Link.now() - _peers[id].heard < STALE:
-			return true
-	return false
+	return _peers.keys().any(_is_direct)
+
+func _is_direct(id: int) -> bool:
+	return _peers.has(id) and _peers[id].path == "direct" and Link.now() - _peers[id].heard < STALE
 
 func _sig(to: int, d: Dictionary) -> void:
 	if _ws and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
@@ -201,8 +214,9 @@ func _signal(d: Dictionary) -> void:
 	match str(d.get("t", "")):
 		"hi":
 			_orphan = false
+			_entered = true
 			if mode == "client":
-				if _peers.has(0) and _peers[0].path == "direct":
+				if _any_direct():
 					return          # only the room socket was re-made
 				my_id = int(d.id)
 				_add_peer(0, true)
@@ -212,11 +226,17 @@ func _signal(d: Dictionary) -> void:
 			changed.emit()
 		"join":
 			if mode == "host":
-				_drop(int(d.id), false)
-				_add_peer(int(d.id), false)
+				var id := int(d.id)
+				if _is_direct(id):       # a player on a live direct line re-made their room socket
+					_peers[id].left = false
+				else:
+					_drop(id, false)
+					_add_peer(id, false)
 		"leave":
 			var id := int(d.id)
-			if _peers.has(id) and not (_peers[id].path == "direct" and Link.now() - _peers[id].heard < STALE):
+			if _is_direct(id):           # only their room socket, or are they gone? the direct line will tell
+				_peers[id].left = true
+			else:
 				_drop(id)
 		"sdp", "ice":
 			var from := int(d.get("from", -1))
@@ -224,7 +244,9 @@ func _signal(d: Dictionary) -> void:
 				_peers[from].rtc.signal_in(d)
 
 func _add_peer(id: int, offer: bool) -> void:
-	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "hello": false, "sent": 0}
+	if _peers.has(id):
+		_close_peer(_peers[id])
+	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "sent": 0, "left": false, "drops": 0, "probe": 0.0}
 	if not force_relay and ClassDB.class_exists("WebRTCLibPeerConnection"):
 		var r := RtcLink.new(offer)
 		r.out.connect(func(s: Dictionary) -> void: _sig(id, s))
@@ -288,6 +310,9 @@ func _poll_peers() -> void:
 				p.heard = t
 				if mode == "host":
 					p.path = l.kind          # answer on whatever path the client uses
+				elif p.path == "relay" and l == p.rtc and p.drops < 3:      # the direct line works after all
+					p.path = "direct"
+					changed.emit()
 				_packet(id, p, b)
 				if not _peers.has(id):
 					break
@@ -305,12 +330,16 @@ func _poll_peers() -> void:
 				leave("The host left.")
 				return
 			elif p.path == "direct" and (not p.rtc.up or t - p.heard > STALE):
+				p.drops += 1
 				_use(p, "relay")
 				note.emit("Direct line dropped, using the relay.")
-			if p.path == "relay" and t - p.heard > 12000.0:
+			if p.path == "relay" and p.rtc and p.rtc.up and p.drops < 3 and t > p.probe:      # it may only have been a freeze: keep knocking
+				p.probe = t + 2000.0
+				p.rtc.send(Wire.json({"t": "ping", "ms": t, "rtt": int(roll.rtt if roll else lobby_ping)}), true)
+			if p.path == "relay" and t - p.heard > COME_BACK:
 				leave("Lost the connection to the host.")
 				return
-		elif t - p.heard > 20000.0:
+		elif t - p.heard > 20000.0 or (p.left and (not p.rtc.up or t - p.heard > STALE)):
 			_drop(id)
 
 func _use(p: Dictionary, path: String) -> void:
@@ -369,6 +398,7 @@ func _msg(id: int, d: Dictionary) -> void:
 				seats = d.seats.map(func(x: float) -> int: return int(x))
 				queue = d.queue.map(func(x: float) -> int: return int(x))
 				cfg = {"duel": bool(d.cfg.duel), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
+				my_id = int(d.get("you", my_id))      # the host's word: a re-made socket may carry another number
 				if roll:
 					roll.seat = seats.find(my_id)
 				changed.emit()
@@ -391,6 +421,10 @@ static func _clean(s: Variant) -> String:
 
 func _hello(id: int, d: Dictionary) -> void:
 	var tok := str(d.get("token", ""))
+	if players.has(id) and players[id].token != tok:       # this number was handed to someone else while its owner was offline
+		_drop(id, false)
+		_add_peer(id, false)
+		_peers[id].path = "relay"
 	var fresh := not players.has(id)
 	if fresh:
 		for old in players.keys():     # same person on a new socket
@@ -399,7 +433,7 @@ func _hello(id: int, d: Dictionary) -> void:
 	players[id] = {"name": _clean(d.get("name", "")), "char": clampi(int(d.get("char", 0)), 0, 63), "ping": 0, "kind": _peers[id].path, "token": tok}
 	if fresh:
 		var slot := -1
-		if _gone.has(tok) and _gone[tok].slot >= 0 and seats[_gone[tok].slot] == -1:
+		if _gone.has(tok) and _gone[tok].slot >= 0 and seats[_gone[tok].slot] == -1 and not (cfg.duel and _gone[tok].slot & 1):
 			slot = _gone[tok].slot
 		elif roll == null:
 			for s in [2, 3, 1, 0]:
@@ -417,6 +451,8 @@ func _hello(id: int, d: Dictionary) -> void:
 	_share()
 	if roll and int(d.get("gen", -1)) != gen:
 		_send_json(id, {"t": "start", "gen": gen})
+	elif roll == null and int(d.get("gen", -1)) >= 0:      # the match ended while they were away
+		_send_json(id, {"t": "end"})
 
 ## Host: send the roster to everyone.
 func _share() -> void:
@@ -425,7 +461,7 @@ func _share() -> void:
 		for id in players:
 			pub[id] = {"name": players[id].name, "char": players[id].char, "ping": players[id].ping, "kind": players[id].kind}
 		for id in _peers:
-			_send_json(id, {"t": "room", "players": pub, "seats": seats, "queue": queue, "cfg": cfg})
+			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "cfg": cfg})
 	changed.emit()
 
 func set_me(name_: String, ch: int) -> void:
@@ -500,15 +536,15 @@ func end_match() -> void:
 	_share()
 	ended.emit()
 
-## Winners stay on: waiting players replace the losing side; losers go to the back of the queue.
+## Winners stay on: waiting players take the bots' seats, then the losing side's; losers go to the back of the queue.
 static func rotate(seats_: Array, queue_: Array, win_team: int, duel: bool) -> Array:
 	var s := seats_.duplicate()
 	var q := queue_.duplicate()
 	if q.is_empty() or win_team < 0:
 		return [s, q]
 	var lose := (1 - win_team) * 2
-	var slots := [lose] if duel else [lose, lose + 1]
-	slots.sort_custom(func(a: int, b: int) -> bool: return s[a] == -1 and s[b] != -1)   # bots make way first
+	var slots := [lose, win_team * 2] if duel else [lose, lose + 1, win_team * 2, win_team * 2 + 1]
+	slots = slots.filter(func(a: int) -> bool: return s[a] == -1) + slots.filter(func(a: int) -> bool: return s[a] != -1 and a >> 1 != win_team)
 	var out := []
 	for slot in slots:
 		if q.is_empty():

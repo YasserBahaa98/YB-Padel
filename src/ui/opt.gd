@@ -31,6 +31,8 @@ static func load_all() -> void:
 	if c.load(path) == OK:
 		for k: String in KEYS:
 			var v: Variant = c.get_value("o", k, s.get(k))
+			if v is float:                   # volumes and shake
+				v = clampf(v, 0.0, 1.0) if is_finite(v) else s.get(k)
 			if typeof(v) == typeof(s.get(k)):
 				s.set(k, v)
 	char = posmod(char, Looks.CHARS.size())
