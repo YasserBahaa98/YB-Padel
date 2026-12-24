@@ -1034,3 +1034,122 @@ func cost() -> void:
 				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 			g.sort()
 			print("COST q%d %s median %.2f ms  best tenth %.2f ms" % [q, t, g[250], g[50]])
+
+## Motion numbers from a bot match, sampled every rendered frame; works headless and at any --fixed-fps.
+## pop: how far a joint is from where its last two frames said it would be. slide: sole travel while on the floor.
+func probe() -> void:
+	_game()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	seed(1)
+	var v: MatchView = app.view
+	var m := Net.roll.sim
+	var all := {}                      # metric -> values, for percentiles
+	var top := {}                      # metric -> [[value, where], ...]
+	var hist := {}                     # joint -> [p-1, p-2]
+	var log := func(k: String, x: float, s: String) -> void:
+		if not all.has(k):
+			all[k] = PackedFloat32Array(); top[k] = []
+		all[k].append(x)
+		var l: Array = top[k]
+		if l.size() < 400 or x > l[-1][0]:
+			l.append([x, s])
+			if l.size() > 600:
+				l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+				l.resize(400)
+	var pop := func(k: String, id: String, p: Vector3, s: String) -> void:
+		var h: Array = hist.get(id, [])
+		if h.size() == 2:
+			log.call(k, (p - Vector3(h[0]) * 2.0 + Vector3(h[1])).length() * 100.0, s)
+		hist[id] = [p, h[0] if h.size() > 0 else p]
+	var body := {}
+	var sole := {}
+	var rb := {}
+	var last := -1
+	var mr := false
+	while m.tick < 60 * 150:
+		await get_tree().process_frame
+		if v.in_replay != mr:           # a cut
+			mr = v.in_replay
+			hist.clear(); sole.clear(); rb.clear()
+		var dt := get_process_delta_time()
+		var at := "tick %d ph %d pt %d%s" % [m.tick, m.ph, m.pt, " REPLAY" if mr else ""]
+		pop.call("ball", "ball", v.ball.position, at)
+		pop.call("cam", "cam", v._cam_p, at)
+		pop.call("camlook", "camt", v._cam_t, at)
+		if v.fx.ring.visible: pop.call("ring", "ring", v.fx.ring.position, at)
+		else: hist.erase("ring")
+		for i in 4:
+			var f: Fruit = v.fruits[i]
+			if f == null or f._g.is_empty(): continue
+			var d: Dictionary = v._d[i]
+			var w := "%s #%d st %d t %.1f hit_in %.1f spd %.1f over %s btn %d ch %.2f mood %d hop %.2f" % [at, i, d.st, d.t, d.hit_in, Vector3(d.vel).length(), d.over, d.btn, d.charge, d.mood, f._hop]
+			pop.call("pos", "p%d" % i, f.position, w)
+			for n: String in ["handR", "handL", "foreR", "foreL", "footL", "footR", "shinL", "shinR", "hips", "top"]:
+				pop.call(n, n + str(i), f.transform * (Vector3(f._g[n].origin) * Fruit.SCALE), w)
+			pop.call("racket", "r%d" % i, f.racket_pos, w)
+			var b := f.transform.basis * f.racket.transform.basis.orthonormalized()
+			if rb.has(i):
+				log.call("racket_deg", rad_to_deg(Quaternion(rb[i]).angle_to(b.get_rotation_quaternion())), w)
+			rb[i] = b.get_rotation_quaternion()
+			for n: String in ["footL", "footR"]:
+				var g: Transform3D = f._g[n]
+				var s: Vector3 = f.transform * ((g * Vector3(0, -Vector3(f._rest[n]).y, 0.06)) * Fruit.SCALE)
+				if s.y < 0.02 and sole.has(n + str(i)):
+					var o: Vector3 = sole[n + str(i)]
+					log.call("slide_" + ("run" if Vector3(d.vel).length() > 2.6 else ("mix" if Vector3(d.vel).length() > 1.2 else "still")), Vector2(s.x - o.x, s.z - o.z).length() / dt, w)
+				if s.y < 0.02: sole[n + str(i)] = s
+				else: sole.erase(n + str(i))
+			if not body.has(i): body[i] = _girth(f)
+			for n: String in ["handR", "handL", "racket", "tip"]:
+				var p: Vector3 = f._g[n].origin if n.begins_with("hand") else f.racket.transform * Vector3(0, 0, Fruit.GRIP if n == "racket" else Fruit.GRIP + 0.12) / Fruit.SCALE
+				log.call("inside_" + n, _inside(f, body[i], p) * 100.0, w)
+	var fps := roundi(1.0 / get_process_delta_time())
+	for k: String in all:
+		var a: PackedFloat32Array = all[k]
+		a.sort()
+		print("PROBE %d fps %-14s p50 %7.2f  p99 %7.2f  p99.9 %7.2f  max %7.2f  n %d" % [fps, k, a[a.size() / 2], a[int(a.size() * 0.99)], a[int(a.size() * 0.999)], a[-1], a.size()])
+	for k: String in top:
+		var l: Array = top[k]
+		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var said: Array[int] = []
+		for e: Array in l:
+			var tk := int(str(e[1]).get_slice(" ", 1))
+			if said.any(func(o: int) -> bool: return absi(o - tk) < 40): continue
+			said.append(tk)
+			print("TOP %-14s %7.2f  %s" % [k, e[0], e[1]])
+			if said.size() >= 8: break
+
+## Radius of the torso by height (5 cm slices) and direction (12), rest pose, without the leaves.
+func _girth(f: Fruit) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(40 * 12)
+	for mi: MeshInstance3D in f.skel.find_children("*", "MeshInstance3D", true, false):
+		if not mi.skin: continue
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := bs.size() / vs.size()
+			for i in vs.size():
+				var w := 0.0
+				for j in per:
+					var bind := bs[i * per + j]
+					var n := str(mi.skin.get_bind_name(bind))
+					if n == "": n = f.skel.get_bone_name(mi.skin.get_bind_bone(bind))
+					if n in ["hips", "body", "top"]: w += ws[i * per + j]
+				if w > 0.6:
+					var y := clampi(int(vs[i].y / 0.05), 0, 39) * 12 + posmod(roundi(atan2(vs[i].x, vs[i].z) / TAU * 12.0), 12)
+					out[y] = maxf(out[y], Vector2(vs[i].x, vs[i].z).length())
+	return out
+
+## How deep a point sits inside the torso, in metres; 0 = outside.
+func _inside(f: Fruit, girth: PackedFloat32Array, p: Vector3) -> float:
+	var worst := 0.0
+	for n: String in ["body", "top"]:
+		var q: Vector3 = f._g[n].affine_inverse() * p + f._rest[n]
+		if (q.y > f._rest["top"].y) == (n == "top") and q.y > 0.0 and q.y < 1.95:
+			worst = maxf(worst, girth[int(q.y / 0.05) * 12 + posmod(roundi(atan2(q.x, q.z) / TAU * 12.0), 12)] - Vector2(q.x, q.z).length())
+	return worst

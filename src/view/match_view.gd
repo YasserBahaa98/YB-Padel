@@ -44,7 +44,12 @@ var _squash_n := Vector3.UP
 var _spin_rot := Basis.IDENTITY
 var _cam_p := Vector3(0, 5.6, 15.2)
 var _cam_t := Vector3(0, 0.6, -1.5)
+var _cam_pv := Vector3.ZERO                    # and how fast they move, so a new target never jerks the camera
+var _cam_tv := Vector3.ZERO
 var _fov := 46.0
+var _cut := false                              # next live frame starts on its target instead of travelling there
+var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]     # where the walk back to position began
+var _from_t := -1.0
 var _t := 0.0
 var _last_tick := -1
 var _rec: Array = []                           # [tick, ball, [[pos, vel, st, t, charge, hit_at, over, side, contact, b, yaw], ...]]
@@ -109,12 +114,16 @@ func begin(r: Roll) -> void:
 	in_replay = false
 	_stop = 0.0
 	_off = Vector3.ZERO
+	_from_t = -1.0
 	fx.reset_trail()
 	roster()
 	show()
 	cam.make_current()
+	_cut = false
 	_cam_p = Vector3(6.0 * side, 9.0, 21.0 * side)
 	_cam_t = Vector3(0, 1.0, 0)
+	_cam_pv = Vector3.ZERO
+	_cam_tv = Vector3.ZERO
 
 func finish() -> void:
 	roll = null
@@ -244,7 +253,7 @@ func _live(dt: float) -> void:
 			_hold[i] += dt * 60.0 if _hold[i] > 0.0 else 0.0
 		var tm := MatchSim.team(i)
 		var d := _d[i]
-		d.pos = roll.pl_pos(i)
+		d.pos = _walk(i, m, now) if m.ph == MatchSim.Ph.RESET else roll.pl_pos(i)
 		d.vel = q.v
 		d.st = q.st
 		var tt := float(q.t) + roll.alpha - 1.0
@@ -253,11 +262,14 @@ func _live(dt: float) -> void:
 		d.hit_in = (float(q.hit_at) - now + _hold[i]) if q.hit_at > 0 else 99.0
 		if q.st == Pl.RECOVER and q.hit_at > 0:
 			d.hit_in = minf(d.hit_in, 0.0)
-		d.over = q.over
-		d.side = q.side
+		if q.st == Pl.CHARGE:
+			_wind_up(m, i, d)
+		else:
+			d.over = q.over
+			d.side = q.side
 		d.contact = Vector3(q.hx, q.hy, q.hz)
 		d.btn = q.b
-		d.look = shown if live else roll.pl_pos(i) + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
+		d.look = shown if live else d.pos + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
 		d.emote = q.emote if q.emote_t > 0 else 0
 		d.emote_t = float(q.emote_t) - roll.alpha
 		d.mood = 0
@@ -268,12 +280,16 @@ func _live(dt: float) -> void:
 		d.live = m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY]
 		d.style = int(who[i].char) + m.pts[0] + m.pts[1] * 3 + m.games[0] + i
 		if d.mood < 0 and m.last_team == tm and m.last_slot != i and m.last_slot >= 0:      # the partner's look
-			d.look = roll.pl_pos(m.last_slot) + Vector3(0, 1.3, 0)
+			d.look = fruits[m.last_slot].position + Vector3(0, 1.3, 0)
 		_reflexes(m, i, q, tm, shown, now)
-		d.yaw = _facing(q, tm, m, shown)
+		d.yaw = _facing(i, tm, m, shown)
 		fruits[i].drive(d, dt)
 		tags[i].visible = who[i].me or d.live      # names step aside for the call-out
-		tags[i].global_position = d.pos + Vector3(0, 2.35 if not who[i].me else 2.25, 0)
+		tags[i].global_position = fruits[i].position + Vector3(0, 2.35 if not who[i].me else 2.25, 0)
+	if m.ph != MatchSim.Ph.RESET:
+		_from_t = -1.0
+	if m.ph == MatchSim.Ph.SERVE and _off != Vector3.ZERO:         # the hand has moved since the ball was placed
+		ball.position = fruits[m.server()].left_pos + Vector3(0, 0.05, 0)
 	for i in [0, 2]:                    # partners close together: lift one name over the other
 		if tags[i].visible and tags[i + 1].visible and absf(tags[i].global_position.x - tags[i + 1].global_position.x) < 2.0 and absf(tags[i].global_position.z - tags[i + 1].global_position.z) < 3.0:
 			tags[i].global_position.y += 0.42
@@ -287,22 +303,57 @@ func _reflexes(m: MatchSim, i: int, q: Pl, tm: int, b: Vector3, now: float) -> v
 		return
 	for j in 4:
 		var o := m.pl[j]
-		if o.on and MatchSim.team(j) != tm and o.st == Pl.SWING and o.hit_at > 0 and absf(float(o.hit_at) - now - 8.0) < 0.9 and q.v.length() < 3.0:
+		if o.on and MatchSim.team(j) != tm and o.st == Pl.SWING and o.hit_at > 0 and float(o.hit_at) - now > 1.0 and float(o.hit_at) - now < 9.0 and q.v.length() < 3.0:
 			fruits[i].hop()
 	var rel := b - (q.p + Vector3(0, 1.1, 0))
 	if m.ball.v.length() > 13.0 and rel.length() < 1.25 and rel.dot(m.ball.v) < 0.0:
 		fruits[i].flinch(b)
 
-func _facing(q: Pl, tm: int, m: MatchSim, b: Vector3) -> float:
+## The sim decides forehand, backhand or overhead at release; the wind-up has to know earlier, so ask where the ball will be met.
+func _wind_up(m: MatchSim, i: int, d: Dictionary) -> void:
+	if m.ph == MatchSim.Ph.TOSS:
+		d.over = false
+		d.side = 1
+		return
+	var k := m.best_contact(i)
+	if k < 0:
+		return
+	var b := m.path_at(k)
+	var rel := (b.x - m.pl[i].p.x) * MatchSim.zs(MatchSim.team(i))
+	d.over = b.y > T.OVER_MIN
+	if d.over:
+		d.side = 1
+	elif absf(rel + 0.12) > 0.2 or m.pl[i].t < 2:              # do not dither on a ball at the body
+		d.side = 1 if rel > -0.12 else -1
+
+## Between points the sim only gets everyone home in time. On screen they set off, run and arrive, through the door if they were outside.
+func _walk(i: int, m: MatchSim, now: float) -> Vector3:
+	if _from_t < 0.0:
+		_from_t = now
+		for j in 4:
+			_from[j] = _d[j].pos if fruits[j] and fruits[j]._placed else m.spot(j)
+	var a := _from[i]
+	var b := m.spot(i)
+	var u := smoothstep(_from_t, maxf(_from_t + 1.0, float(m.tick - m.pt + T.RESET_T - 4)), now)
+	if absf(a.x) < T.HALF_W:
+		return a.lerp(b, u)
+	var door := Vector3(signf(a.x) * T.HALF_W, 0, clampf(absf(a.z), 0.9, T.DOOR - 0.5) * MatchSim.zs(MatchSim.team(i)))
+	var first := a.distance_to(door)
+	var gone := u * (first + door.distance_to(b))
+	return a.move_toward(door, gone) if gone < first else door.move_toward(b, gone - first)
+
+func _facing(i: int, tm: int, m: MatchSim, b: Vector3) -> float:
+	var q := m.pl[i]
+	var p: Vector3 = _d[i].pos
 	var base := PI if tm == 0 else 0.0
-	if m.ph == MatchSim.Ph.RESET and q.v.length() > 1.2:
-		return atan2(q.v.x, q.v.z)
+	if m.ph == MatchSim.Ph.RESET and fruits[i].vel.length() > 1.2:
+		return atan2(fruits[i].vel.x, fruits[i].vel.z)
 	if m.ph == MatchSim.Ph.OVER or (m.ph == MatchSim.Ph.POINT and m.pt > 30):
-		var c := cam.global_position - q.p
+		var c := cam.global_position - p
 		return atan2(c.x, c.z)
-	var to := b - q.p
+	var to := b - p
 	var want := wrapf(atan2(to.x, to.z) - base, -PI, PI)
-	var lim := 0.35 if q.st in [Pl.SWING, Pl.RECOVER] else (0.9 if absf(q.p.x) < T.HALF_W else 1.5)
+	var lim := 0.35 if q.st in [Pl.SWING, Pl.RECOVER] else (0.9 if absf(p.x) < T.HALF_W else 1.5)
 	if q.st == Pl.CHARGE:
 		lim = 0.55
 	return base + clampf(want, -lim, lim)
@@ -374,6 +425,8 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
 				break
 	# timing ring: closes on the inner circle at the moment to let go
+	var ring := fx.ring.visible
+	var ring_at := fx.ring.position
 	fx.ring.visible = false
 	fx.reticle.visible = false
 	fx.arrow.visible = false
@@ -394,7 +447,10 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			fx.ring.position = ball_after(m, k)
 			rm.set_shader_parameter("t", (k - T.LEAD - roll.alpha) / 38.0)
 			rm.set_shader_parameter("amount", 1.0 if q.st == Pl.CHARGE else 0.55)
+	if ring and fx.ring.visible:                   # another meeting point became the better one: glide there
+		fx.ring.position = ring_at.lerp(fx.ring.position, 1.0 - exp(-dt * 22.0))
 	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
+		controls.point()
 		var a := controls.aim
 		var tgt := Vector2(a.x * T.HALF_W * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
 		if serving:
@@ -427,7 +483,9 @@ func shake(v: float) -> void:
 
 func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 	var s := roll.seat
-	var me := roll.pl_pos(s) if s >= 0 else Vector3(b.x * 0.5, 0, 5.0 * side)
+	if not ball.visible:                           # between points it lies wherever it stopped
+		b = Vector3.ZERO
+	var me := fruits[s].position if s >= 0 and fruits[s] else Vector3(b.x * 0.5, 0, 5.0 * side)
 	var out := clampf(absf(me.x) - T.HALF_W, 0.0, 4.0)
 	var p := Vector3(clampf(me.x * 0.30 + b.x * 0.10, -2.0, 2.0) + signf(me.x) * out * 0.8, 5.6 + out * 0.25, 15.2 * side)
 	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) + signf(me.x) * out * 0.8, 0.6 + clampf(b.y - 3.6, 0.0, 5.0) * 0.45, -1.5 * side)
@@ -435,19 +493,34 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 	if m.ph == MatchSim.Ph.OVER:
 		var a := sin(m.pt * 0.006) * 0.55
 		var w := maxi(m.winner, 0)
-		var c := roll.pl_pos(w * 2)
+		var c := fruits[w * 2].position
 		if not m.duel:
-			c = (c + roll.pl_pos(w * 2 + 1)) * 0.5
-		var gap := 5.2 + roll.pl_pos(w * 2).distance_to(c) * 0.9
+			c = (c + fruits[w * 2 + 1].position) * 0.5
+		var gap := 5.2 + fruits[w * 2].position.distance_to(c) * 0.9
 		t = c + Vector3(0, 0.75, 0)
 		p = c + Vector3(sin(a) * gap, 1.9, -cos(a) * gap * MatchSim.zs(w))
 		p.x = clampf(p.x, -4.7, 4.7)
 		fov = 46.0
-	var k := 1.0 - exp(-dt * (3.2 if m.ph != MatchSim.Ph.RALLY else 4.5))
-	_cam_p = _cam_p.lerp(p, k)
-	_cam_t = _cam_t.lerp(t, k)
-	_fov = lerpf(_fov, fov, k)
+	var w := 6.4 if m.ph != MatchSim.Ph.RALLY else 9.0
+	if _cut:
+		_fov = fov
+	_fov = lerpf(_fov, fov, 1.0 - exp(-dt * w * 0.5))
+	_travel(p, t, w, dt)
 	_place(dt)
+
+## Critically damped, so the camera eases into motion as well as out of it.
+func _travel(p: Vector3, t: Vector3, w: float, dt: float) -> void:
+	if _cut:
+		_cut = false
+		_cam_p = p
+		_cam_t = t
+		_cam_pv = Vector3.ZERO
+		_cam_tv = Vector3.ZERO
+	var k := 1.0 / (1.0 + 2.0 * w * dt + w * w * dt * dt)
+	_cam_pv = (_cam_pv + (p - _cam_p) * w * w * dt) * k
+	_cam_tv = (_cam_tv + (t - _cam_t) * w * w * dt) * k
+	_cam_p += _cam_pv * dt
+	_cam_t += _cam_tv * dt
 
 func _place(dt: float) -> void:
 	_trauma = maxf(0.0, _trauma - dt * 2.1)
@@ -560,6 +633,8 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	fx.burst("spark", p, dir, SPIN_COL[fam] if e.perfect else Color(1, 0.95, 0.75), 0.25 + 0.75 * pw)
 	if pw > 0.35 or e.perfect:
 		fx.burst("juice", p, dir + Vector3(0, 0.4, 0), skin, 0.2 + 0.8 * pw)
+	if e.perfect:
+		fx.wave(p, SPIN_COL[fam], 1.0, 1.0)
 	fx.trail_col = SPIN_COL[fam]
 	fx.trail_pow = clampf(pw * 1.1 + (0.25 if e.perfect else 0.0), 0.05, 1.0)
 	_squash = 1.0
@@ -679,6 +754,7 @@ func _replay_start() -> void:
 	while _rp_ev < _rec_ev.size() and _rec_ev[_rp_ev].tick <= _rp:
 		_rp_ev += 1
 	in_replay = true
+	_cuts()
 	fx.reset_trail()
 	Sfx.ui("slowmo_in", -6.0)
 	arena.hide_back(0)
@@ -691,23 +767,27 @@ func _replay_start() -> void:
 		_cam_p.x = clampf(_cam_p.x, -4.6, 4.6)
 		if _cam_p.z * z < 0.35:                        # stay on this side of the net tape
 			_cam_p.y = 1.7
-	_cam_t = Vector3(h.x, 1.4, h.z)
+	_cut = true
 	_fov = 50.0
 
 func _replay_stop() -> void:
 	in_replay = false
+	_cuts()
 	_rec.clear()
 	fx.reset_trail()
 	arena.hide_back(int(side))
 	_off = Vector3.ZERO
 	_stop = 0.0
-	_cam_p = Vector3(0, 5.6, 15.2 * side)
-	_cam_t = Vector3(0, 0.6, -1.5 * side)
-	_fov = 46.0
+	_cut = true
+
+func _cuts() -> void:
+	for f in fruits:
+		if f:
+			f.cut()
 
 func _replay(dt: float) -> void:
 	var gap := absf(_rp - _rp_hit)
-	var speed := 0.22 if gap < 7.0 else (0.62 if _rp < _rp_hit else 0.5)
+	var speed := lerpf(0.22, 0.62 if _rp < _rp_hit else 0.5, smoothstep(4.0, 12.0, gap))
 	_rp = minf(_rp + dt * 60.0 * speed, _rp_end)
 	while _rp_i < _rec.size() - 2 and float(_rec[_rp_i + 1][0]) <= _rp:      # a slow frame may cover several ticks
 		_rp_i += 1
@@ -741,10 +821,17 @@ func _replay(dt: float) -> void:
 		d.pos = Vector3(pa[0]).lerp(pb[0], f)
 		d.vel = pa[1]
 		d.st = pa[2]
-		d.t = float(pa[3]) + f
+		d.t = float(pa[3]) + _rp - float(a[0])
 		d.charge = pa[4]
 		d.hit_in = float(pa[5]) - _rp if pa[5] > 0 else 99.0
-		d.over = pa[6]; d.side = pa[7]; d.contact = pa[8]; d.btn = pa[9]
+		if d.st != Pl.CHARGE:
+			d.over = pa[6]; d.side = pa[7]
+		else:                                      # wind up for the stroke that is coming
+			for j in range(_rp_i, _rec.size()):
+				if _rec[j][3][i][2] == Pl.SWING:
+					d.over = _rec[j][3][i][6]; d.side = _rec[j][3][i][7]
+					break
+		d.contact = pa[8]; d.btn = pa[9]
 		d.look = bp
 		d.emote = 0; d.mood = 0; d.serve = false; d.live = true; d.reach = pa[10]
 		var base := PI if tm == 0 else 0.0
@@ -756,7 +843,7 @@ func _replay(dt: float) -> void:
 		var hp: Vector3 = Vector3(a[3][_rp_slot][0]) + Vector3(0, 1.35, 0)
 		var w := smoothstep(_rp_hit - 4.0, _rp_hit + 16.0, _rp)
 		var t := hp.lerp(bp, 0.35 + 0.65 * w)
-		_cam_t = _cam_t.lerp(t, 1.0 - exp(-dt * 7.0))
+		_travel(_cam_p, t, 14.0, dt)
 		_cam_p += Vector3(0, 0.10 * dt, 0) + (_cam_t - _cam_p).normalized() * dt * 0.12
 		_fov = lerpf(_fov, 44.0 if _rp < _rp_hit else 58.0, 1.0 - exp(-dt * 2.5))
 		_place(dt)

@@ -28,9 +28,9 @@ class Sp3:
 	## Follow p exactly this frame but remember how fast it moved, so letting go looks natural.
 	func pull(p: Vector3, k: float, dt: float) -> Vector3:
 		var o := x
+		k = 1.0 - pow(1.0 - k, dt * 60.0)
 		x = x.lerp(p, k)
-		if dt > 0.0001:
-			v = v.lerp(((x - o) / dt).limit_length(9.0), k)
+		v = v.lerp(((x - o) / dt).limit_length(9.0), k)
 		return x
 
 var info: Dictionary
@@ -42,6 +42,7 @@ var skin_mat: ShaderMaterial
 var racket_pos := Vector3.ZERO       # world position of the sweet spot
 var racket_dir := Vector3.UP
 var left_pos := Vector3.ZERO         # world position of the free hand
+var vel := Vector3.ZERO              # world velocity as shown
 var step_cb := Callable()            # called on each footfall with (world pos, strength)
 
 var _b := {}                         # bone name -> index
@@ -53,7 +54,17 @@ var _twirl := 0.0
 var _own := {}
 var _face_opt := 0
 var _yaw := Sp.new()
-var _ready_yaw := false
+var _seen := Vector3.ZERO            # position asked for last frame, and how fast it moved
+var _pace := Vector3.ZERO
+var _slip := Sp3.new()               # shown position minus the asked one
+var _gait := false                   # running, as opposed to single steps
+var _run := 0.0                      # the same, eased
+var _mood := 0.0
+var _pose := {}                      # last emote or mood pose, held while it fades
+var _hold := 0.0                     # how firmly the hand follows the swing path
+var _roll := Vector3.BACK            # racket face normal
+var _girth := Vector3.ONE            # torso as an ellipsoid
+var _mid := Vector3.ZERO
 var _hip := Sp.new()                 # hip and chest turn separately: the hips lead every swing
 var _chest := Sp.new()
 var _lx := Sp.new()                  # lean: forward, sideways
@@ -89,6 +100,7 @@ var _fp := [1.0, 1.0]                        # step progress
 var _fl := [0.0, 0.0]                        # step height
 var _pit := [0.0, 0.0]
 var _last_foot := 0
+var _drag := 0.0                             # how far the standing foot has been left behind
 var _placed := false
 var _u_span := 9.0
 
@@ -118,6 +130,9 @@ func _build() -> void:
 		_rest[n] = skel.get_bone_global_rest(i).origin
 		var p := skel.get_bone_parent(i)
 		_par[n] = skel.get_bone_name(p) if p >= 0 else ""
+	var lips: Mesh = (m.find_children("Mouth*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_mid = Vector3(0, 0.22 + 0.5 * _rest["tuft"].y, 0)
+	_girth = Vector3(_rest["armL"].x + 0.05, _mid.y - 0.42, lips.get_aabb().end.z + 0.03)
 	racket = load("res://assets/models/racket.glb").instantiate()
 	Looks.dress(racket, info)
 	racket.scale = Vector3.ONE * SCALE
@@ -150,15 +165,29 @@ static func _k(rate: float, dt: float) -> float:
 static func _ss(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x)
 
+## The picture jumps (a replay starts or ends): take the next pose as it is.
+func cut() -> void:
+	_placed = false
+
 ## d: see still(). Everything below is in the fruit's own space: +z is where it faces, -x is its racket hand.
 func drive(d: Dictionary, dt: float) -> void:
-	dt = clampf(dt, 0.0005, 0.05)
-	_t += dt
-	position = d.pos
-	var vel: Vector3 = d.vel
-	if not _ready_yaw:
-		_ready_yaw = true
+	# the match moves in 60 Hz steps and changes speed at once; a body takes a few hundredths to follow, then catches up
+	dt = maxf(dt, 0.0005)
+	var pace := (Vector3(d.pos) - _seen) / dt
+	if not _placed or (pace.length() > 14.0 and _seen.distance_to(d.pos) > 0.8):      # first frame or a cut: arrive in place
+		_placed = false
+		pace = d.vel
+		_pace = pace
+		_vprev = pace
+		_slip = Sp3.new()
 		_yaw.x = d.yaw
+	_seen = d.pos
+	_slip.v += _pace - pace
+	_pace = pace
+	dt = minf(dt, 0.05)
+	_t += dt
+	position = _seen + _slip.to(Vector3.ZERO, 34.0, 1.0, dt)
+	vel = pace + _slip.v
 	_yaw.to(_yaw.x + wrapf(float(d.yaw) - _yaw.x, -PI, PI), 17.0, 0.9, dt)
 	rotation.y = _yaw.x
 	var inv := Basis(Vector3.UP, _yaw.x).inverse()
@@ -168,7 +197,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	var speed := lv.length()
 	var st: int = d.st
 	var over: bool = d.over
-	var c: Vector3 = (inv * (Vector3(d.contact) - Vector3(d.pos))) / SCALE
+	var c: Vector3 = (inv * (Vector3(d.contact) - position)) / SCALE
 	var hit_in: float = d.hit_in
 	var mood: int = d.mood
 	var emote: int = d.emote
@@ -177,18 +206,25 @@ func drive(d: Dictionary, dt: float) -> void:
 	var stretch: float = d.reach if st in [Pl.SWING, Pl.RECOVER] else 0.0
 
 	# --- swing pose first: it decides what hips, chest, feet and weight do
-	var S := _swing(d, c, ch, hit_in, st, over, stretch)
+	var S := _swing(d, c, ch, hit_in, st, over, stretch, dt)
+	_hold = minf(S.exact, _hold + dt * 30.0)             # a release heard late over the network joins the path, not jumps to it
+	S.exact = _hold
 	var E := _attitude(emote, et, mood, d)
-	var ew: float = E.w if st == Pl.IDLE else 0.0
+	_mood = move_toward(_mood, E.w if st == Pl.IDLE else 0.0, dt * 6.0)
+	if E.w > 0.0:
+		_pose = E
+	elif _mood > 0.0:
+		E = _pose
+	var ew := _mood
 	var alert: float = 1.0 if mood == 0 and emote == 0 and d.live else 0.0
 
 	# --- off the ground: overhead jumps peak at contact, split-steps, celebrations
 	var air := 0.0
 	if over and st in [Pl.SWING, Pl.RECOVER] and hit_in < 90.0:
-		var hgt := clampf(c.y - 1.80, 0.0, 0.8)
+		var hgt := clampf(c.y - 1.80, 0.0, 0.8) * minf(_u_span / 8.0, 1.0)
 		var u := hit_in / _u_span if hit_in > 0.0 else -hit_in / 12.0
 		if u < 1.0:
-			air = hgt * (1.0 - u * u)
+			air = hgt * (1.0 - _ss(u, 0.0, 1.0) if hit_in > 0.0 else 1.0 - u * u)
 	if _hop >= 0.0:
 		_hop += dt
 		air = maxf(air, 0.105 * sin(PI * clampf(_hop / 0.20, 0.0, 1.0)))
@@ -209,14 +245,19 @@ func drive(d: Dictionary, dt: float) -> void:
 	var fl := sin(PI * clampf(_flinch / 0.45, 0.0, 1.0))
 
 	# --- running: quick feet, hips toward where we are going, chest still minding the ball
-	var gw := _ss(speed, 1.5, 2.6)
+	var dirv := lv / speed if speed > 0.05 else Vector3.BACK
 	var tc := lerpf(0.50, 0.30, clampf(speed / 7.5, 0.0, 1.0))
 	var duty := lerpf(0.52, 0.36, clampf(speed / 7.0, 0.0, 1.0))
+	var go := speed > (1.6 if _gait else 2.3)
+	if go and not _gait and _run < 0.3:                      # set off on the foot that is already behind
+		_phase = duty if (Vector3(_fw[0]) - Vector3(_fw[1])).dot(vel) < 0.0 else duty + 0.5
+	_gait = go
+	_run = move_toward(_run, float(_gait), dt * 9.0)
+	var gw := _run
 	var o_phase := _phase
-	_phase = fposmod(_phase + dt / tc * _ss(speed, 0.6, 1.6), 1.0)
+	_phase = fposmod(_phase + dt / tc * _ss(speed, 0.6, 1.6) * (1.0 + 2.5 * _ss(_drag, 0.42, 0.80)), 1.0)      # quick steps while picking up speed
 	if gw > 0.5 and int(_phase * 2.0) != int(o_phase * 2.0) and step_cb.is_valid() and air < 0.05:
 		step_cb.call(global_position, clampf(speed / 7.5, 0.1, 1.0))
-	var dirv := lv / speed if speed > 0.05 else Vector3.BACK
 	var ang := atan2(lv.x, lv.z)
 	if absf(ang) > 1.9:                                      # backpedal: hips square up the other way
 		ang -= signf(ang) * PI
@@ -273,7 +314,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	var bb := Basis.from_euler(Vector3(_lx.x + 0.07 * _crouch.x, 0, _lz.x + sway * 0.4)) * Basis(Vector3.UP, lerpf(hip_y, chest_y, 0.72))
 	var body_o: Vector3 = _g["hips"] * _off("body")
 	_g["body"] = Transform3D(bb.scaled_local(Vector3(1.0 + sq * 0.55, 1.0 - sq, 1.0 + sq * 0.55)), body_o)
-	var lk: Vector3 = inv * (Vector3(d.look) - (Vector3(d.pos) + Vector3(0, 1.25 + air, 0)))
+	var lk: Vector3 = inv * (Vector3(d.look) - (position + Vector3(0, 1.25 + air, 0)))
 	var ly := clampf(atan2(lk.x, maxf(lk.z, 0.05)) - chest_y, -0.85, 0.85)
 	var lp := clampf(atan2(lk.y, Vector2(lk.x, lk.z).length()), -0.55, 1.0)
 	if E.has("look") and ew > 0.4:
@@ -291,16 +332,23 @@ func drive(d: Dictionary, dt: float) -> void:
 	# --- arms: pose offsets ride along with the leaning, bobbing body
 	var rest_o: Vector3 = _rest["body"]
 	var carry := 1.0 - ex
-	var hr := _hand.x
-	var hl := body_o + lean_b * (_lh.x - rest_o)
+	var hr := _hand.x.lerp(_clear(_hand.x), maxf(carry, _ss(-hit_in, 0.0, 4.0) if st == Pl.RECOVER else 0.0))
+	var hl := body_o + lean_b * (_clear(_lh.x) - rest_o)
 	hr = hr.lerp(body_o + lean_b * (hr - rest_o), carry)
-	_limb("armR", "foreR", "handR", _g["body"] * _off("armR"), hr, Vector3(-0.45, -0.75, -0.5), Vector3.LEFT, Vector3.DOWN)
-	_limb("armL", "foreL", "handL", _g["body"] * _off("armL"), hl, Vector3(0.45, -0.8, -0.3), Vector3.RIGHT, Vector3.DOWN)
+	var sr: Vector3 = _g["body"] * _off("armR")
+	var sl: Vector3 = _g["body"] * _off("armL")
+	_limb("armR", "foreR", "handR", sr, hr, bb * _elbow((hr - sr) * bb, -1.0), Vector3.LEFT, Vector3.DOWN)
+	_limb("armL", "foreL", "handL", sl, hl, bb * _elbow((hl - sl) * bb, 1.0), Vector3.RIGHT, Vector3.DOWN)
 	# racket: Z along the head, Y the hitting face normal
 	var z := _dir.x.normalized()
 	var fn := Vector3(S.face)
 	var y := fn - z * fn.dot(z)
-	y = y.normalized() if y.length() > 0.05 else z.cross(Vector3.RIGHT).normalized()
+	y = y.normalized() if y.length() > 0.05 else _roll
+	if y.dot(_roll) < 0.0:                                   # a padel racket has two equal faces: use the nearer one
+		y = -y
+	_roll = _roll.lerp(y, _k(26.0, dt))
+	y = (_roll - z * _roll.dot(z)).normalized()
+	_roll = y
 	var rb := Basis(y.cross(z), y, z)
 	if _twirl > 0.0:                                         # the racket spin nobody can explain; hurried along when a swing starts
 		_twirl += dt * (2.0 if st == Pl.IDLE else 9.0)
@@ -319,14 +367,15 @@ func drive(d: Dictionary, dt: float) -> void:
 
 # ------------------------------------------------------------------ feet
 
-## Slow: each foot stays planted in the world and takes a real step when the body has moved on.
-## Fast: a run cycle whose stance foot travels at ground speed. The two cross-fade.
+## A foot on the ground stays where it is in the world; a foot in the air travels from where it left to where it will land.
+## Slow: it steps when the body has moved on. Fast: the run cycle says when.
 func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw: float, duty: float, tc: float, speed: float, dirv: Vector3, hip_y: float, hipb: Basis, air: float, st: int, over: bool) -> void:
 	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
 	var gi := gt.affine_inverse()
 	var hb := Basis(Vector3.UP, hip_y * 0.6)
 	var busy := st == Pl.SWING or st == Pl.RECOVER
 	var stride := minf(speed * tc * duty, 0.86)
+	_drag = 0.0
 	for i in 2:
 		var sd := 1.0 if i == 0 else -1.0
 		var n := "L" if i == 0 else "R"
@@ -336,13 +385,28 @@ func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw
 		if ew > 0.0:
 			var e: Vector3 = E.fl if i == 0 else E.fr
 			home += Vector3(e.x, 0, e.z) * ew
-		var want := gt * (home * SCALE) + Vector3(d.vel) * 0.09
+		var want := gt * (home * SCALE) + vel * 0.09
 		want.y = 0.0
 		if not _placed:
 			_fw[i] = want
 			_fs[i] = want
-		# stepping
-		if _fp[i] >= 1.0:
+		var up: bool = _fp[i] < 1.0
+		var ph := fposmod(_phase + 0.5 * i, 1.0)
+		var s := (ph - duty) / (1.0 - duty)          # running: above zero while this foot is in the air
+		if _gait:
+			var land := gt * (hb * Vector3(sd * 0.106, 0, 0) + dirv * stride * 0.55) + vel * (1.0 - fmod(_fp[i], 1.0)) * (1.0 - duty) * tc
+			if _fp[i] >= 1.0 and ((s > 0.0 and s < 0.5) or position.distance_to(_fw[i]) > 1.0):
+				_fs[i] = _fw[i]
+				_ft[i] = land
+				_fp[i] = 0.0
+				_fl[i] = 0.07 + 0.030 * speed
+			if _fp[i] < 1.0:
+				_ft[i] = Vector3(_ft[i]).lerp(land, _k(16.0, dt))
+				_fp[i] = move_toward(_fp[i], s if s >= _fp[i] else 1.0, dt / 0.11)
+				_fw[i] = Vector3(_fs[i]).lerp(_ft[i], _ss(_fp[i], 0.0, 1.0))
+			else:
+				_drag = maxf(_drag, position.distance_to(_fw[i]) if (position - Vector3(_fw[i])).dot(vel) > 0.0 else 0.0)
+		elif _fp[i] >= 1.0:
 			var err: float = (want - Vector3(_fw[i])).length()
 			var other: float = _fp[1 - i]
 			var limit := 0.075 if busy else 0.13
@@ -352,7 +416,7 @@ func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw
 				_fp[i] = 0.0
 				_fl[i] = clampf(0.035 + err * 0.22, 0.04, 0.13)
 				_last_foot = i
-		if _fp[i] < 1.0:
+		if _fp[i] < 1.0 and not _gait:
 			_fp[i] = minf(1.0, _fp[i] + dt / (0.105 if busy or speed > 1.0 else 0.15))
 			_ft[i] = Vector3(_ft[i]).lerp(want, _k(16.0, dt))
 			_fw[i] = Vector3(_fs[i]).lerp(_ft[i], _ss(_fp[i], 0.0, 1.0))
@@ -363,31 +427,14 @@ func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw
 		var lift: float = sin(PI * _fp[i]) * _fl[i]
 		var fp: Vector3 = (gi * Vector3(_fw[i])) / SCALE
 		fp.y = 0.0
-		var pitch: float = sin(PI * _fp[i]) * 0.35 + float(S.heel_l if i == 0 else S.heel_r)
-		# running
-		if gw > 0.0:
-			var ph := fposmod(_phase + (0.0 if i == 0 else 0.5), 1.0)
-			var g := hb * Vector3(sd * 0.095, 0, 0.0)
-			var gl := 0.0
-			var gp := 0.0
-			if ph < duty:
-				var s := ph / duty
-				g += dirv * stride / SCALE * (0.55 - s)
-				gp = _ss(s, 0.55, 1.0) * 0.75
-			else:
-				var s := (ph - duty) / (1.0 - duty)
-				g += dirv * stride / SCALE * (-0.45 + _ss(s, 0.0, 1.0))
-				gl = sin(s * PI) * (0.07 + 0.030 * speed) * (1.0 - 0.25 * s)
-				gp = lerpf(1.15, -0.30, _ss(s, 0.1, 0.95))
-			if absf(atan2(dirv.x, dirv.z)) > 1.9:
-				gp *= -0.35
-			fp = fp.lerp(g, gw)
-			lift = lerpf(lift, gl, gw)
-			pitch = lerpf(pitch, gp, gw)
-			if gw > 0.6:                           # hand the feet back to the stepper where they are
+		if up:                                     # short legs: the foot waits for the body before it touches down
+			fp = fp.limit_length(lerpf(1.0, 0.50, _ss(_fp[i], 0.0, 0.7)))
+			if _fp[i] >= 1.0:
 				_fw[i] = gt * (fp * SCALE)
-				_fw[i].y = 0.0
-				_fp[i] = 1.0
+		var pitch: float = sin(PI * _fp[i]) * 0.35 + float(S.heel_l if i == 0 else S.heel_r)
+		if gw > 0.0:                               # roll over the toes, kick up behind, reach
+			var gp: float = _ss(ph / duty, 0.55, 1.0) * 0.75 if _fp[i] >= 1.0 else lerpf(1.15, -0.30, _ss(_fp[i], 0.1, 0.95))
+			pitch = lerpf(pitch, gp * (-0.35 if absf(atan2(dirv.x, dirv.z)) > 1.9 else 1.0), gw)
 		if ew > 0.0:
 			lift += float((E.fl if i == 0 else E.fr).y) * ew
 		if air > 0.0:                              # tuck: trailing leg kicks back, scissors on the way down
@@ -402,7 +449,7 @@ func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw
 				lift += air
 				pitch = lerpf(pitch, 0.45, a)
 			if air > 0.03:
-				fp = fp.lerp(body + Vector3(_root.x.x, 0, _root.x.z), a * 0.8)
+				fp = fp.lerp(body + Vector3(_root.x.x, 0, _root.x.z), _k(40.0 * a, dt))
 				_fw[i] = gt * (fp * SCALE)
 				_fw[i].y = 0.0
 		_pit[i] = lerpf(_pit[i], pitch, _k(30.0, dt))
@@ -411,6 +458,17 @@ func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw
 		_limb("thigh" + n, "shin" + n, "foot" + n, hip, ank, hb * Vector3(sd * 0.22, 0.1, 1.0), Vector3.DOWN, Vector3.BACK)
 		_g["foot" + n] = Transform3D(Basis(Vector3.UP, hip_y * 0.75 + sd * 0.20) * Basis(Vector3.RIGHT, _pit[i]), _g["foot" + n].origin)
 	_placed = true
+
+## Hands go around the torso, never through it.
+func _clear(p: Vector3) -> Vector3:
+	var q := (p - _mid) / _girth
+	var l := q.length()
+	return p if l >= 1.0 or l < 0.01 else _mid + q / l * _girth
+
+## Which way the elbow points for an arm along u: down with the arm in front, carried around by the shortest turn.
+## The only direction where that is undefined is back through the chest, where no arm goes.
+func _elbow(u: Vector3, sd: float) -> Vector3:
+	return Quaternion(Vector3(0.55 * sd, -0.15, 0.82).normalized(), u.normalized()) * Vector3(0.45 * sd, -0.86, -0.46)
 
 func _off(n: String) -> Vector3:
 	return _rest[n] - _rest[_par[n]]
@@ -457,18 +515,18 @@ func _aim(d: Vector3, bend: Vector3, k: float, rest_f: Basis, _axis: Vector3) ->
 
 ## Full-body target for the current stroke. Order of events after letting go: front foot and hips at once,
 ## then chest, then the hand drops into the slot, and the racket head whips through last.
-func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: bool, stretch: float) -> Dictionary:
+func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: bool, stretch: float, dt: float) -> Dictionary:
 	var sd: float = d.side
 	var btn: int = d.btn
 	var o := {"hand": Vector3(-0.22, 0.68, 0.38), "dir": Vector3(0.50, 0.24, 0.80), "left": Vector3(0.10, 0.73, 0.48), "face": Vector3(-0.2, -0.4, 1.0),
 		"hip": 0.0, "chest": 0.0, "exact": 0.0, "lean": 0.0, "tilt": 0.0, "crouch": 0.0, "root": Vector3.ZERO,
 		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "heel_l": 0.0, "heel_r": 0.0}
 	if st == Pl.IDLE:
-		var spd := Vector3(d.vel).length()
+		var spd := vel.length()
 		if spd > 2.6 and d.mood == 0:                      # arms pump against the legs
 			var s := sin(_phase * TAU) * clampf(spd / 6.0, 0.4, 1.0)
-			o.hand = Vector3(-0.38, 0.84 - 0.08 * s, 0.14 - 0.26 * s); o.dir = Vector3(-0.60, 0.38, 0.62)
-			o.left = Vector3(0.36, 0.88 + 0.10 * s, 0.10 + 0.30 * s)
+			o.hand = Vector3(-0.43, 0.70 - 0.10 * s + 0.10 * s * s, 0.12 - 0.26 * s); o.dir = Vector3(-0.60, 0.38, 0.62)
+			o.left = Vector3(0.43 - 0.08 * s, 0.68 + 0.14 * s + 0.12 * s * s, 0.10 + 0.30 * s)
 		elif d.serve:
 			o.left = Vector3(-0.06, 0.88, 0.50); o.hand = Vector3(-0.42, 0.82, -0.10); o.dir = Vector3(-0.35, 0.10, -0.85)
 			o.chest = -0.25; o.hip = -0.2; o.fl = Vector3(0, 0, 0.12); o.fr = Vector3(0, 0, -0.10)
@@ -480,7 +538,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 				o.root = Vector3(s * 0.085, 0, 0); o.tilt = -s * 0.080; o.hip = s * 0.18; o.chest = -s * 0.12
 				o.heel_r = maxf(0.0, s) * 0.55; o.heel_l = maxf(0.0, -s) * 0.55
 				o.hand += Vector3(s * 0.045, absf(s) * 0.030, 0); o.left += Vector3(s * 0.045, absf(s) * 0.030, 0)
-				if _twirl == 0.0 and _hop < 0.0 and randf() < 0.003:
+				if _twirl == 0.0 and _hop < 0.0 and randf() < dt * 0.18:
 					_twirl = 0.01
 		return o
 
@@ -495,7 +553,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 			fol = Vector3(0.16, 1.00, 0.52); fdir = Vector3(0.65, 0.05, 0.7)
 		bl = Vector3(0.26, 1.62, 0.30)
 	elif rside:
-		back = Vector3(-0.30 - 0.34 * big, 1.04, 0.14 - 0.44 * big); bdir = Vector3(-0.35, 0.80, -0.60 * big)
+		back = Vector3(-0.30 - 0.34 * big, 1.04, 0.30 - 0.60 * big); bdir = Vector3(-0.35, 0.80, -0.60 * big)
 		fol = Vector3(0.28, 1.26, 0.34); fdir = Vector3(0.45, 0.65, -0.45)
 		bl = Vector3(0.18, 0.86, 0.46)
 	else:
@@ -528,7 +586,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 		return o
 
 	if hit_in > 90.0:                                          # a whiff still swings at where the ball might have been
-		c = Vector3(-0.62 * sd, 1.0, 0.45)
+		c = Vector3(-0.62 * sd, 1.0, 0.45) if not over else Vector3(-0.25, 1.95, 0.35)
 		hit_in = 9.0 - float(d.t) if st == Pl.SWING else -float(d.t) - 3.0
 	var shoulder := Vector3(-0.28, 1.02 if not over else 1.25, 0.0)
 	var cdir := c - shoulder
@@ -544,18 +602,20 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 	var face := Vector3(0, 0.0 if not over else 0.30, 1.0)
 
 	if hit_in >= 0.0:
-		_u_span = maxf(float(d.t) + hit_in, 2.0)
+		if st == Pl.SWING:
+			_u_span = maxf(float(d.t) + hit_in, 2.0)
 		var u := clampf(1.0 - hit_in / _u_span, 0.0, 1.0)
 		var uh := _ss(u, -0.25, 0.80)
 		var uc := _ss(u, 0.0, 1.02)
-		var ua := pow(u, 1.45)                                  # hand: moving from the first frame, fastest at contact
-		var ur := pow(u, 2.7)                                   # racket head lags, then whips
+		var whip := _ss(_u_span, 2.0, 8.0)                      # a rushed swing has no time to lag
+		var ua := pow(u, 1.0 + 0.45 * whip)                     # hand: moving from the first frame, fastest at contact
+		var ur := pow(u, 1.0 + 1.7 * whip)                      # racket head lags, then whips
 		var slot := back + (Vector3(-0.05 * sd, -0.20 * big, -0.10 * big) if not over else Vector3(0.06, -0.14, -0.14))
 		var pre := hand_c - (Vector3(0.16 * sd, 0.10 if btn & Inp.TOP else (-0.10 if btn & Inp.SLICE else 0.02), 0.26) if not over else Vector3(0.0, 0.10, 0.24)) * (0.4 + 0.6 * big)
 		var a := back.lerp(slot, ua); var b := slot.lerp(pre, ua); var e := pre.lerp(hand_c, ua)
 		o.hand = a.lerp(b, ua).lerp(b.lerp(e, ua), ua)
 		var lag := (cdir + Vector3(-0.75 * sd, 0.0, -0.75)).normalized() if not over else Vector3(0.02, -0.80, -0.55).normalized()
-		o.dir = bdir.slerp(lag, _ss(u, 0.0, 0.62)).slerp(cdir, ur)
+		o.dir = bdir.slerp(lag, _ss(u, 0.0, 0.62) * whip).slerp(cdir, ur)
 		o.left = bl.lerp(Vector3(0.38, 1.02, 0.02) if not over else Vector3(0.22, 1.0, 0.22), _ss(u, 0.15, 0.95))
 		o.face = face
 		o.hip = lerpf(hip0, 0.30 * sd, uh)
@@ -704,7 +764,7 @@ func _face(d: Dictionary, dt: float, mood: int, E: Dictionary, ew: float, st: in
 		m = "charge"; brow = -0.5; top = 0.12
 	elif st == Pl.SWING or (st == Pl.RECOVER and float(d.t) < 7.0):
 		m = "hit"; brow = -0.45; top = 0.06
-	elif Vector3(d.vel).length() > 4.5:
+	elif vel.length() > 4.5:
 		m = "run"; brow = 0.3; top = 0.0
 	elif d.live:
 		m = "live"; brow = 0.0; top *= 0.6

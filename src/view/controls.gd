@@ -28,6 +28,18 @@ func emote(id: int) -> void:
 func _k(k: Key) -> bool:
 	return Input.is_physical_key_pressed(k)
 
+## Mouse to court. Also called for every drawn frame, so the target follows the hand and not the match clock.
+func point() -> void:
+	if pad or cam == null or not enabled:
+		return
+	var m := cam.get_viewport().get_mouse_position()
+	var o := cam.project_ray_origin(m)
+	var d := cam.project_ray_normal(m)
+	var hit := o + d * 60.0
+	if d.y < -0.001:
+		hit = o + d * (-o.y / d.y)
+	aim = Vector2(clampf(hit.x / (T.HALF_W * 0.93), -1, 1), clampf(-hit.z * side / T.HALF_L, 0.0, 1.0))
+
 func sample() -> int:
 	if not enabled:
 		return Inp.pack(Vector2.ZERO, aim, 0)
@@ -51,15 +63,7 @@ func sample() -> int:
 		if Input.is_joy_button_pressed(j, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) > 0.4: b |= Inp.DASH
 	else:
 		mv = Vector2(float(_k(KEY_D)) - float(_k(KEY_A)), float(_k(KEY_S)) - float(_k(KEY_W)))
-		if cam:
-			var m := cam.get_viewport().get_mouse_position()
-			var o := cam.project_ray_origin(m)
-			var d := cam.project_ray_normal(m)
-			var hit := o + d * 60.0
-			if d.y < -0.001:
-				hit = o + d * (-o.y / d.y)
-			var depth := clampf(-hit.z * side / T.HALF_L, 0.0, 1.0)
-			aim = Vector2(clampf(hit.x / (T.HALF_W * 0.93), -1, 1), depth)
+		point()
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): b |= Inp.FLAT
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): b |= Inp.SLICE
 		if _k(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON2): b |= Inp.TOP
