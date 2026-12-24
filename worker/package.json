@@ -1,2 +1,2 @@
 { "name": "yb-padel-worker", "private": true, "type": "module",
-  "scripts": { "dev": "npx wrangler dev", "deploy": "npx wrangler deploy", "test": "node test.mjs" } }
+  "scripts": { "dev": "npx wrangler dev", "deploy": "npx wrangler deploy" } }

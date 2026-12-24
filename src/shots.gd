@@ -9,6 +9,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute("res://shots")
 	get_window().size = Vector2i(1920, 1080)
+	Opt.path = "user://settings_test.cfg"
 	for n in a.slice(1):
 		for c in get_children():
 			c.free()
@@ -307,6 +308,81 @@ func moves() -> void:
 			f.drive(d, 1.0 / 60)
 		c.look_at_from_position(d.pos + Vector3(1.6, 1.4, 5.4), d.pos + Vector3(0, 1.0, 0)), 48, 1, 8)
 
+## Every face, every expression, up close: one row per expression, one column per fruit.
+func faces(tag := "") -> void:
+	studio()
+	var fs := []
+	for i in 8:
+		fs.append(Fruit.make(i))
+		add_child(fs[i])
+	var c := cam(Vector3(0, 1.45, 5), Vector3(0, 1.3, 0), 20)
+	var sheet := Image.create(1920, 1440, false, Image.FORMAT_RGB8)
+	var big := [Image.create(1920, 960, false, Image.FORMAT_RGB8), Image.create(1920, 960, false, Image.FORMAT_RGB8)]
+	var poses := [{"live": true}, {"st": Pl.CHARGE, "charge": 1.0}, {"st": Pl.SWING, "hit_in": 4.0, "charge": 1.0, "contact": Vector3(-0.7, 0.9, 0.4)}, {"mood": 1, "style": 3}, {"mood": -1, "style": 3}, {"emote": 4, "emote_t": 70.0}]
+	for r in poses.size():
+		for k in 40:
+			for i in 8:
+				var d := Fruit.still(Vector3(i * 6.0, 0, 0), 0.0)
+				d.look = Vector3(i * 6.0, 1.45, 5)
+				d.contact = d.pos + Vector3(-0.7, 0.9, 0.4)
+				for key: String in poses[r]:
+					if key != "contact": d[key] = poses[r][key]
+				fs[i].drive(d, 1.0 / 60)
+			await get_tree().process_frame
+		for i in 8:
+			c.look_at_from_position(Vector3(i * 6.0, 1.45, 5), Vector3(i * 6.0, 1.30, 0))
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			if r in [0, 3]:
+				var b := im.get_region(Rect2i(660, 200, 600, 600))
+				b.resize(480, 480, Image.INTERPOLATE_LANCZOS)
+				big[r / 3].blit_rect(b, Rect2i(0, 0, 480, 480), Vector2i(i % 4 * 480, i / 4 * 480))
+			im = im.get_region(Rect2i(420, 0, 1080, 1080))
+			im.resize(240, 240, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(im, Rect2i(0, 0, 240, 240), Vector2i(i * 240, r * 240))
+	big[0].save_png("res://shots/faces_rest%s.png" % tag)
+	big[1].save_png("res://shots/faces_smile%s.png" % tag)
+	sheet.save_png("res://shots/faces%s.png" % tag)
+	print("SHOT faces")
+
+## The app icon, straight from the game. Writes assets/icon.png.
+func icon() -> void:
+	var v := SubViewport.new()
+	v.size = Vector2i(256, 256)
+	v.transparent_bg = true
+	v.own_world_3d = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.8, 0.8, 0.95)
+	we.environment.ambient_light_energy = 0.8
+	v.add_child(we)
+	var l := DirectionalLight3D.new()
+	l.rotation_degrees = Vector3(-35, 30, 0)
+	l.light_energy = 1.5
+	v.add_child(l)
+	var c := Camera3D.new()
+	v.add_child(c)
+	c.fov = 26
+	c.look_at_from_position(Vector3(-0.1, 1.45, 3.7), Vector3(-0.1, 1.28, 0))
+	c.make_current()
+	var f := Fruit.make(0)
+	v.add_child(f)
+	for k in 60:
+		var d := Fruit.still(Vector3.ZERO, 0.0)
+		d.mood = 1
+		d.style = 1
+		d.look = Vector3(0, 1.45, 4)
+		f.drive(d, 1.0 / 60)
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	v.get_texture().get_image().save_png("res://assets/icon.png")
+
 func moods() -> void:
 	studio()
 	var fs := []
@@ -329,3 +405,529 @@ func moods() -> void:
 			await get_tree().process_frame
 			if k in [50, 62, 180, 215]:
 				await snap("moods%d_%d" % [e, k])
+
+# ------------------------------------------------------------------ playing it like a person: only input events from here on
+
+func _button(text: String) -> BaseButton:
+	for b: BaseButton in app.menu.find_children("*", "BaseButton", true, false):
+		if b is Button and b.is_visible_in_tree() and (b as Button).text.begins_with(text):
+			return b
+	return null
+
+func _click(text: String) -> void:
+	var b := _button(text)
+	if b == null:
+		print("WALK FAIL no button '%s' on page '%s'" % [text, app.menu.page])
+		return
+	var at := b.get_global_transform_with_canvas() * (b.size * 0.5)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		get_viewport().push_input(e, true)
+		await _frames(3)
+	await _frames(12)
+
+func _press(k: Key, down := true) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func _pad(b: JoyButton, down := true) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = down
+	e.pressure = 1.0
+	Input.parse_input_event(e)
+
+func _stick(ax: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = ax
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+func _want(ok: bool, what: String) -> void:
+	print("WALK ", "ok   " if ok else "FAIL ", what)
+
+## A bot decides, but only keys / buttons are pressed; the game reads them through Controls like anyone's.
+func _hands(pad: bool, secs: float) -> Dictionary:
+	var keys := {Inp.FLAT: KEY_NONE, Inp.TOP: KEY_E, Inp.SLICE: KEY_NONE, Inp.LOB: KEY_SPACE, Inp.TOUCH: KEY_Q, Inp.DASH: KEY_SHIFT}
+	var pads := {Inp.FLAT: JOY_BUTTON_X, Inp.TOP: JOY_BUTTON_A, Inp.SLICE: JOY_BUTTON_B, Inp.LOB: JOY_BUTTON_Y, Inp.TOUCH: JOY_BUTTON_LEFT_SHOULDER, Inp.DASH: JOY_BUTTON_RIGHT_SHOULDER}
+	var was := 0
+	var off := 0.0
+	var n := 0
+	var r := Net.roll
+	var h0: int = r.sim.pl[0].hits
+	for i in int(secs * 60.0):
+		if Net.roll == null or app.menu.page != "":
+			break
+		var w := Bot.think(r.sim, 0, 1.0)
+		var mv := Inp.move(w)
+		var b := Inp.btn(w)
+		for f: int in keys:
+			if (b & f) != (was & f):
+				if pad: _pad(pads[f], b & f != 0)
+				elif keys[f] != KEY_NONE: _press(keys[f], b & f != 0)
+				else:
+					var e := InputEventMouseButton.new()
+					e.button_index = MOUSE_BUTTON_LEFT if f == Inp.FLAT else MOUSE_BUTTON_RIGHT
+					e.pressed = b & f != 0
+					Input.parse_input_event(e)
+		was = b
+		if pad:
+			_stick(JOY_AXIS_LEFT_X, mv.x)
+			_stick(JOY_AXIS_LEFT_Y, mv.y)
+		else:
+			_press(KEY_D, mv.x > 0.35); _press(KEY_A, mv.x < -0.35); _press(KEY_S, mv.y > 0.35); _press(KEY_W, mv.y < -0.35)
+		await get_tree().process_frame
+		var got := Inp.move(app.view.controls.sample())
+		if mv.length() > 0.5:
+			off += got.distance_to(mv)
+			n += 1
+	for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_E, KEY_SPACE, KEY_Q, KEY_SHIFT]:
+		_press(k, false)
+	for b: JoyButton in pads.values():
+		_pad(b, false)
+	_stick(JOY_AXIS_LEFT_X, 0); _stick(JOY_AXIS_LEFT_Y, 0)
+	return {"hits": r.sim.pl[0].hits - h0, "off": off / maxi(n, 1)}
+
+func walk() -> void:
+	_game()
+	app.hud.process_mode = Node.PROCESS_MODE_INHERIT
+	Net.local_input = app.view.controls.sample
+	app.menu.show_page("main")
+	await _frames(40)
+	for p: Array in [["Settings", "settings", "Back"], ["How to play", "how", "Got it"], ["Join with", "join", "Back"]]:
+		await _click(p[0])
+		_want(app.menu.page == p[1], "%s opens" % p[0])
+		await _click(p[2])
+		_want(app.menu.page == "main", "%s closes" % p[0])
+	await _click("Settings")
+	_want(app.menu._root.get_child(1).size.y + app.menu._root.get_child(1).position.y < 1060.0, "the settings page fits on the screen")
+	var seen := []
+	for i in 3:
+		for b: Button in app.menu.find_children("*", "Button", true, false):
+			if b.tooltip_text == "Faces: next":
+				var at := b.get_global_transform_with_canvas() * (b.size * 0.5)
+				for down in [true, false]:
+					var e := InputEventMouseButton.new()
+					e.button_index = MOUSE_BUTTON_LEFT
+					e.pressed = down
+					e.position = at
+					get_viewport().push_input(e, true)
+					await _frames(3)
+				break
+		await _frames(10)
+		seen.append([Opt.face, app._stage[0]._face_opt])
+		if i == 0:
+			await snap("walk_settings")
+	_want(seen == [[1, 1], [2, 2], [0, 0]], "the Faces setting cycles and the fruit follows: %s" % str(seen))
+	await _click("Back")
+	var c := Opt.char
+	await _click(">")
+	_want(Opt.char == posmod(c + 1, 8), "next fruit")
+	await _click("<")
+	await _click("Warm up, doubles")
+	_want(Net.roll != null and app.menu.page == "", "a doubles match starts")
+	var r := await _hands(false, 60.0)
+	_want(r.hits >= 5 and r.off < 0.45, "keyboard and mouse: %d shots in a minute, stick error %.2f" % [r.hits, r.off])
+	_press(KEY_1); await _frames(4); _press(KEY_1, false)
+	_want(Net.roll.sim.pl[0].emote == 1, "emote key")
+	await _frames(150)
+	r = await _hands(true, 60.0)
+	_want(r.hits >= 5 and r.off < 0.2, "gamepad: %d shots in a minute, stick error %.2f" % [r.hits, r.off])
+	await snap("walk_pad")
+	_press(KEY_ESCAPE); await _frames(2); _press(KEY_ESCAPE, false); await _frames(20)
+	_want(app.menu.page == "pause", "escape pauses")
+	var tick: int = Net.roll.sim.tick
+	await _frames(30)
+	_want(Net.roll.sim.tick == tick, "solo match stands still while paused")
+	await _click("Settings")
+	await _click("Back")
+	_want(app.menu.page == "pause", "settings returns to the pause menu")
+	_pad(JOY_BUTTON_B); await _frames(2); _pad(JOY_BUTTON_B, false); await _frames(20)
+	_want(app.menu.page == "", "gamepad B goes back to the match")
+	_pad(JOY_BUTTON_START); await _frames(2); _pad(JOY_BUTTON_START, false); await _frames(20)
+	_want(app.menu.page == "pause", "gamepad Start pauses")
+	await _click("Walk off")
+	_want(app.menu.page == "main" and Net.roll == null, "walk off returns to the title")
+	# menus with the pad only
+	_pad(JOY_BUTTON_DPAD_DOWN); await _frames(3); _pad(JOY_BUTTON_DPAD_DOWN, false); await _frames(6)
+	var foc := get_viewport().gui_get_focus_owner()
+	_want(foc is Button and (foc as Button).text.begins_with("Join"), "d-pad moves the menu cursor: %s" % (foc.get("text") if foc else "nothing"))
+	await _click("Warm up, singles")
+	_want(Net.roll != null and not Net.roll.sim.pl[1].on, "a singles match starts")
+	await _frames(200)
+	await snap("walk_duel")
+	Net.leave()
+	app.menu.show_page("main")
+	await _frames(30)
+	await _click("Open the club")
+	await _page("lobby", 10.0)
+	_want(app.menu.page == "lobby" and Net.code.length() == 4, "a real room opens")
+	await _secs(0.5)
+	await snap("walk_lobby")
+	app.menu._name_edit.grab_focus()
+	await _frames(3)
+	app.menu._name_edit.select_all()
+	var typed := "Mango King"
+	for ch in typed:
+		_type(ch)
+		await _secs(0.45)
+	_want(app.menu._name_edit.has_focus() and app.menu._name_edit.text == typed, "a name typed slowly in the lobby survives: '%s'" % app.menu._name_edit.text)
+	for b: Button in app.menu.find_children("*", "Button", true, false):
+		if b.tooltip_text == "Format: next":
+			b.grab_focus()
+	await _secs(4.5)
+	var fo := get_viewport().gui_get_focus_owner()
+	_want(fo is Button and (fo as Button).tooltip_text == "Format: next", "the cursor stays put in the lobby")
+	_want(Net.me.name == typed, "the room knows the new name")
+	await _click("Sit out")
+	_want(Net.queue.has(0), "sit out moves me to the bench")
+	await _click("Bot  (take seat)")
+	_want(Net.seats.has(0), "and back into a seat")
+	await _click("Start match")
+	_want(Net.roll != null and app.menu.page == "", "the host starts a match")
+	await _frames(300)
+	_press(KEY_ESCAPE); await _frames(2); _press(KEY_ESCAPE, false); await _frames(20)
+	await _click("End match")
+	await _secs(0.3)
+	_want(app.menu.page == "lobby" and Net.roll == null, "end match returns to the lobby")
+	await _click("Leave")
+	_want(app.menu.page == "main" and Net.mode == "off", "leaving the lobby")
+
+func _secs(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+
+func _page(p: String, most: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while app.menu.page != p and Time.get_ticks_msec() - t0 < most * 1000.0:
+		await get_tree().process_frame
+
+func _type(ch: String) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = OS.find_keycode_from_string(ch.to_upper())
+		e.unicode = ch.unicode_at(0)
+		e.pressed = down
+		Input.parse_input_event(e)
+
+## Joins, through the menu, a room another process opened:  YB_CODE=<file> ... -- shot walk_join
+func walk_join() -> void:
+	_game()
+	app.hud.process_mode = Node.PROCESS_MODE_INHERIT
+	Net.local_input = app.view.controls.sample
+	app.menu.show_page("main")
+	await _secs(0.5)
+	await _click("Join with")
+	for ch in "ZZZZ":
+		_type(ch)
+		await _frames(3)
+	_press(KEY_ENTER); await _frames(2); _press(KEY_ENTER, false)
+	await _secs(0.3)
+	print("WALK page after enter: ", app.menu.page, " / ", Net.status)
+	await _page("main", 12.0)
+	await _secs(0.4)
+	_want(app.menu.page == "main" and "ZZZZ" in app.menu._note.text, "a wrong code says so: %s" % app.menu._note.text)
+	await snap("walk_wrong_code")
+	var f := OS.get_environment("YB_CODE")
+	while not FileAccess.file_exists(f) or FileAccess.get_file_as_string(f).length() != 4:
+		await _secs(0.2)
+	await _click("Join with")
+	var at := get_viewport().gui_get_focus_owner() as LineEdit
+	_want(at != null, "the code box is ready to type in")
+	if at:
+		at.select_all()
+	for ch in FileAccess.get_file_as_string(f):
+		_type(ch)
+		await _frames(3)
+	await _click("Walk in")
+	await snap("walk_wait")
+	await _page("lobby", 20.0)
+	_want(app.menu.page == "lobby", "typing the code gets into the lobby (%s)" % Net.conn_kind())
+	await _secs(1.5)
+	await snap("walk_joined")
+	var t0 := Time.get_ticks_msec()
+	while Net.roll == null and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	_want(Net.roll != null and app.menu.page == "", "the host's start brings me on court")
+	await _secs(6.0)
+	await snap("walk_online")
+	_press(KEY_ESCAPE); await _frames(2); _press(KEY_ESCAPE, false); await _frames(20)
+	await snap("walk_online_pause")
+	await _click("Walk off")
+	_want(app.menu.page == "main" and Net.mode == "off", "walking off an online match")
+
+## Every page at window shapes friends may have: one sheet per shape.
+func sizes() -> void:
+	var win := get_window()
+	for s: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1024, 768), Vector2i(1900, 800)]:
+		win.size = s
+		var w := 960
+		var h := w * s.y / s.x
+		var sheet := Image.create(w * 2, h * 3, false, Image.FORMAT_RGB8)
+		_game()
+		var k := 0
+		for p: String in ["main", "how", "settings", "lobby", "play", "pause"]:
+			if p == "lobby":
+				Net.players = {0: {"name": "Yasser", "char": 0, "ping": 0, "kind": "host"}, 1: {"name": "Omar the Great", "char": 1, "ping": 22, "kind": "direct"}, 2: {"name": "Karim", "char": 4, "ping": 74, "kind": "direct"},
+					3: {"name": "WWWWWWWWWWWWWW", "char": 7, "ping": 181, "kind": "relay"}, 4: {"name": "WWWWWWWWWWWWWW", "char": 5, "ping": 25, "kind": "direct"}, 5: {"name": "WWWWWWWWWWWWWW", "char": 6, "ping": 31, "kind": "direct"}}
+				Net.seats = [0, 1, 2, 3]
+				Net.queue = [4, 5]
+				Net.code = "WWMW"
+				Net.mode = "host"
+				Net.set_process(false)
+				app.menu.results = {"title": "WWWWWWWWWWWWWW & WWWWWWWWWWWWWW won", "best": "Juiciest player: WWWWWWWWWWWWWW"}
+			if p == "play":
+				app.menu.results = {}
+				Net.start_match()
+				app.hud.process_mode = Node.PROCESS_MODE_INHERIT
+				Net.set_process(true)
+				await _frames(200)
+			else:
+				app.menu.show_page(p)
+			await _frames(70)
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(w, h, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, w, h), Vector2i(k % 2 * w, k / 2 * h))
+			k += 1
+		sheet.save_png("res://shots/size_%dx%d.png" % [s.x, s.y])
+		print("SHOT size ", s, " got ", win.size)
+
+## The same moment on every preset, sunset and night.
+func presets() -> void:
+	_game()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	await _till(func() -> bool: return Net.roll.sim.rally >= 4 and Net.roll.sim.pt == 24, 4000)
+	Net.roll.paused = true
+	var sheet := Image.create(1920, 1620, false, Image.FORMAT_RGB8)
+	for q in 3:
+		Opt.graphics(get_window(), q)
+		app.arena.set_quality(q)
+		for t in 2:
+			app.arena.set_time(["sunset", "night"][t])
+			await _frames(30)
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(t * 960, q * 540))
+	sheet.save_png("res://shots/presets.png")
+	print("SHOT presets")
+
+## Records the real mix (menu 6 s, then a minute of match), one file per bus. The speakers stay silent.
+func mix() -> void:
+	_game()
+	Sfx.volumes(0.9, 0.6, 1.0)
+	var recs := {}
+	for b in ["Master", "Music", "Sfx", "Crowd"]:
+		var fx := AudioEffectRecord.new()
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(b), fx)
+		recs[b] = fx
+	var hush := AudioEffectAmplify.new()
+	hush.volume_db = -80
+	AudioServer.add_bus_effect(0, hush)
+	for b: String in recs:
+		recs[b].set_recording_active(true)
+	app.menu.show_page("main")
+	Sfx.scene(true)
+	await _secs(6.0)
+	app.menu.show_page("")
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	await _secs(60.0)
+	for b: String in recs:
+		recs[b].get_recording().save_to_wav("res://shots/mix_%s.wav" % b)
+	print("SHOT mix")
+
+## Real rallies, one player followed from the front: every 4th tick, 10 x 6 frames per sheet.
+func watch() -> void:
+	_game()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0, 1.0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	app.hud.visible = false
+	for who in [0, 3]:
+		await _till(func() -> bool: return Net.roll.sim.ph == MatchSim.Ph.RALLY and Net.roll.sim.rally >= 2, 6000)
+		var c := Camera3D.new()
+		add_child(c)
+		c.fov = 30
+		c.make_current()
+		var sheet := Image.create(1920, 1440, false, Image.FORMAT_RGB8)
+		for k in 60:
+			for j in 4:
+				var f: Vector3 = app.view.fruits[who].global_position
+				c.look_at_from_position(f + Vector3(1.6 if who == 0 else -1.6, 1.9, -5.4 if who == 0 else 5.4), f + Vector3(0, 0.95, 0))
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image().get_region(Rect2i(480, 0, 960, 1080))
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(192, 240, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 192, 240), Vector2i(k % 10 * 192, k / 10 * 240))
+		sheet.save_png("res://shots/watch%d.png" % who)
+		c.queue_free()
+		print("SHOT watch", who)
+	app.hud.visible = true
+
+## The waiting stance, close up: twelve frames over 1.6 s, with a racket twirl in the middle.
+func ready() -> void:
+	studio()
+	var f := Fruit.make(1)
+	add_child(f)
+	var d := Fruit.still(Vector3.ZERO, 0.0)
+	d.live = true
+	d.look = Vector3(0, 1.2, 6)
+	var c := cam(Vector3(1.2, 1.3, 4.2), Vector3(0, 0.85, 0), 30)
+	var sheet := Image.create(1920, 960, false, Image.FORMAT_RGB8)
+	for k in 96:
+		if k == 40:
+			f._twirl = 0.01
+		f.drive(d, 1.0 / 60)
+		await get_tree().process_frame
+		if k % 8 == 0:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image().get_region(Rect2i(500, 0, 720, 1080))
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(320, 480, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 320, 480), Vector2i(k / 8 % 6 * 320, k / 48 * 480))
+	sheet.save_png("res://shots/ready.png")
+	print("SHOT ready")
+
+func faces_simple() -> void:
+	Opt.face = 1
+	await faces("_simple")
+	Opt.face = 0
+
+func faces_none() -> void:
+	Opt.face = 2
+	await faces("_none")
+	Opt.face = 0
+
+## The setting changed in the middle of a rally: full, simple, none, and back.
+func faces_live() -> void:
+	_game()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	await _till(func() -> bool: return Net.roll.sim.rally >= 2 and Net.roll.sim.pt == 24, 4000)
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for k in 4:
+		Opt.face = [1, 2, 0, 1][k]
+		app.menu.options_changed.emit()
+		await _frames(20)
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(k % 2 * 960, k / 2 * 540))
+	Opt.face = 0
+	sheet.save_png("res://shots/faces_live.png")
+	print("SHOT faces_live")
+
+## Match after match through the menus; memory, nodes and orphans must level off.
+func soak() -> void:
+	_game()
+	app.hud.process_mode = Node.PROCESS_MODE_INHERIT
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	for i in 5:
+		Net.solo(i % 2 == 1)
+		Net.cfg.games = 2
+		Net.start_match()
+		var worst := 0
+		while Net.roll and app.menu.page != "card":
+			var t0 := Time.get_ticks_usec()
+			await get_tree().process_frame
+			worst = maxi(worst, Time.get_ticks_usec() - t0)
+		var g: Array = Net.roll.sim.games
+		await _frames(120)
+		Net.leave()
+		app.menu.show_page("main")
+		await _frames(120)
+		print("SOAK match %d games %s  ram %.1f MB  video %.1f MB  nodes %d  objects %d  orphans %d  worst frame %.1f ms" % [i + 1, g, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), worst / 1000.0])
+
+## Freezes a player would feel: every slow frame from the title page into the first minute of the first match.
+func first() -> void:
+	var t0 := Time.get_ticks_msec()
+	_game()
+	app.menu.show_page("main")
+	var last := Time.get_ticks_usec()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	for i in 4000:
+		if i == 240:
+			print("FIRST match starts")
+			Net.solo(false)
+			Net.start_match()
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if now - last > 24000:
+			print("FIRST frame %d took %d ms (%.1f s in, phase %s)" % [i, (now - last) / 1000, (Time.get_ticks_msec() - t0) / 1000.0, Net.roll.sim.ph if Net.roll else -1])
+		last = now
+
+## What someone on the bench sees.
+func bench() -> void:
+	_game()
+	app.hud.process_mode = Node.PROCESS_MODE_INHERIT
+	Net.solo(false)
+	Net.seats = [-1, -1, -1, -1]
+	Net.queue = [0]
+	Net.start_match()
+	await _till(func() -> bool: return Net.roll.sim.rally >= 3 and Net.roll.sim.pt == 24, 4000)
+	print("BENCH seat ", Net.roll.seat)
+	await snap("bench")
+
+## Every court, sunset and night, in the middle of a rally.
+func courts() -> void:
+	_game()
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	await _till(func() -> bool: return Net.roll.sim.rally >= 2 and Net.roll.sim.pt == 24, 4000)
+	var sheet := Image.create(1920, 2700, false, Image.FORMAT_RGB8)
+	for k in Opt.COURTS.size():
+		Opt.court = k
+		app.menu.options_changed.emit()
+		for t in 2:
+			app.arena.set_time(["sunset", "night"][t])
+			await _frames(40)
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(t * 960, k * 540))
+	Opt.court = 0
+	app.menu.options_changed.emit()
+	sheet.save_png("res://shots/courts.png")
+	print("SHOT courts")
+
+## The crowd up close with each Faces setting: simple, simple, none.
+func crowd() -> void:
+	_game()
+	var cam := Camera3D.new()
+	cam.fov = 32
+	add_child(cam)
+	cam.position = Vector3(8.5, 2.6, -1.0)
+	cam.look_at(Vector3(15.5, 1.3, -2.5))
+	var sheet := Image.create(1920, 1620, false, Image.FORMAT_RGB8)
+	for k in 3:
+		Opt.face = k
+		app.menu.options_changed.emit()
+		cam.make_current()
+		await _frames(30)
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(img, Rect2i(0, 270, 1920, 540), Vector2i(0, k * 540))
+	Opt.face = 0
+	app.menu.options_changed.emit()
+	sheet.save_png("res://shots/crowd.png")
+	print("SHOT crowd")

@@ -154,6 +154,8 @@ func burst(n: String, at: Vector3, dir := Vector3.UP, col := Color(0, 0, 0, 0), 
 		p.look_at(at - dir, Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT)
 	if col.a > 0:
 		(p.process_material as ParticleProcessMaterial).color = col
+	elif n == "dust":                       # a clean court only gives up a little lint
+		(p.process_material as ParticleProcessMaterial).color = Color(0.85, 0.78, 0.66, 0.55) if Opt.court == 0 else Color(0.9, 0.95, 1.0, 0.22)
 	p.speed_scale = 1.0
 	p.amount_ratio = clampf(power, 0.15, 1.0)
 	p.restart()

@@ -192,7 +192,7 @@ CH = {
     "pine":   dict(sh=shape_pine, tx=tex_pine, limb=(0.80, 0.48, 0.14), acc=(0.95, 0.25, 0.55), shoe=(0.98, 0.98, 0.98), ft=0.70, eg=0.112, er=0.092, lw=1.0, at=0.48),
     "banana": dict(sh=shape_banana, tx=tex_banana, limb=(0.94, 0.72, 0.14), acc=(0.15, 0.20, 0.55), shoe=(0.16, 0.22, 0.60), ft=0.765, eg=0.098, er=0.086, lw=0.86, at=0.44),
     "berry":  dict(sh=shape_berry, tx=tex_berry, limb=(0.74, 0.06, 0.10), acc=(0.10, 0.10, 0.12), shoe=(0.96, 0.80, 0.22), ft=0.66, eg=0.125, er=0.100, lw=0.92, at=0.50),
-    "lemon":  dict(sh=shape_lemon, tx=tex_lemon, limb=(0.93, 0.74, 0.08), acc=(0.20, 0.55, 0.30), shoe=(0.20, 0.55, 0.30), ft=0.62, eg=0.115, er=0.088, lw=0.98, at=0.44),
+    "lemon":  dict(sh=shape_lemon, tx=tex_lemon, limb=(0.93, 0.74, 0.08), acc=(0.20, 0.55, 0.30), shoe=(0.20, 0.55, 0.30), ft=0.60, eg=0.115, er=0.088, lw=0.98, at=0.44),
     "avo":    dict(sh=shape_avo, tx=tex_avo, limb=(0.20, 0.32, 0.10), acc=(0.98, 0.45, 0.10), shoe=(0.98, 0.45, 0.10), ft=0.755, eg=0.095, er=0.082, lw=1.05, at=0.52),
     "dragon": dict(sh=shape_dragon, tx=tex_dragon, limb=(0.80, 0.10, 0.36), acc=(0.35, 0.85, 0.35), shoe=(0.30, 0.10, 0.36), ft=0.68, eg=0.115, er=0.092, lw=1.04, at=0.47),
 }
@@ -276,8 +276,7 @@ def skeleton(name, c):
     for s, n in ((1, "L"), (-1, "R")):        # character's left is +X when it faces -Y
         ex = s * c["eg"]
         ep = eye_center(c, s)
-        up("lid" + n, ep, "top", 0.05)
-        up("brow" + n, (ex, ep[1] - c["er"], ep[2] + c["er"] * 1.15), "top", 0.05)
+        up("brow" + n, (ex, ep[1], ep[2] + c["er"] * 1.7), "top", 0.05)
         sp = (s * (side - 0.03), 0.0, sz)
         up("arm" + n, sp, "body")
         up("fore" + n, (sp[0] + s * 0.27, 0, sz), "arm" + n)
@@ -313,7 +312,10 @@ def face_point(c, x, z, off=0.0):
 def eye_center(c, s):
     z = c["sh"](0, c["ft"]).z
     p = face_point(c, s * c["eg"], z)
-    return Vector((s * c["eg"], p.y + c["er"] * 0.35, z))
+    return Vector((s * c["eg"], p.y + c["er"] * 0.12, z))
+
+def mouth_z(c):
+    return eye_center(c, 1).z - c["er"] * 1.28 - 0.074
 
 
 def build(name):
@@ -324,9 +326,9 @@ def build(name):
     M = dict(
         skin=mat("skin", (0.8, 0.5, 0.2)), limb=mat("limb", c["limb"], 0.5), accent=mat("accent", c["acc"], 0.7), shoe=mat("shoe", c["shoe"], 0.45),
         sole=mat("sole", (0.95, 0.95, 0.93), 0.6), white=mat("white", (0.96, 0.96, 0.94), 0.35), eye=mat("eye", (1, 1, 1), 0.1),
-        dark=mat("dark", (0.03, 0.025, 0.03), 0.4), mouth=mat("mouth", (0.22, 0.02, 0.04), 0.5), lip=mat("lip", (0.10, 0.03, 0.03), 0.5), tongue=mat("tongue", (0.85, 0.28, 0.32), 0.4),
+        dark=mat("dark", (0.03, 0.025, 0.03), 0.4), mouth=mat("mouth", (0.22, 0.02, 0.04), 0.5),
         gold=mat("gold", (1.0, 0.72, 0.22), 0.22, 1.0), leaf=mat("leaf", (0.13, 0.42, 0.12), 0.5), leaf2=mat("leaf2", (0.42, 0.72, 0.20), 0.5), lens=mat("lens", (0.02, 0.02, 0.03), 0.08, 0.3),
-        lid=mat("lid", c["limb"], 0.5), hair=mat("hair", (0.06, 0.035, 0.03), 0.6), pit=mat("pit", (0.42, 0.20, 0.08), 0.35), peel=mat("peel", (0.96, 0.76, 0.14), 0.45), peelin=mat("peelin", (0.99, 0.93, 0.70), 0.6))
+        hair=mat("hair", (0.06, 0.035, 0.03), 0.6), pit=mat("pit", (0.42, 0.20, 0.08), 0.35), peel=mat("peel", (0.96, 0.76, 0.14), 0.45), peelin=mat("peelin", (0.99, 0.93, 0.70), 0.6))
     zt = J["top"][0].z
     B = Mesh("Main")
 
@@ -372,14 +374,18 @@ def build(name):
     WARDROBE[name](B, M, c, J, top)
     main = B.build(arm)
 
-    # eyes: separate object, UV = position on the front of the ball so the shader can draw a moving pupil
+    # eyes: flat ovals turned to follow the body. UV spans the oval; the right eye is shifted by 2 so the shader can mirror it
     E = Mesh("Eyes")
-    for s in (1, -1):
+    for s in (1, -1) if name != "pine" else ():        # nobody has ever seen Colada's eyes
         ec, r = eye_center(c, s), c["er"]
-        v, f, _ = ellipsoid(ec, (r, r * 0.92, r * 1.12), 28, 20)
-        E.add(v, f, M["eye"], [((p[0] - ec.x) / r * 0.5 + 0.5, (p[2] - ec.z) / (r * 1.12) * 0.5 + 0.5) if p[1] < ec.y + r * 0.2 else (0, 0) for p in v], {"top": 1})
-    eyes = E.build(arm)
-    mo = mouth(M, c, arm)
+        a, b = face_point(c, s * (c["eg"] - 0.03), ec.z), face_point(c, s * (c["eg"] + 0.03), ec.z)
+        turn = Matrix.Rotation(math.atan2(b.y - a.y, b.x - a.x) * 0.85 if s > 0 else math.atan2(a.y - b.y, a.x - b.x) * 0.85, 3, "Z")
+        v, f, _ = ellipsoid((0, 0, 0), (r * 0.96, r * 0.42, r * 1.28), 32, 24)
+        uv = [((p[0] / (r * 0.96) * 0.5 + 0.5 if p[1] < r * 0.02 else -9) + (0 if s > 0 else 2), p[2] / (r * 1.28) * 0.5 + 0.5) for p in v]
+        E.add([ec + turn @ Vector(p) for p in v], f, M["eye"], uv, {"top": 1})
+    if E.v:
+        E.build(arm)
+    mouth(M, c, arm)
     make_textures(name, c)
     export("char_" + name)
 
@@ -507,44 +513,24 @@ def shoe(B, M, x, s, n):
 
 
 BROW = {  # inner height, outer height, thickness, length
-    "mango": (0.0, 0.006, 0.017, 0.085), "melon": (-0.012, 0.012, 0.024, 0.10), "pine": (0.0, 0.0, 0.012, 0.075), "banana": (0.004, -0.004, 0.012, 0.075),
-    "berry": (-0.012, 0.022, 0.0105, 0.095), "lemon": (-0.020, 0.018, 0.019, 0.085), "avo": (0.006, -0.004, 0.015, 0.070), "dragon": (-0.018, 0.026, 0.015, 0.10)}
+    "mango": (0.002, -0.002, 0.015, 0.085), "melon": (0.0, 0.0, 0.018, 0.095), "pine": (0.004, -0.004, 0.015, 0.085), "banana": (0.006, -0.006, 0.012, 0.075),
+    "berry": (0.002, 0.0, 0.012, 0.085), "lemon": (-0.006, 0.004, 0.016, 0.085), "avo": (0.006, -0.006, 0.013, 0.070), "dragon": (-0.005, 0.006, 0.014, 0.095)}
 
 def face(B, M, c, J):
     name = next(k for k, v in CH.items() if v is c)
     r = c["er"]
     for s, n in ((1, "L"), (-1, "R")):
         ec = eye_center(c, s)
-        # upper lid: a shell over the top of the ball, hinged at the eye centre
-        def lidf(u, t, up=1):
-            a = lerp(-0.10, math.pi + 0.10, u)
-            b = lerp(0.0, math.pi * 0.62, t)
-            R = 1.075
-            d = Vector((math.cos(a), -math.sin(a) * math.cos(b), math.sin(a) * math.sin(b)))
-            d = Vector((math.cos(a), -math.sin(a) * math.cos(b - 0.05), math.sin(a) * math.sin(b - 0.05) * up))
-            return ec + Vector((d.x * r * R, d.y * r * 0.92 * R, d.z * r * 1.12 * R))
-        v, f, uv = grid(lidf, 20, 9, wrap=False)
-        f = [tuple(reversed(q)) for q in f] if outward(v, f, ec) < 0 else f
-        B.add(v, f, M["lid"], uv, {"lid" + n: 1})
-        rim = [lidf(u, 0.0) * 1.0 for u in np.linspace(0, 1, 13)]
-        v, f, uv = tube(rim, r * 0.075 * (1.5 if name == "berry" else 1), 8)
-        B.add(v, f, M["dark"], uv, {"lid" + n: 1})
-        if name == "berry":
-            for k in range(3):
-                b0 = lidf(0.10 + k * 0.10 if s > 0 else 0.90 - k * 0.10, 0.0)
-                e0 = b0 + Vector((s * (0.036 - k * 0.006), -0.020, 0.022 + k * 0.006))
-                v, f, uv = tube(bezier(b0, b0.lerp(e0, 0.5) + Vector((0, -0.006, -0.006)), e0, e0, 5), [0.006, 0.005, 0.004, 0.003, 0.0015], 6)
-                B.add(v, f, M["dark"], uv, {"lid" + n: 1})
         inner, outer, th, ln = BROW[name]
-        bz = ec.z + r * 1.42
+        ln *= 0.80
+        bz = ec.z + r * 1.28 + 0.020
         pts = []
         for t in np.linspace(0, 1, 9):
             bx = s * (c["eg"] - ln * 0.55 + ln * 1.15 * t)
             z = bz + lerp(inner, outer, t) + 0.016 * math.sin(t * math.pi)
-            p = face_point(c, bx, z, 0.012)
-            p.y = min(p.y, ec.y - r * 0.55)
+            p = face_point(c, bx, z, 0.014)
             pts.append(p)
-        rr = [th * k for k in (0.75, 1.0, 1.1, 1.1, 1.05, 0.95, 0.8, 0.6, 0.35)]
+        rr = [th * k for k in (0.75, 1.1, 1.2, 1.2, 1.2, 1.2, 1.2, 1.1, 0.75)]
         v, f, uv = tube(pts, rr, 10, squash=0.7)
         B.add(v, f, M["hair"], uv, {"brow" + n: 1})
 
@@ -555,69 +541,16 @@ def outward(v, f, c):
     return n.dot(Vector(v[q[0]]) - c)
 
 
-# mouth shapes: a in [-1,1] -> (upper, lower) in units of half-width; positive is up
-MOUTHS = {
-    "Basis": (0.92, lambda a: (0.10 * a + 0.16 * a * a - 0.02, 0.10 * a + 0.16 * a * a - 0.05), 0.0),           # smirk
-    "smile": (1.18, lambda a: (0.30 * a * a + 0.02, 0.30 * a * a - 0.62 * (1 - a * a) ** 0.7), 0.30),
-    "grit":  (1.05, lambda a: (0.20 * (1 - a ** 4), -0.24 * (1 - a ** 4)), 0.42),
-    "shout": (0.72, lambda a: (0.62 * (1 - a * a) ** 0.5, -0.86 * (1 - a * a) ** 0.5), 0.26),
-    "frown": (0.86, lambda a: (-0.26 * a * a + 0.12, -0.26 * a * a + 0.08), 0.0),
-}
-
 def mouth(M, c, arm):
-    ec = eye_center(c, 1)
-    zc = ec.z - c["er"] * 1.12 - 0.082
-    W = 0.105 if c["sh"] is not shape_banana else 0.088
-    N = 26
-    rows = 8       # lip outer, lip inner(top), teeth bottom, cavity mid, tongue top, lower teeth/tongue, lip inner bottom, lip outer
-    def pts(key):
-        wd, fn, teeth = MOUTHS[key]
-        out = []
-        lt = 0.050
-        for i in range(N + 1):
-            a = i / N * 2 - 1
-            up, lo = fn(a)
-            up, lo = max(up, lo + 0.012), lo
-            gap = up - lo
-            th = min(teeth, gap * 0.55)
-            tg = lo + min(gap * 0.40, 0.34 * (1 - a * a)) if key in ("smile", "shout") else lo + gap * 0.15
-            if key == "grit":
-                th, tg = gap * 0.5, up - gap * 0.52
-            k = lt * (1 - 0.55 * abs(a) ** 3)
-            zs = [up + k, up, up - th, lerp(up - th, tg, 0.5), tg, lo + 0.001, lo, lo - k]
-            dep = [0.004, 0.006, 0.005, 0.0022, 0.0030, 0.0036, 0.006, 0.004]
-            ex = 1 + 0.04
-            for z, d in zip(zs, dep):
-                x = a * W * wd * (ex if d == 0.004 else 1)
-                out.append(face_point(c, x, zc + z * W, d))
-        return out
-    base = pts("Basis")
-    faces, mi = [], []
-    mm = [M["lip"], M["white"], M["mouth"], M["mouth"], M["tongue"], M["lip"], M["lip"]]
+    """A patch that follows the body; mouth.gdshader draws on it."""
+    W, zc = 0.15, mouth_z(c)
+    v, f, uv = grid(lambda u, t: face_point(c, (u * 2 - 1) * W, zc + (t * 2 - 1) * W, 0.007), 24, 24, wrap=False)
+    q = f[len(f) // 2]
+    if (Vector(v[q[1]]) - Vector(v[q[0]])).cross(Vector(v[q[2]]) - Vector(v[q[0]])).y > 0:
+        f = [tuple(reversed(x)) for x in f]
     Mo = Mesh("Mouth")
-    for r in range(rows - 1):
-        fs = []
-        for i in range(N):
-            a0, b0 = i * rows + r, (i + 1) * rows + r
-            fs.append((a0 + 1, b0 + 1, b0, a0))
-        faces.append((fs, mm[r]))
-    Mo.add(base, faces[0][0], faces[0][1], None, {"top": 1}, smooth=False)
-    for fs, m in faces[1:]:
-        if m not in Mo.mats:
-            Mo.mats.append(m)
-        for q in fs:
-            Mo.f.append(q); Mo.fm.append(Mo.mats.index(m)); Mo.smooth.append(False)
-    # front must face -Y
-    q = Mo.f[N // 2]
-    if (Mo.v[q[1]] - Mo.v[q[0]]).cross(Mo.v[q[2]] - Mo.v[q[0]]).y > 0:
-        Mo.f = [tuple(reversed(x)) for x in Mo.f]
-    ob = Mo.build(arm)
-    ob.shape_key_add(name="Basis")
-    for k in list(MOUTHS)[1:]:
-        sk = ob.shape_key_add(name=k)
-        for i, p in enumerate(pts(k)):
-            sk.data[i].co = p
-    return ob
+    Mo.add(v, f, M["mouth"], uv, {"top": 1})
+    Mo.build(arm)
 
 
 # ---------------------------------------------------------------- wardrobe: what makes each one a character
@@ -675,8 +608,7 @@ def w_mango(B, M, c, J, top):
         v, f, uv = leaf(ctr + Vector((0, 0, 0.045)), (math.cos(a), math.sin(a), 0.55), (0, 0, 1), l, 0.034, -0.38)
         B.add(v, f, M["leaf"], uv, {"tuft": 0.4, "tuft2": 0.6})
     # moustache
-    ec = eye_center(c, 1)
-    z = ec.z - c["er"] * 1.12 - 0.028
+    z = mouth_z(c) + 0.063
     for s in (1, -1):
         pts = []
         for t in np.linspace(0, 1, 9):
@@ -708,15 +640,14 @@ def w_melon(B, M, c, J, top):
     pts = [Vector((0.05 + 0.026 * math.cos(t * 2.4), 0.026 * math.sin(t * 2.4), top + 0.075 + 0.010 * t)) for t in np.linspace(0, 6, 26)]
     v, f, uv = tube(pts, 0.0055, 6)
     B.add(v, f, M["leaf2"], uv, {"tuft": 0.3, "tuft2": 0.7})
-    band(B, M["accent"], c, 0.865, 0.10, 0.012, sag=0.012)
+    band(B, M["accent"], c, 0.900, 0.080, 0.012, sag=0.010)
     # bandana knot at the back
-    k = c["sh"](0.5 * math.pi, 0.865) + Vector((0, 0.022, 0))
+    k = c["sh"](0.5 * math.pi, 0.900) + Vector((0, 0.022, 0))
     v, f, uv = ellipsoid(k, (0.030, 0.022, 0.026), 12, 8)
     B.add(v, f, M["accent"], uv, {"top": 1})
     for s, l in ((1, 0.17), (-1, 0.13)):
         v, f, uv = leaf(k, (s * 0.5, 0.35, -0.8), (0, 1, 0.3), l, 0.030, 0.25)
         B.add(v, f, M["accent"], uv, {"top": 0.5, "tuft": 0.5})
-    v, f, uv = tube([face_point(c, 0.052, eye_center(c, 1).z - c["er"] * 1.12 - 0.086, 0.006), face_point(c, 0.056, eye_center(c, 1).z - c["er"] * 1.12 - 0.070, 0.006)], 0.002, 6)
 
 def w_pine(B, M, c, J, top):
     import random
@@ -734,7 +665,7 @@ def w_pine(B, M, c, J, top):
 
 def shades(B, M, c, k):
     r = c["er"] * k
-    y = min(eye_center(c, 1).y - c["er"] * 0.92, face_point(c, 0, eye_center(c, 1).z).y) - 0.012
+    y = min(eye_center(c, 1).y - c["er"] * 0.55, face_point(c, 0, eye_center(c, 1).z).y) - 0.012
     for s in (1, -1):
         ec = eye_center(c, s)
         def rim(a, q=1.0):      # aviator teardrop
@@ -791,13 +722,7 @@ def w_banana(B, M, c, J, top):
             zz = sh(0, 0.605).z
             ws = [{"top": 0.75, "tuft": 0.25} for p in v]
             B.add(v, fc, M[m], uv, ws)
-    # toothpick
-    ec = eye_center(c, 1)
-    z = ec.z - c["er"] * 1.12 - 0.080
-    p = face_point(c, 0.052, z, 0.004)
-    v, f, uv = tube([p, p + Vector((0.030, -0.085, 0.012))], [0.0042, 0.0022], 6)
-    B.add(v, f, M["peelin"], uv, {"top": 1})
-    band(B, M["accent"], c, 0.905, 0.055, 0.010)
+    band(B, M["accent"], c, 0.935, 0.050, 0.010)
 
 def w_berry(B, M, c, J, top):
     ctr = Vector((0, 0, top - 0.030))
@@ -811,24 +736,17 @@ def w_berry(B, M, c, J, top):
         v, f, uv = leaf(ctr + Vector((0, y, 0.030)), (0, 0.45, 1), (0, -1, 0.45), l, 0.030, -0.35)
         ws = [{"tuft": 0.5, "tuft2": 0.5}] * len(v)
         B.add(v, f, M["leaf2"], uv, ws)
-    # choker with studs
-    band(B, M["accent"], c, 0.435, 0.032, 0.008, {"body": 0.6, "top": 0.4})
-    for i in range(20):
-        a = i / 20 * math.tau
-        p = c["sh"](a, 0.435) + Vector((math.cos(a), math.sin(a), 0)) * 0.013
-        v, f, uv = ellipsoid(p, 0.0085, 7, 5)
-        B.add(v, f, M["gold"], uv, {"body": 0.6, "top": 0.4})
 
 def w_lemon(B, M, c, J, top):
     stem(B, M["leaf"], (0, 0, top - 0.015), {"tuft": 1}, 0.045, 0.014, (0.01, 0))
     v, f, uv = leaf((0.01, 0, top + 0.012), (0.85, 0.25, 0.5), (0, 0, 1), 0.20, 0.045, -0.3)
     B.add(v, f, M["leaf"], uv, {"tuft": 0.4, "tuft2": 0.6})
     # visor
-    band(B, M["accent"], c, 0.775, 0.052, 0.012, sag=0.02)
+    band(B, M["accent"], c, 0.825, 0.048, 0.012, sag=0.02)
     sh = c["sh"]
     def br(u, t):
         a = math.pi * (1.13 + 0.74 * u)
-        p = sh(a, 0.775 + 0.02 * math.sin(a))
+        p = sh(a, 0.825 + 0.02 * math.sin(a))
         n = Vector((math.cos(a), math.sin(a) * 1.25, 0))
         fall = math.sin(u * math.pi) ** 0.6
         return p + n * (0.008 + 0.17 * t * fall) + Vector((0, 0, -0.012 - 0.055 * t * t * fall))
@@ -838,14 +756,6 @@ def w_lemon(B, M, c, J, top):
         if (n0.z < 0) == (sd == 0):
             f = [tuple(reversed(q)) for q in f]
         B.add(v, f, M["accent"], uv, {"top": 1})
-    # plaster on the cheek
-    ec = eye_center(c, 1)
-    for ang in (0.6, -0.9):
-        ctr = Vector((-0.165, 0, ec.z - 0.135))
-        d = Vector((math.cos(ang), 0, math.sin(ang))) * 0.036
-        pts = [face_point(c, ctr.x + d.x * t, ctr.z + d.z * t, 0.003) for t in np.linspace(-1, 1, 6)]
-        v, f, uv = tube(pts, 0.012, 8, squash=0.4)
-        B.add(v, f, M["peelin"], uv, {"top": 1})
 
 def w_avo(B, M, c, J, top):
     stem(B, M["pit"], (0, 0.03, top - 0.012), {"tuft": 1}, 0.05, 0.016, (0.0, 0.01))
@@ -854,7 +764,7 @@ def w_avo(B, M, c, J, top):
     p = face_point(c, 0, z)
     v, f, uv = ellipsoid((0, p.y + 0.055, z), (0.150, 0.150, 0.158), 28, 18)
     B.add(v, f, M["pit"], uv, {"body": 1})
-    band(B, M["accent"], c, 0.895, 0.060, 0.012)
+    band(B, M["accent"], c, 0.935, 0.050, 0.012)
     v, f, uv = ellipsoid((0, p.y - 0.094, z - 0.01), (0.012, 0.006, 0.014), 8, 6)
     B.add(v, f, M["dark"], uv, {"body": 1})
 

@@ -272,8 +272,11 @@ func _live(dt: float) -> void:
 		_reflexes(m, i, q, tm, shown, now)
 		d.yaw = _facing(q, tm, m, shown)
 		fruits[i].drive(d, dt)
-		tags[i].visible = true
+		tags[i].visible = who[i].me or d.live      # names step aside for the call-out
 		tags[i].global_position = d.pos + Vector3(0, 2.35 if not who[i].me else 2.25, 0)
+	for i in [0, 2]:                    # partners close together: lift one name over the other
+		if tags[i].visible and tags[i + 1].visible and absf(tags[i].global_position.x - tags[i + 1].global_position.x) < 2.0 and absf(tags[i].global_position.z - tags[i + 1].global_position.z) < 3.0:
+			tags[i].global_position.y += 0.42
 	_aids(m, dt, shown)
 	if auto_cam:
 		_camera(m, dt, shown)
@@ -451,7 +454,7 @@ func _place(dt: float) -> void:
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-dt * 11.0))
 	var s := _trauma * _trauma
 	cam.look_at_from_position(_cam_p, _cam_t)
-	cam.fov = clampf(_fov - _kick, 18.0, 90.0)
+	cam.fov = clampf(UI.fov(_fov - _kick, get_viewport().get_visible_rect().size), 18.0, 100.0)
 	if s > 0.0001:
 		cam.position += cam.basis * Vector3(sin(_t * 71.0) + sin(_t * 43.0 + 1.3), sin(_t * 83.0 + 0.7) + sin(_t * 37.0), 0) * 0.055 * s
 		cam.rotation.z += (sin(_t * 61.0) + sin(_t * 29.0 + 2.0)) * 0.010 * s
@@ -583,8 +586,9 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
 		if e.foot < 0.45 and k != T.K.SERVE:
 			tx += "  · stretched"
-		popped.emit(tx, p + Vector3(0, 0.9, 0), c, 40 if e.perfect else 32)
-		popped.emit(T.K_NAME[k] + ("  OFF THE GLASS" if e.wall else ""), p + Vector3(0, 0.55, 0), UI.CREAM, 24)
+		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
+		popped.emit(tx, beside, c, 40 if e.perfect else 32)
+		popped.emit(T.K_NAME[k] + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
 		if controls.pad:
 			for j in Input.get_connected_joypads():
 				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)

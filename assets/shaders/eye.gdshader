@@ -1,29 +1,43 @@
 shader_type spatial;
 #include "toon.gdshaderinc"
-uniform vec2 look = vec2(0.0);
-uniform vec3 iris : source_color = vec3(0.30, 0.17, 0.07);
-uniform float pupil = 0.17;
+// Plain cartoon eye: white, one big glossy pupil, a dark outline. Lids are drawn, not modelled.
+uniform vec2 look = vec2(0.0);                       // -1..1, y up
+uniform vec3 tint : source_color = vec3(0.30, 0.17, 0.07);
+uniform vec3 lid : source_color = vec3(0.8, 0.4, 0.1);
+uniform float pupil = 1.0;
+uniform float top = 0.0;                             // upper lid, 0 open .. 1 half shut
+uniform float slant = 0.0;                           // + angry, - worried
+uniform float joy = 0.0;                             // lower lid pushed up by a grin
+uniform float blink = 0.0;
+
+float disc(vec2 p, float r, float aa) {
+	return 1.0 - smoothstep(r - aa, r + aa, length(p));
+}
 
 void fragment() {
-	vec2 p = UV - 0.5 - look * 0.17;
-	p.x *= 1.0;
-	float d = length(p);
-	float aa = fwidth(d) * 1.2 + 0.001;
-	vec3 c = mix(vec3(0.96, 0.95, 0.92), vec3(0.80, 0.70, 0.68), smoothstep(0.30, 0.52, length(UV - 0.5)));
-	float ir = 1.0 - smoothstep(0.215 - aa, 0.215 + aa, d);
-	float a = atan(p.y, p.x);
-	vec3 ic = iris * (0.75 + 0.45 * sin(a * 22.0) * smoothstep(0.08, 0.2, d) * 0.5 + 0.9 * smoothstep(0.10, -0.16, p.y));
-	ic = mix(ic, iris * 0.25, smoothstep(0.175, 0.212, d));
-	c = mix(c, ic, ir);
-	c = mix(c, vec3(0.012), 1.0 - smoothstep(pupil * 0.72 - aa, pupil * 0.72 + aa, d));
-	float g = 1.0 - smoothstep(0.045 - aa, 0.045 + aa, length(p - vec2(-0.075, 0.085)));
-	float g2 = 1.0 - smoothstep(0.02 - aa, 0.02 + aa, length(p - vec2(0.07, -0.07)));
+	float side = UV.x > 1.5 ? -1.0 : 1.0;            // the right eye's UVs sit two units along
+	vec2 q = vec2((UV.x - (side < 0.0 ? 2.0 : 0.0)) * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	float aa = fwidth(q.y) + 0.004;
+	vec2 pc = look * vec2(0.26, 0.24) - vec2(side * 0.10, 0.0);
+	vec2 p = (q - pc) / (vec2(0.54, 0.58) * pupil);
+	vec3 c = mix(vec3(0.98), vec3(0.80, 0.83, 0.92), smoothstep(0.1, 1.0, q.y));
+	vec3 ink = vec3(0.022, 0.012, 0.022);
+	vec3 pu = mix(ink, tint, smoothstep(0.05, -1.0, p.y) * 0.75);
+	c = mix(c, pu, disc(p, 1.0, aa * 1.8));
+	float g = max(disc(q - pc - vec2(-0.17, 0.25), 0.18, aa), disc(q - pc - vec2(0.18, -0.24), 0.08, aa) * 0.7);
+	c = mix(c, vec3(1.0), g);
+	c = mix(c, ink, smoothstep(0.90 - aa, 0.90 + aa, length(q)));
+	float t = mix(mix(1.25, -0.30, top) + slant * 0.42 * q.x * side, -0.28, blink) - 0.10 * q.x * q.x;
+	float b = mix(mix(-1.30, -0.36, joy), -0.32, blink) - 0.30 * q.x * q.x * joy - 0.10 * q.x * q.x;
+	float shut = max(smoothstep(-aa, aa, q.y - t), smoothstep(-aa, aa, b - q.y));
+	c = mix(c, lid, shut);
+	float edge = min(abs(q.y - t), abs(q.y - b));
+	c = mix(c, ink, 1.0 - smoothstep(0.055 - aa, 0.055 + aa, edge));
 	ALBEDO = c;
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.6;
-	EMISSION = vec3(g * 0.9 + g2 * 0.4) + c * 0.06;
+	ROUGHNESS = 0.5;
+	EMISSION = c * 0.10 + vec3(g * (1.0 - shut) * 0.7);
 }
 
 void light() {
-	toon_light(NORMAL, LIGHT, VIEW, ATTENUATION, LIGHT_COLOR, 0.25, 0.6, LIGHT_IS_DIRECTIONAL, DIFFUSE_LIGHT, SPECULAR_LIGHT);
+	toon_light(NORMAL, LIGHT, VIEW, ATTENUATION, LIGHT_COLOR, 0.6, 0.15, LIGHT_IS_DIRECTIONAL, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 }

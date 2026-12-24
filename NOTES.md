@@ -1,0 +1,36 @@
+# Notes
+
+## Layout
+
+- `src/sim`: the game itself. Deterministic, 60 ticks a second, no rendering, no randomness. Every number that affects play is in `tuning.gd`.
+- `src/net`: `net.gd` rooms, seats and bench; `roll.gd` prediction and rollback; `rtc_link.gd` and `relay_link.gd` the two ways to carry packets.
+- `src/view`: `match_view.gd` turns the sim into pictures (camera, effects, replays), `fruit.gd` animates, `arena.gd` is the venue, `controls.gd` reads input.
+- `src/ui`: HUD, menus, settings.
+- `worker`: room codes, WebRTC signalling and packet relay. One hibernating Durable Object per room.
+- `tests`: `t_*.gd`, run by `t.sh`. `shots.gd` and `bench.gd` in `src` are the visual and speed checks.
+
+## Decisions
+
+- **The hit lands 9 ticks after release.** That is long enough to send the release to the host before contact, so everyone sees the same hit at the same moment even at 120 ms, and the host gets no head start.
+- **The host is the authority and accepts input up to 12 ticks late** by rewinding. Clients predict and correct smoothly.
+- **Hit-stop, shake and slow motion are only visual.** The sim never pauses, so they cannot desync a match.
+- **Timing error becomes direction, depth and net clearance**, never chance.
+- **Bots are basic on purpose.** They do not chase balls outside the cage and never go x4; those shots are proven by scripted input tests.
+- **No TURN server.** The free ones need a payment method. The Worker relay does that job.
+- **The key is in the zip.** Anyone holding the zip can open rooms, which is fine for six friends. To lock it, change the Worker secret and `secret.cfg` and send a new zip.
+- **Animation is procedural.** Springs for body, head and hands; feet planted in the world with real steps, blended into a run cycle; swings go hips, chest, hand, racket head and are pinned to the exact contact point. `t_anim.gd` checks contact, popping and foot sliding.
+- **Faces are drawings, not models.** `eye.gdshader` and `mouth.gdshader` paint them on two patches, so an expression is a handful of numbers (`Fruit.MOUTH`, `_face`). The first version had modelled lids, lips and teeth and looked creepy. The Faces setting swaps in `dot.gdshader` or hides the patches; it is local to each player. The crowd is modelled with simple faces only, and None hides those too.
+- **Courts are one shader.** `Arena.TURF` holds the carpet colours and `sandy` turns the sand and worn patches off. Also local to each player, so it never touches the match.
+- **The process ends itself after a WebRTC session.** The library deadlocks when Windows unloads it and leaves a ghost process, so `Net._exit_tree` closes the room and kills its own process. Settings are saved on every change, so nothing is lost.
+- **The lobby page rebuilds only when seats or rules change.** Names and pings update in place, otherwise typing and gamepad focus would be interrupted every two seconds.
+- **High drops screen-space reflections and uses half-resolution GI and soft-low shadows**, which took it from 151 to about 187 fps with no visible loss.
+
+## Measured (RTX 4060, 1080p)
+
+- High 187 fps, Medium 274, Low 520 average.
+- 100 bot matches: 2690 points, average rally 17.5, none stuck.
+- Host and two clients through the live Worker at 60 ms each way and 2 % loss: same score on all three, direct and relay.
+
+## Next
+
+- Play it with real people in Egypt and Germany and tune `LEAD`, `PERFECT` and `SPEED` from that. Nobody but bots has played it yet.

@@ -4,6 +4,7 @@ uniform vec3 color : source_color = vec3(0.10, 0.11, 0.13);
 uniform float pitch = 0.05;
 uniform float wire = 0.0028;
 uniform bool diamond = false;
+uniform float far = 0.12;      // coverage once the wires are thinner than a pixel
 uniform vec4 hit[4];
 varying vec3 wp;
 void vertex() {
@@ -20,7 +21,7 @@ void fragment() {
 	vec2 d = abs(fract(p - 0.5) - 0.5);
 	float hw = wire / pitch;
 	vec2 c = 1.0 - smoothstep(vec2(hw) , vec2(hw) + max(w, vec2(0.0001)), d);
-	c = mix(c, vec2(hw * 2.2), smoothstep(0.25, 0.8, w));      // fade to average coverage instead of moire
+	c = mix(c, vec2(far), smoothstep(0.25, 0.8, w));      // fade to an even veil instead of moire
 	float a = 1.0 - (1.0 - c.x) * (1.0 - c.y);
 	ALBEDO = color;
 	METALLIC = 0.4; ROUGHNESS = 0.45;

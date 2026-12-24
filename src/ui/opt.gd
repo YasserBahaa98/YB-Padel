@@ -1,9 +1,11 @@
 class_name Opt
 ## Player settings, saved to user://settings.cfg.
 
-const PATH := "user://settings.cfg"
+static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
+const FACES: Array[String] = ["Full", "Simple", "None"]
+const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""
 static var char := 0
@@ -17,14 +19,16 @@ static var sfx := 1.0
 static var shake := 1.0
 static var ring := true
 static var time := 0
+static var face := 0
+static var court := 0
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "shake", "ring", "time", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "shake", "ring", "time", "face", "court", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
 	var s := (Opt as Script)
-	if c.load(PATH) == OK:
+	if c.load(path) == OK:
 		for k: String in KEYS:
 			var v: Variant = c.get_value("o", k, s.get(k))
 			if typeof(v) == typeof(s.get(k)):
@@ -32,12 +36,14 @@ static func load_all() -> void:
 	char = posmod(char, Looks.CHARS.size())
 	quality = clampi(quality, 0, 2)
 	time = clampi(time, 0, 2)
+	face = clampi(face, 0, 2)
+	court = clampi(court, 0, COURTS.size() - 1)
 
 static func save_all() -> void:
 	var c := ConfigFile.new()
 	for k: String in KEYS:
 		c.set_value("o", k, (Opt as Script).get(k))
-	c.save(PATH)
+	c.save(path)
 
 ## Window, viewport and volumes. Arena quality is applied by whoever owns the arena.
 static func apply(w: Window) -> void:
@@ -52,7 +58,8 @@ static func graphics(w: Viewport, q: int) -> void:
 	w.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	w.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q == 0 else Viewport.SCALING_3D_MODE_BILINEAR
 	w.scaling_3d_scale = 0.67 if q == 0 else 1.0
+	RenderingServer.gi_set_use_half_resolution(true)
 	w.positional_shadow_atlas_size = [1024, 2048, 4096][q]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096][q], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][q])
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][q])

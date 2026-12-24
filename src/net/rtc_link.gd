@@ -3,12 +3,15 @@ class_name RtcLink extends Link
 
 signal out(d: Dictionary)
 
+static var used := false
+
 var pc := WebRTCPeerConnection.new()
 var fast: WebRTCDataChannel
 var safe: WebRTCDataChannel
 
 func _init(offer: bool) -> void:
 	kind = "direct"
+	used = true
 	pc.initialize({"iceServers": [{"urls": ["stun:stun.cloudflare.com:3478"]}]})
 	pc.session_description_created.connect(func(type: String, sdp: String) -> void:
 		pc.set_local_description(type, sdp)

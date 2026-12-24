@@ -30,6 +30,11 @@ static func box(c: Color, skew := 0.0, radius := 6, pad := 14) -> StyleBoxFlat:
 	s.anti_aliasing_size = 1.2
 	return s
 
+## Vertical fov that keeps the 16:9 framing on narrower windows (16:10 laptops, 4:3).
+static func fov(f: float, on: Vector2) -> float:
+	var a := on.x / maxf(on.y, 1.0)
+	return f if a >= 16.0 / 9.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(f) * 0.5) * 16.0 / 9.0 / a))
+
 static func label(text: String, size := 26, c := CREAM, weight := 600, stretch := 85) -> Label:
 	var l := Label.new()
 	l.text = text

@@ -4,7 +4,7 @@ class_name Arena extends Node3D
 const TIMES := {
 	"sunset": {"top": Color(0.16, 0.17, 0.42), "mid": Color(0.74, 0.36, 0.46), "hor": Color(1.0, 0.64, 0.38), "sun": Color(1.0, 0.80, 0.56), "sun_e": 1.55, "rot": Vector3(-34, -128, 0), "amb": 0.62, "flood": 1.6, "stars": 0.15, "night": 0.35,
 		"haze": Color(0.93, 0.56, 0.45), "wall": Color(0.42, 0.26, 0.28), "fog": Color(1.0, 0.68, 0.5), "exp": 1.0},
-	"night": {"top": Color(0.015, 0.02, 0.07), "mid": Color(0.06, 0.05, 0.17), "hor": Color(0.26, 0.15, 0.30), "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.38, "rot": Vector3(-52, 150, 0), "amb": 0.75, "flood": 5.2, "stars": 1.0, "night": 1.0,
+	"night": {"top": Color(0.015, 0.02, 0.07), "mid": Color(0.06, 0.05, 0.17), "hor": Color(0.26, 0.15, 0.30), "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.38, "rot": Vector3(-52, 150, 0), "amb": 0.75, "flood": 4.0, "stars": 1.0, "night": 1.0,
 		"haze": Color(0.20, 0.13, 0.27), "wall": Color(0.10, 0.08, 0.15), "fog": Color(0.4, 0.4, 0.75), "exp": 1.15},
 }
 const ADS := ["RIPE OR DIE", "SQUEEZE ME JUICE BAR", "MOULD & SONS, SOLICITORS", "ZEST AIRLINES: MOSTLY LANDS", "PULP FICTION BOOKSHOP", "DR. PEEL, DERMATOLOGIST", "SEEDLESS LIFE INSURANCE", "BRUISED? CALL PEAR SUPPORT", "FERMENT: THE CLUB AFTER THE CLUB"]
@@ -16,6 +16,7 @@ var hype := 0.12
 var _hype_t := 0.12
 var _crowd_mats: Array[ShaderMaterial] = []
 var _crowd: Array[MultiMeshInstance3D] = []
+var _crowd_faces: Array[ShaderMaterial] = []
 var _hit_mats: Array[ShaderMaterial] = []
 var _hits := [Vector4(0, -99, 0, 9), Vector4(0, -99, 0, 9), Vector4(0, -99, 0, 9), Vector4(0, -99, 0, 9)]
 var _hi := 0
@@ -24,6 +25,10 @@ var _sky: ShaderMaterial
 var _city: ShaderMaterial
 var _noise: NoiseTexture2D
 var _probe: ReflectionProbe
+var _turf: ShaderMaterial
+## Carpet colours in Opt.COURTS order. Only the first court has sand on it.
+const TURF := [[Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.03, 0.33, 0.21), Color(0.05, 0.40, 0.26)],
+	[Color(0.25, 0.13, 0.49), Color(0.31, 0.18, 0.57)], [Color(0.13, 0.14, 0.18), Color(0.18, 0.19, 0.24)]]
 var _fogv: FogVolume
 var _we: WorldEnvironment
 
@@ -100,7 +105,7 @@ func _environment() -> void:
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 2.2
 	sun.shadow_blur = 1.2
-	sun.light_angular_distance = 0.6
+
 	add_child(sun)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -142,7 +147,8 @@ func _court() -> void:
 	pm.size = Vector2(10.1, 20.1)
 	floor_.mesh = pm
 	floor_.position.y = 0.0
-	floor_.material_override = _mat("turf", {"rim_amt": 0.0, "noise_tex": _noise})
+	_turf = _mat("turf", {"rim_amt": 0.0, "noise_tex": _noise})
+	floor_.material_override = _turf
 	add_child(floor_)
 	var deck := MeshInstance3D.new()
 	var dm := PlaneMesh.new()
@@ -155,7 +161,7 @@ func _court() -> void:
 	add_child(c)
 	var gl := _mat("glass")
 	var fe := _mat("fence")
-	var ne := _mat("fence", {"diamond": true, "pitch": 0.042, "wire": 0.0021, "color": Color(0.05, 0.05, 0.06)})
+	var ne := _mat("fence", {"diamond": true, "pitch": 0.042, "wire": 0.0021, "far": 0.36, "color": Color(0.05, 0.05, 0.06)})
 	_hit_mats = [gl, fe, ne]
 	_swap(c, {"glass": gl, "mesh": fe, "net": ne, "lamp": Looks.solid(Color(1, 0.95, 0.85), 0.3, 0, 0, 5.0)})
 	for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
@@ -233,10 +239,12 @@ func _crowd_build() -> void:
 					continue
 				var p := Vector3(sx * (14.6 + r + 0.08), 0.42 * (r + 1) + 0.24, -11.0 + k * 0.815)
 				lists[rng.randi() % 4].append([p, -sx * PI * 0.5 + rng.randf_range(-0.2, 0.2)])
+	for l: Array in lists:                  # Low draws only the first ones, so spread them out
+		l.shuffle()
 	for i in 7:                             # people at the bar
 		if i != 3:
-			lists[rng.randi() % 4].append([Vector3(-3.9 + i * 1.3, 0.80, -19.25), rng.randf_range(-0.5, 0.5)])
-	lists[0].append([Vector3(0, 0.55, 20.8), PI])   # the DJ
+			lists[rng.randi() % 4].push_front([Vector3(-3.9 + i * 1.3, 0.80, -19.25), rng.randf_range(-0.5, 0.5)])
+	lists[0].push_front([Vector3(0, 0.55, 20.8), PI])   # the DJ
 	for m in 4:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -246,6 +254,8 @@ func _crowd_build() -> void:
 			var b := mesh.surface_get_material(s) as BaseMaterial3D
 			var sm := _mat("crowd", {"own": b.albedo_color})
 			_crowd_mats.append(sm)
+			if b.resource_name == "c_dark":
+				_crowd_faces.append(sm)
 			mesh.surface_set_material(s, sm)
 		mm.mesh = mesh
 		mm.instance_count = lists[m].size()
@@ -255,6 +265,7 @@ func _crowd_build() -> void:
 			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+
 		mi.custom_aabb = AABB(Vector3(-20, 0, -22), Vector3(40, 6, 44))
 		add_child(mi)
 		_crowd.append(mi)
@@ -324,6 +335,10 @@ func set_time(t: String) -> void:
 
 ## 0 low, 1 medium, 2 high
 func set_quality(q: int) -> void:
+	_turf.set_shader_parameter("base", TURF[Opt.court][0])
+	_turf.set_shader_parameter("base2", TURF[Opt.court][1])
+	_turf.set_shader_parameter("sandy", 1.0 if Opt.court == 0 else 0.0)
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	env.ssao_enabled = q >= 1
 	env.sdfgi_enabled = q >= 2
 	env.sdfgi_cascades = 4
@@ -331,9 +346,7 @@ func set_quality(q: int) -> void:
 	env.sdfgi_use_occlusion = false
 	env.sdfgi_energy = 0.9
 	env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
-	env.ssr_enabled = q >= 2
-	env.ssr_max_steps = 32
-	env.ssr_fade_in = 0.3
+
 	env.volumetric_fog_enabled = q >= 2
 	env.volumetric_fog_density = 0.0035
 	env.volumetric_fog_length = 48.0
@@ -345,10 +358,14 @@ func set_quality(q: int) -> void:
 	sun.directional_shadow_blend_splits = q >= 2
 	for i in floods.size():
 		floods[i].shadow_enabled = q >= 2 and (i == 0 or i == 3)
+	for f in _crowd_faces:                 # the crowd only ever has simple faces, or none
+		f.shader = load("res://assets/shaders/%s.gdshader" % ("gone" if Opt.face == 2 else "crowd"))
 	for m in _crowd:
-		m.multimesh.visible_instance_count = -1 if q >= 1 else m.multimesh.instance_count / 2
+		m.multimesh.visible_instance_count = -1 if q >= 1 else m.multimesh.instance_count * 7 / 10
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_probe.visible = q >= 1
+	env.ambient_light_color = Color(0.50, 0.55, 0.85)          # stands in for the light the court bounces back up
+	env.ambient_light_sky_contribution = 1.0 if q >= 1 else 0.45
 
 func cheer(v: float) -> void:
 	_hype_t = maxf(_hype_t, v)

@@ -35,9 +35,9 @@ class Sp3:
 
 var info: Dictionary
 var skel: Skeleton3D
-var mouth: MeshInstance3D
 var racket: Node3D
 var eye_mat: ShaderMaterial
+var mouth_mat: ShaderMaterial
 var skin_mat: ShaderMaterial
 var racket_pos := Vector3.ZERO       # world position of the sweet spot
 var racket_dir := Vector3.UP
@@ -49,6 +49,9 @@ var _rest := {}                      # bone name -> model-space rest origin
 var _par := {}
 var _g := {}                         # bone name -> model-space pose this frame
 var _t := randf() * 10.0
+var _twirl := 0.0
+var _own := {}
+var _face_opt := 0
 var _yaw := Sp.new()
 var _ready_yaw := false
 var _hip := Sp.new()                 # hip and chest turn separately: the hips lead every swing
@@ -71,7 +74,8 @@ var _brow := Sp.new()
 var _vprev := Vector3.ZERO
 var _phase := 0.0
 var _blink := 0.0
-var _shape := {"smile": 0.0, "grit": 0.0, "shout": 0.0, "frown": 0.0}
+var _mouth := Vector4(0.6, 0.0, 0.46, 0.0)
+var _eye := Vector3(0.0, 0.0, 1.0)   # upper lid, grin, pupil size
 var _air := 0.0
 var _hop := -1.0                     # seconds into a split-step hop
 var _wide := 0.0                     # feet spread after landing
@@ -100,11 +104,13 @@ func _build() -> void:
 	add_child(m)
 	skel = m.find_children("*", "Skeleton3D", true, false)[0]
 	var own := Looks.dress(m, info)
+	_own = own
 	eye_mat = own.eye
+	mouth_mat = own.mouth
 	skin_mat = own.skin
 	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Mouth"):
-			mouth = mi
+		if mi.name.begins_with("Mouth") or mi.name.begins_with("Eyes"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 1.0
 	for i in skel.get_bone_count():
 		var n := skel.get_bone_name(i)
@@ -296,6 +302,10 @@ func drive(d: Dictionary, dt: float) -> void:
 	var y := fn - z * fn.dot(z)
 	y = y.normalized() if y.length() > 0.05 else z.cross(Vector3.RIGHT).normalized()
 	var rb := Basis(y.cross(z), y, z)
+	if _twirl > 0.0:                                         # the racket spin nobody can explain; hurried along when a swing starts
+		_twirl += dt * (2.0 if st == Pl.IDLE else 9.0)
+		_twirl = _twirl if _twirl < 1.0 else 0.0
+		rb = rb * Basis(Vector3.BACK, TAU * _ss(_twirl, 0.0, 1.0))
 	_g["handR"] = Transform3D(rb, _g["handR"].origin)
 	racket.transform = Transform3D(rb.scaled(Vector3.ONE * SCALE), _g["handR"].origin * SCALE + rb * Vector3(-0.030, -0.030, 0.0) * SCALE)
 	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
@@ -450,20 +460,28 @@ func _aim(d: Vector3, bend: Vector3, k: float, rest_f: Basis, _axis: Vector3) ->
 func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: bool, stretch: float) -> Dictionary:
 	var sd: float = d.side
 	var btn: int = d.btn
-	var o := {"hand": Vector3(-0.22, 0.74, 0.38), "dir": Vector3(0.50, 0.34, 0.80), "left": Vector3(0.10, 0.80, 0.48), "face": Vector3(-0.2, -0.4, 1.0),
+	var o := {"hand": Vector3(-0.22, 0.68, 0.38), "dir": Vector3(0.50, 0.24, 0.80), "left": Vector3(0.10, 0.73, 0.48), "face": Vector3(-0.2, -0.4, 1.0),
 		"hip": 0.0, "chest": 0.0, "exact": 0.0, "lean": 0.0, "tilt": 0.0, "crouch": 0.0, "root": Vector3.ZERO,
 		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "heel_l": 0.0, "heel_r": 0.0}
 	if st == Pl.IDLE:
 		var spd := Vector3(d.vel).length()
 		if spd > 2.6 and d.mood == 0:                      # arms pump against the legs
 			var s := sin(_phase * TAU) * clampf(spd / 6.0, 0.4, 1.0)
-			o.hand = Vector3(-0.36, 0.86 - 0.08 * s, 0.14 - 0.26 * s); o.dir = Vector3(-0.15, 0.75, 0.55)
+			o.hand = Vector3(-0.38, 0.84 - 0.08 * s, 0.14 - 0.26 * s); o.dir = Vector3(-0.60, 0.38, 0.62)
 			o.left = Vector3(0.36, 0.88 + 0.10 * s, 0.10 + 0.30 * s)
 		elif d.serve:
 			o.left = Vector3(-0.06, 0.88, 0.50); o.hand = Vector3(-0.42, 0.82, -0.10); o.dir = Vector3(-0.35, 0.10, -0.85)
 			o.chest = -0.25; o.hip = -0.2; o.fl = Vector3(0, 0, 0.12); o.fr = Vector3(0, 0, -0.10)
 		else:                                              # racket head floats from side to side
 			o.hand += Vector3(sin(_t * 2.1) * 0.02, sin(_t * 8.4) * 0.010, 0)
+			var up := (1.0 - _ss(spd, 0.4, 1.4)) if d.live and d.mood == 0 and d.emote == 0 else 0.0
+			if up > 0.0:                                   # on the toes: weight goes foot to foot, light heel up
+				var s := sin(_t * 4.1) * up
+				o.root = Vector3(s * 0.085, 0, 0); o.tilt = -s * 0.080; o.hip = s * 0.18; o.chest = -s * 0.12
+				o.heel_r = maxf(0.0, s) * 0.55; o.heel_l = maxf(0.0, -s) * 0.55
+				o.hand += Vector3(s * 0.045, absf(s) * 0.030, 0); o.left += Vector3(s * 0.045, absf(s) * 0.030, 0)
+				if _twirl == 0.0 and _hop < 0.0 and randf() < 0.003:
+					_twirl = 0.01
 		return o
 
 	var tap := 1.0 if ch <= 0.0 else 0.0                       # reflex block: no backswing, just get there
@@ -479,7 +497,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 	elif rside:
 		back = Vector3(-0.30 - 0.34 * big, 1.04, 0.14 - 0.44 * big); bdir = Vector3(-0.35, 0.80, -0.60 * big)
 		fol = Vector3(0.28, 1.26, 0.34); fdir = Vector3(0.45, 0.65, -0.45)
-		bl = Vector3(0.02, 1.04, 0.50)
+		bl = Vector3(0.18, 0.86, 0.46)
 	else:
 		back = Vector3(0.26 + 0.14 * big, 1.0, 0.20 - 0.30 * big); bdir = Vector3(0.55, 0.70, -0.55 * big)
 		fol = Vector3(-0.62, 1.22, 0.18); fdir = Vector3(-0.60, 0.65, -0.35)
@@ -645,7 +663,7 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 			e.l = Vector3(0.26 - 0.19 * p, 1.05, 0.46); e.r = Vector3(-0.20, 0.86, 0.44); e.rd = Vector3(0.35, 0.9, 0.1)
 			e.tilt = -0.14; e.face = "frown"; e.look = Vector2(0.1, 0); e.open = -0.3
 		4:      # Point and laugh
-			e.l = Vector3(0.14, 1.12, 0.72); e.r = Vector3(-0.16, 0.76, 0.34); e.rd = Vector3(0.8, 0.2, 0.3)
+			e.l = Vector3(0.30, 0.98, 0.66); e.r = Vector3(-0.20, 0.72, 0.34); e.rd = Vector3(0.8, 0.2, 0.3)
 			e.pitch = -0.18 + 0.09 * sin(_t * 19.0); e.face = "shout"; e.look = Vector2(0, 0.22); e.crouch = 0.15 + 0.1 * sin(_t * 19.0); e.open = -0.45
 		5:      # Hips don't lie
 			e.sway = sin(_t * 8.0) * 0.28; e.yaw = cos(_t * 8.0) * 0.36
@@ -661,42 +679,56 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 			e.rd = Vector3(-0.4, 0.4, -0.6); e.pitch = 0.80 * b; e.fr = Vector3(0, 0, -0.22) * b; e.crouch = 0.3 * b
 	return e
 
+## Mouth drawings: curve (+ smile), open, width, tongue tip.
+const MOUTH := {
+	"rest": Vector4(0.60, 0.0, 0.46, 0.0), "live": Vector4(0.34, 0.0, 0.40, 0.0), "charge": Vector4(0.22, 0.0, 0.36, 1.0), "run": Vector4(0.25, 0.30, 0.24, 0.0),
+	"hit": Vector4(0.40, 0.75, 0.38, 0.0), "smile": Vector4(0.55, 0.78, 0.56, 0.0), "shout": Vector4(0.45, 1.0, 0.46, 0.0), "frown": Vector4(-0.70, 0.0, 0.36, 0.0), "gasp": Vector4(0.0, 0.55, 0.20, 0.0)}
+
 func _face(d: Dictionary, dt: float, mood: int, E: Dictionary, ew: float, st: int, ch: float) -> void:
 	_blink -= dt
-	if _blink < -0.12:
-		_blink = 1.2 + fposmod(_t * 7.31, 3.2)
-	var want := {"smile": 0.0, "grit": 0.0, "shout": 0.0, "frown": 0.0}
-	var brow := 0.0
-	var open := 0.0
+	if _blink < -0.14:
+		_blink = 1.6 + fposmod(_t * 7.31, 3.2)
+	var m := "rest"
+	var brow := 0.15                                     # + raised and friendly, - angry
+	var top := (float(info.lids) - 0.26) * 0.7           # how sleepy this fruit looks at rest
+	var joy := 0.0
+	var pup := 1.0
 	if ew > 0.3:
-		want[E.face] = 1.0
-		open = E.open
+		m = E.face
 		brow = E.brow
+		top = maxf(0.0, -float(E.open)) * 0.6
+		joy = 0.75 if m == "smile" else (0.35 if m == "shout" and brow > 0.0 else 0.0)
 	elif _flinch > 0.0:
-		want.shout = 0.8; open = 0.9; brow = 0.9
+		m = "gasp"; brow = 1.0; top = 0.0; pup = 0.72
 	elif st == Pl.CHARGE:
-		want.grit = 0.5 + 0.5 * ch; brow = -0.8; open = -0.05
+		m = "charge"; brow = -0.5; top = 0.12
 	elif st == Pl.SWING or (st == Pl.RECOVER and float(d.t) < 7.0):
-		want.shout = 0.55 + 0.45 * ch; brow = -0.5; open = 0.5
+		m = "hit"; brow = -0.45; top = 0.06
 	elif Vector3(d.vel).length() > 4.5:
-		want.grit = 0.6; open = 0.35; brow = 0.2
+		m = "run"; brow = 0.3; top = 0.0
 	elif d.live:
-		brow = -0.25; open = 0.15
-	for k: String in _shape:
-		_shape[k] = lerpf(_shape[k], want[k], _k(20.0, dt))
-		if mouth:
-			mouth.set("blend_shapes/" + k, _shape[k])
+		m = "live"; brow = 0.0; top *= 0.6
+	if _face_opt != Opt.face:
+		_face_opt = Opt.face
+		Looks.face(self, _own, _face_opt)
+	var shape: Vector4 = MOUTH[m]
+	_mouth = _mouth.lerp(Vector4(shape.x * 1.15, 0.0, minf(shape.z, 0.44), 0.0) if Opt.face == 1 else shape, _k(20.0, dt))
+	_eye = _eye.lerp(Vector3(top, joy, pup), _k(18.0, dt))
 	_brow.to(brow, 24.0, 0.6, dt)
-	var lid := lerpf(-0.15, -0.95, clampf(1.0 - float(info.lids) + open, 0.0, 1.0)) - _hy.x * 0.25
-	if _blink < 0.0 and _flinch <= 0.0:
-		lid = lerpf(lid, 1.15, sin(clampf(-_blink / 0.12, 0, 1) * PI))
 	for n: String in ["L", "R"]:
 		var sd := 1.0 if n == "L" else -1.0
-		_child("lid" + n, "top", Basis(Vector3.RIGHT, lid))
-		_child("brow" + n, "top", Basis(Vector3.BACK, sd * _brow.x * 0.38))
-		_g["brow" + n].origin += _g["top"].basis * Vector3(0, _brow.x * 0.018 + maxf(0.0, open) * 0.03, 0)
+		_child("brow" + n, "top", Basis(Vector3.BACK, -sd * _brow.x * 0.34))
+		_g["brow" + n].origin += _g["top"].basis * Vector3(0, _brow.x * 0.022, 0)
+	mouth_mat.set_shader_parameter("curve", _mouth.x)
+	mouth_mat.set_shader_parameter("open", _mouth.y)
+	mouth_mat.set_shader_parameter("wide", _mouth.z)
+	mouth_mat.set_shader_parameter("tongue", _mouth.w)
 	eye_mat.set_shader_parameter("look", Vector2(clampf(_hx.x * 1.2, -1, 1), clampf(_hy.x * 1.1, -0.9, 0.9)))
-	eye_mat.set_shader_parameter("pupil", 0.17 - 0.03 * float(st == Pl.CHARGE) - 0.05 * float(_flinch > 0.0) + 0.02 * maxf(0.0, float(mood)))
+	eye_mat.set_shader_parameter("top", _eye.x)
+	eye_mat.set_shader_parameter("joy", _eye.y)
+	eye_mat.set_shader_parameter("pupil", _eye.z)
+	eye_mat.set_shader_parameter("slant", clampf(-_brow.x, -0.6, 1.0))
+	eye_mat.set_shader_parameter("blink", sin(clampf(-_blink / 0.14, 0, 1) * PI) if _blink < 0.0 and _flinch <= 0.0 else 0.0)
 
 ## A neutral pose dictionary for menus and tests.
 static func still(pos := Vector3.ZERO, yaw := 0.0) -> Dictionary:

@@ -36,6 +36,7 @@ var _ws: WebSocketPeer
 var _ws_open := false
 var _ws_ping := 0.0
 var _retry := 0.0
+var _orphan := false             # the room said the host is gone, while the direct line may still be alive
 var _token := ""
 var _peers := {}                  # id -> {rtc, relay, path, heard, echo, hello}
 var _frame := 0
@@ -51,6 +52,12 @@ func _ready() -> void:
 	if c.load("res://secret.cfg") == OK:
 		_key = c.get_value("net", "key", "")
 		_url = c.get_value("net", "url", "")
+
+## The WebRTC library deadlocks when Windows unloads it, leaving a ghost process. Everything is saved by now, so just go.
+func _exit_tree() -> void:
+	leave()
+	if RtcLink.used:
+		OS.kill(OS.get_process_id())
 
 func can_online() -> bool:
 	return _key != "" and _url != ""
@@ -68,6 +75,7 @@ func solo(duel := false) -> void:
 func host() -> void:
 	leave()
 	mode = "host"
+	cfg.duel = false
 	code = ""
 	for i in 4:
 		code += LETTERS[randi() % LETTERS.length()]
@@ -89,6 +97,8 @@ func leave(reason := "") -> void:
 		_ws.close()
 		_ws = null
 	_ws_open = false
+	_retry = 0.0
+	_orphan = false
 	var was := mode
 	mode = "off"
 	my_id = 0
@@ -161,10 +171,11 @@ func _ws_closed(c: int) -> void:
 	if c == 4009:                  # code collision: pick another
 		host()
 	elif c == 4004:
-		leave("No room with code %s. Check the letters, or ask the host to open it." % code)
+		leave("The host left." if _orphan else "No room with code %s. Check the letters, or ask the host to open it." % code)
 	elif c == 4008:
 		leave("That room is full.")
 	elif _any_direct():            # the match survives on P2P; quietly get the room back
+		_orphan = _orphan or c == 4001
 		_retry = Link.now() + 3000.0
 	elif c == 4001:
 		leave("The host left.")
@@ -189,6 +200,7 @@ func _sig(to: int, d: Dictionary) -> void:
 func _signal(d: Dictionary) -> void:
 	match str(d.get("t", "")):
 		"hi":
+			_orphan = false
 			if mode == "client":
 				if _peers.has(0) and _peers[0].path == "direct":
 					return          # only the room socket was re-made
@@ -289,6 +301,9 @@ func _poll_peers() -> void:
 					_use(p, "direct")
 				elif p.rtc == null or t - p.born > DIRECT_WAIT:
 					_use(p, "relay")
+			elif p.path == "direct" and _orphan and (not p.rtc.up or t - p.heard > 700.0):
+				leave("The host left.")
+				return
 			elif p.path == "direct" and (not p.rtc.up or t - p.heard > STALE):
 				_use(p, "relay")
 				note.emit("Direct line dropped, using the relay.")

@@ -20,6 +20,7 @@ func _ready() -> void:
 	lp.cutoff_hz = 20000
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), lp)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+
 	for f in ResourceLoader.list_directory("res://assets/audio"):
 		if f.ends_with(".wav") or f.ends_with(".ogg"):
 			_s[f.get_basename()] = load("res://assets/audio/" + f)
@@ -75,12 +76,12 @@ func scene(menu: bool) -> void:
 		crowd.play()
 	var lp := AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"), 0) as AudioEffectLowPassFilter
 	var tw := create_tween().set_parallel()
-	tw.tween_property(music, "volume_db", -9.0 if menu else -20.0, 1.2)
-	tw.tween_property(crowd, "volume_db", -24.0 if menu else -11.0, 1.2)
+	tw.tween_property(music, "volume_db", 0.0 if menu else -16.0, 1.2)
+	tw.tween_property(crowd, "volume_db", -16.0 if menu else -7.0, 1.2)
 	tw.tween_property(lp, "cutoff_hz", 20000.0 if menu else 1400.0, 1.2)
 
 func volumes(master: float, mus: float, sfx: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(mus, 0.0001)))
-	for b: String in ["Sfx", "Crowd"]:
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(b), linear_to_db(maxf(sfx, 0.0001)))
+	for b: String in ["Sfx", "Crowd"]:      # one-shots sit 5 dB down so hits land over the music without hitting the limiter
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(b), linear_to_db(maxf(sfx, 0.0001)) - (5.0 if b == "Sfx" else 0.0))

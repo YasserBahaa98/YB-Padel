@@ -78,7 +78,8 @@ func _ended() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if menu == null:
 		return
-	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START):
+	var pad: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
+	if e is InputEventKey and e.is_action_pressed("ui_cancel") or pad == JOY_BUTTON_START or (pad == JOY_BUTTON_B and menu.page != ""):   # B is a slice during play
 		if Net.roll and menu.page == "":
 			menu.show_page("pause")
 		elif menu.page != "main" and menu.page != "card":
@@ -92,6 +93,7 @@ func _process(dt: float) -> void:
 	if Net.roll != null and view.roll != null:
 		var paused := menu.page not in ["", "card"]
 		view.controls.enabled = not paused
+		hud.hush = paused
 		if Net.mode == "solo":
 			Net.roll.paused = paused
 		if Net.roll.sim.ph == MatchSim.Ph.OVER and Net.roll.sim.pt > 110 and not _carded:
@@ -132,14 +134,15 @@ func _stage_menu(dt: float) -> void:
 	var n := _stage.size()
 	var eye := Vector3(-0.6 + sin(_t * 0.17) * 0.25, 1.5, 8.3)
 	var look := Vector3(-0.75, 1.22, 3.6)
+	_cam.fov = UI.fov(48 if lobby else 40, get_viewport().get_visible_rect().size)
 	if lobby:
-		eye = Vector3(-1.7 + sin(_t * 0.17) * 0.3, 1.9, 11.2)
+		eye = Vector3(-1.7 + sin(_t * 0.17) * 0.3, 1.9, 9.6)
 		look = Vector3(-2.0, 1.15, 2.6)
 	_cam.look_at_from_position(eye, look)
 	for i in n:
 		var at := Vector3(0.62, 0, 4.7)
 		if lobby:                          # front row of three, the rest behind in the gaps
-			at = Vector3(-0.55 + i * 1.35, 0, 4.4) if i < 3 else Vector3(-1.2 + (i - 3) * 1.4, 0, 3.1)
+			at = Vector3(-1.15 + i * 1.3, 0, 4.4) if i < 3 else Vector3(-1.95 + (i - 3) * 1.45, 0, 2.7)
 		var d := Fruit.still(at, -0.18)
 		d.look = eye
 		if _greet > 0.0 and not lobby:

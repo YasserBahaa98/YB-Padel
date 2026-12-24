@@ -1,5 +1,6 @@
 extends Node3D
-## Frame-rate benchmark: a bot match through the real match view at 1080p.  -- bench [0|1|2] [seconds]
+## Frame-rate benchmark: a bot match through the real match view at 1080p.  -- bench [0|1|2] [seconds] [env_property=0 ...]
+## seconds = 0 plays one whole match instead, saves user://demo.png and prints the final score.
 
 var t := 0.0
 var ms: Array[float] = []
@@ -24,8 +25,22 @@ func _ready() -> void:
 	Sfx.volumes(0, 0, 0)
 	app = get_parent()
 	app.build()
+	for kv: String in a.slice(3):
+		var p := kv.split("=")
+		if p[0] == "msaa": get_window().msaa_3d = int(p[1]) as Viewport.MSAA
+		elif p[0] == "halfgi": RenderingServer.gi_set_use_half_resolution(true)
+		elif p[0] == "dirsoft": RenderingServer.directional_soft_shadow_filter_set_quality(int(p[1]) as RenderingServer.ShadowQuality)
+		elif p[0] == "floods":
+			for l: SpotLight3D in app.arena.floods: l.shadow_enabled = false
+		elif p[0] == "hide":
+			for m: Node in app.arena.find_children("*" + p[1] + "*", "GeometryInstance3D", true, false): m.visible = false
+		elif p[0] == "crowdshadow":
+			for m: MultiMeshInstance3D in app.arena._crowd: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else: app.arena.env.set(p[0], float(p[1]) if "." in p[1] else int(p[1]) != 0)
 	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
 	Net.solo(false)
+	if secs == 0.0:
+		Net.cfg.games = 1
 	Net.start_match()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
@@ -36,7 +51,15 @@ func _process(dt: float) -> void:
 		ms.append((now - last) / 1000.0)
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid())
+		if now - last > 25000:
+			print("HITCH %.0f ms at %.1f s, tick %d ph %d replay %s" % [(now - last) / 1000.0, t, Net.roll.sim.tick, Net.roll.sim.ph, app.view.in_replay])
 	last = now
+	if secs == 0.0:
+		if t > 20.0 and t - dt <= 20.0:
+			get_viewport().get_texture().get_image().save_png("user://demo.png")
+		if (Net.roll == null or Net.roll.sim.ph != MatchSim.Ph.OVER) and t < 600.0:
+			return
+		print("MATCH ", "finished" if t < 600.0 else "STUCK", " games ", Net.roll.sim.games if Net.roll else [], " after %.0f s" % t)
 	if t > secs + 5.0:
 		var s := 0.0
 		for x in ms: s += x

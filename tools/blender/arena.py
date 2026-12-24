@@ -283,7 +283,7 @@ export("venue")
 
 # ================================================================ crowd: 4 spectators, vertex colour R = body tint mask, G = arm mask, B = face
 reset()
-skin, face, eyew = mat("c_body", (1, 1, 1), 0.6), mat("c_dark", (0.04, 0.03, 0.03), 0.5), mat("c_eye", (0.96, 0.96, 0.94), 0.3)
+skin, face = mat("c_body", (1, 1, 1), 0.6), mat("c_dark", (0.04, 0.03, 0.03), 0.5)     # simple faces only: two dots and a mouth
 shapes = [(0.30, 0.34, 1.0, "round"), (0.21, 0.46, 1.0, "tall"), (0.27, 0.36, 0.75, "cone"), (0.32, 0.29, 1.0, "wide")]
 for si, (rx, rz, tp, nm) in enumerate(shapes):
     M = Mesh("crowd_%d" % si)
@@ -301,18 +301,19 @@ for si, (rx, rz, tp, nm) in enumerate(shapes):
         sd = Vector((-math.sin(a), math.cos(a), 0)) * 0.035
         M.add([p - sd, p + sd, p + d], [(0, 1, 2), (2, 1, 0)], skin, None, col=(0.3, 0, 0, 1), smooth=False)
     ez = 0.30 + 2 * rz * 0.64
+    def skin_at(x, z):                                  # point on the front of the body
+        t = (z - 0.30) / (2 * rz)
+        r = rx * math.sqrt(1 - (2 * t - 1) ** 2) * (lerp_(tp, 2 - tp, t) if tp != 1 else 1)
+        return (x, -math.sqrt(r * r - x * x), z)
     for s in (1, -1):
-        ey = -rx * 0.86 if nm != "tall" else -rx * 0.88
-        v, fc, uv = ellipsoid((s * 0.085, ey, ez), (0.062, 0.05, 0.072), 12, 8)
-        M.add(v, fc, eyew, uv, col=(0, 0, 1, 1))
-        v, fc, uv = ellipsoid((s * 0.080, ey - 0.042, ez + 0.004), (0.028, 0.014, 0.032), 8, 6)
+        v, fc, uv = ellipsoid(skin_at(s * 0.080, ez), (0.030, 0.016, 0.042), 10, 8)
         M.add(v, fc, face, uv, col=(0, 0, 1, 1))
         # arm: green channel = weight for the cheer animation
         v, fc, uv = tube([(s * rx * 0.88, 0, 0.30 + rz), (s * (rx + 0.13), -0.10, 0.22 + rz), (s * (rx + 0.12), -0.24, 0.32 + rz)], [0.042, 0.038, 0.050], 7)
         M.add(v, fc, skin, uv, col=(0.75, 1.0, 0.5 + 0.5 * s, 1))
         v, fc, uv = tube([(s * 0.10, 0.0, 0.34), (s * 0.11, -0.26, 0.30), (s * 0.11, -0.30, 0.04)], [0.055, 0.05, 0.055], 7)
         M.add(v, fc, skin, uv, col=(0.55, 0, 0, 1))
-    v, fc, uv = ellipsoid((0, -rx * 0.90, ez - 0.13), (0.07, 0.03, 0.030), 10, 6)
+    v, fc, uv = tube([skin_at(x * 0.014, ez - 0.13 + 0.0014 * x * x) for x in range(-5, 6)], [0.006] + [0.010] * 9 + [0.006], 6)
     M.add(v, fc, face, uv, col=(0, 0, 1, 1))
     M.build(colors=True)
 export("crowd")

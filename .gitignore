@@ -7,3 +7,4 @@ node_modules/
 secret.cfg
 *.blend1
 /android/
+__pycache__/

@@ -53,8 +53,8 @@ func _ready() -> void:
 	_board.mouse_filter = MOUSE_FILTER_IGNORE
 	_board.draw.connect(_draw_board)
 	add_child(_board)
-	_call = _big(104, 0.20)
-	_sub = _big(34, 0.20)
+	_call = _big(104, 0.055)
+	_sub = _big(34, 0.055)
 	_sub.position.y += 112
 	_sub.add_theme_font_override("font", UI.font(500, 90))
 	for i in 10:
@@ -75,7 +75,7 @@ func _ready() -> void:
 		p.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(p)
 		_says[i] = p
-	_net = UI.label("", 22, UI.DIM, 500, 90)
+	_net = UI.label("", 22, UI.CREAM, 600, 90)
 	_net.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_net.grow_horizontal = GROW_DIRECTION_BEGIN
 	_net.offset_right = -28; _net.offset_top = 22
@@ -117,6 +117,8 @@ func _big(size_: int, y: float) -> Label:
 	l.modulate.a = 0.0
 	add_child(l)
 	return l
+
+var hush := false            # a menu is open on top
 
 func bind(v: MatchView) -> void:
 	view = v
@@ -160,7 +162,7 @@ func pop(text: String, at: Vector3, col: Color, size_: int) -> void:
 	var sz := l.get_combined_minimum_size()
 	var p := _to_ui(at) - sz * 0.5
 	p.x = clampf(p.x, 20, size.x - sz.x - 20)
-	p.y = clampf(p.y, 150, size.y - 90)
+	p.y = clampf(p.y, 290, size.y - 90)          # below the call-out
 	l.position = p
 	l.pivot_offset = sz * 0.5
 	l.visible = true
@@ -185,7 +187,7 @@ func say(slot: int, text: String) -> void:
 	create_tween().tween_property(p, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _process(dt: float) -> void:
-	if view == null or view.roll == null:
+	if view == null or view.roll == null or hush:
 		visible = false
 		return
 	visible = true

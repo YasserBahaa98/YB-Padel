@@ -33,7 +33,9 @@ func _ready() -> void:
 	_note.add_theme_constant_override("outline_size", 8)
 	_note.add_theme_color_override("font_outline_color", UI.INK)
 	add_child(_note)
-	Net.changed.connect(func() -> void: if page in ["lobby", "wait"]: _on_net())
+	Net.changed.connect(func() -> void:
+		if Net.mode in ["host", "client"] and Net.roll == null and page in ["main", "join", "wait", "lobby"]:
+			_on_net())
 	Net.closed.connect(func(why: String) -> void:
 		note(why)
 		show_page("main"))
@@ -47,14 +49,47 @@ func _process(dt: float) -> void:
 	_note_t -= dt
 	_note.modulate.a = clampf(_note_t * 2.0, 0, 1)
 
+var _key := ""
+var _live: Array[Callable] = []  # text that changes (names, pings) without rebuilding the page
+
+## The room talks every two seconds; only a real change rebuilds the page, and focus and half-typed names survive it.
 func _on_net() -> void:
-	show_page("wait" if Net.status != "" else "lobby")
+	var p := "wait" if Net.status != "" else "lobby"
+	var key := str([Net.status, Net.code, Net.players.keys(), Net.seats, Net.queue, Net.cfg, Net.conn_kind()])
+	if p == page and key == _key:
+		for c in _live:
+			c.call()
+		return
+	_key = key
+	var f := get_viewport().gui_get_focus_owner()
+	var tag := _tag(f)
+	var typed: String = f.text if f is LineEdit else ""
+	var caret: int = f.caret_column if f is LineEdit else 0
+	var same := p == page
+	show_page(p)
+	if not same or tag == "":
+		return
+	for c: Control in _root.find_children("*", "Control", true, false):
+		if _tag(c) == tag:
+			if c is LineEdit:
+				c.text = typed
+				c.grab_focus.call_deferred()
+				c.set.call_deferred("caret_column", caret)
+			else:
+				c.grab_focus.call_deferred()
+			return
+
+func _tag(c: Control) -> String:
+	if c is LineEdit:
+		return "edit"
+	return c.text + "|" + c.tooltip_text if c is Button else ""
 
 func show_page(p: String) -> void:
 	var had := page
 	if p in ["settings", "how"] and had not in ["settings", "how"]:
 		_prev = had
 	page = p
+	_live.clear()
 	if _root:
 		_root.queue_free()
 		_root = null
@@ -94,8 +129,8 @@ func _shade(w := 860.0) -> void:
 	var g := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var gr := Gradient.new()
-	gr.colors = PackedColorArray([Color(UI.INK, 0.92), Color(UI.INK, 0.62), Color(UI.INK, 0.0)])
-	gr.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gr.colors = PackedColorArray([Color(UI.INK, 0.94), Color(UI.INK, 0.80), Color(UI.INK, 0.0)])
+	gr.offsets = PackedFloat32Array([0.0, 0.74, 1.0])
 	gt.gradient = gr
 	g.texture = gt
 	g.stretch_mode = TextureRect.STRETCH_SCALE
@@ -251,10 +286,11 @@ func _lobby() -> void:
 	if not results.is_empty():
 		var rv := UI.vbox(2)
 		rv.size_flags_vertical = SIZE_SHRINK_CENTER
+		rv.size_flags_horizontal = SIZE_EXPAND_FILL
 		top.add_child(rv)
-		rv.add_child(UI.label("LAST MATCH", 22, UI.DIM, 600, 90))
-		rv.add_child(UI.label(results.title, 30, UI.CREAM, 700, 80))
-		rv.add_child(UI.label(results.best, 22, UI.DIM, 500, 90))
+		for l: Label in [UI.label("LAST MATCH", 22, UI.DIM, 600, 90), UI.label(results.title, 30, UI.CREAM, 700, 80), UI.label(results.best, 22, UI.DIM, 500, 90)]:
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			rv.add_child(l)
 	var copy := UI.btn("Copy code", func() -> void:
 		DisplayServer.clipboard_set(Net.code)
 		note("Copied. Send it to the group chat."), UI.LEMON, 24)
@@ -278,19 +314,24 @@ func _lobby() -> void:
 			if id >= 0 and Net.players.has(id):
 				txt = _who(id)
 			var b := UI.btn(txt, func() -> void: Net.take_seat(s), UI.TEAM[t], 26)
+			if id >= 0:
+				_live.append(func() -> void: if Net.players.has(id): b.text = _who(id))
 			b.disabled = id >= 0
 			if id >= 0:
 				b.add_theme_color_override("font_disabled_color", UI.LEMON if id == Net.my_id else UI.CREAM)
 			b.focus_mode = FOCUS_NONE if id >= 0 else FOCUS_ALL
-			b.clip_text = true
+			b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tv.add_child(b)
 	var bench := UI.hbox(12)
 	v.add_child(bench)
 	bench.add_child(UI.label("Bench", 26, UI.DIM))
-	var ql: Array = Net.queue.filter(func(id: int) -> bool: return Net.players.has(id)).map(_who)
-	var bl := UI.label(",  ".join(ql) if ql else "empty", 26, UI.CREAM if ql else UI.DIM, 600)
+	var names := func() -> String: return ",  ".join(Net.queue.filter(func(id: int) -> bool: return Net.players.has(id)).map(_who))
+	var ql: String = names.call()
+	var bl := UI.label(ql if ql else "empty", 26, UI.CREAM if ql else UI.DIM, 600)
+	if ql:
+		_live.append(func() -> void: bl.text = names.call())
 	bl.size_flags_horizontal = SIZE_EXPAND_FILL
-	bl.clip_text = true
+	bl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bench.add_child(bl)
 	if not Net.queue.has(Net.my_id):
 		bench.add_child(UI.btn("Sit out", func() -> void: Net.take_seat(-1), UI.LEMON, 24))
@@ -301,14 +342,20 @@ func _lobby() -> void:
 		v.add_child(UI.pick("Sets to win", ["1", "2"], int(Net.cfg.sets) - 1, func(i: int) -> void: Net.set_cfg("sets", i + 1)))
 		var st := UI.btn("Start match", func() -> void: Net.start_match(), UI.MINT, 40)
 		v.add_child(st)
-		if get_viewport().gui_get_focus_owner() == null:
-			_focus(st)
+		_focus(st)
 	else:
 		v.add_child(UI.label("%s, %d game%s per set, %d set%s to win. The host starts the match." % ["Singles" if Net.cfg.duel else "Doubles", Net.cfg.games, "" if Net.cfg.games == 1 else "s", Net.cfg.sets, "" if Net.cfg.sets == 1 else "s"], 24, UI.CREAM, 500, 90))
-		v.add_child(UI.label("Connection: %s, %d ms" % [{"direct": "direct", "relay": "relay"}.get(Net.conn_kind(), "..."), roundi(Net.lobby_ping)], 24, UI.MINT if Net.conn_kind() == "direct" else UI.LEMON, 600, 90))
+		var cl := UI.label("", 24, UI.MINT if Net.conn_kind() == "direct" else UI.LEMON, 600, 90)
+		var tick := func() -> void: cl.text = "Connection: %s, %d ms" % [{"direct": "direct", "relay": "relay"}.get(Net.conn_kind(), "..."), roundi(Net.lobby_ping)]
+		tick.call()
+		_live.append(tick)
+		v.add_child(cl)
 	var foot := UI.hbox(12)
 	v.add_child(foot)
-	foot.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON, 26))
+	var first := UI.btn("Settings", show_page.bind("settings"), UI.LEMON, 26)
+	foot.add_child(first)
+	if not host:
+		_focus(first)
 	foot.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON, 26))
 	foot.add_child(UI.btn("Leave", back, UI.CORAL, 26))
 	_picker()
@@ -356,6 +403,8 @@ func _settings() -> void:
 	v.add_child(UI.pick("V-sync", ["Off", "On"], int(Opt.vsync), func(i: int) -> void: _opt("vsync", i == 1)))
 	v.add_child(UI.pick("Frame counter", ["Off", "On"], int(Opt.show_fps), func(i: int) -> void: _opt("show_fps", i == 1)))
 	v.add_child(UI.pick("Time of day", Opt.TIMES, Opt.time, func(i: int) -> void: _opt("time", i)))
+	v.add_child(UI.pick("Court", Opt.COURTS, Opt.court, func(i: int) -> void: _opt("court", i)))
+	v.add_child(UI.pick("Faces", Opt.FACES, Opt.face, func(i: int) -> void: _opt("face", i)))
 	v.add_child(UI.pick("Timing ring", ["Off (show-off)", "On"], int(Opt.ring), func(i: int) -> void: _opt("ring", i == 1)))
 	v.add_child(UI.slider("Screen shake", Opt.shake, func(x: float) -> void: _opt("shake", x)))
 	v.add_child(UI.slider("Master volume", Opt.master, func(x: float) -> void: _opt("master", x)))

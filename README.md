@@ -1,1 +1,101 @@
-# YB-Padel
+# YB Padel
+
+Online padel for six friends. Everyone is a fruit. 2v2 or 1v1 on a rooftop with real padel rules: glass, fences, side doors, golden point.
+Windows only, Godot 4.7. No accounts and no paid services.
+
+## Play
+
+1. Unzip `YB-Padel.zip` and keep the `.exe` and the `.dll` in the same folder.
+2. Run `YB Padel.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The game is not signed.
+3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
+4. Everyone else picks **Join with a code**.
+
+Empty seats are filled by bots. With more than four people the rest watch from the bench: losers go to the back of the queue, winners stay on. The host sets doubles or singles, games per set and sets to win.
+
+Send the zip privately. It contains the group key for our rooms, so never attach it to this public repository.
+
+## Controls
+
+| | Keyboard and mouse | Gamepad (Xbox names) |
+|---|---|---|
+| Move | W A S D | Left stick |
+| Aim | Mouse, pointing at their court | Right stick, or left stick |
+| Flat | Left mouse | X |
+| Topspin, kick smash | E or a mouse side button | A |
+| Slice, bandeja, vibora | Right mouse | B |
+| Lob | Space | Y |
+| Touch: with topspin or slice | Q or Ctrl | LB or LT |
+| Dash | Shift | RB or RT |
+| Emotes | 1 to 7 | D-pad (four of them) |
+| Menu | Esc | Start |
+| Back, in menus | Esc | B |
+
+Settings has the graphics presets, volumes, time of day, and two looks that only change your own screen:
+
+- **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
+- **Faces**: Full, Simple (two dots and a line) or None. The crowd only ever has simple faces, or none.
+
+## How it works
+
+Nothing is random. The same timing, feet and aim always give the same shot.
+
+- **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.15 s later, so let go when the outer ring closes on the inner one.
+- **Timing.** The game tells you PERFECT, GOOD, or how many milliseconds EARLY or LATE you were. Early pulls the ball across you, late pushes it wide and lower over the net. More charge makes a bad release cost more.
+- **Feet.** Get there first: stretching weakens the shot even with perfect timing. Standing still as the opponent hits gives you a fast first step.
+- **Tap.** A very short press is a block. It is safe and soft, and good against smashes.
+
+| Shot | How |
+|---|---|
+| Drive, topspin, slice, lob | The four shot buttons from the back |
+| Volley | Any shot button before the ball bounces |
+| Chiquita | Touch + topspin: slow, at the feet of the net players |
+| Drop shot | Touch + slice |
+| Off the glass | Let it bounce and come off the wall, then play it. The ring already knows about the wall |
+| Bajada | Hit a high ball coming off your back glass |
+| Bandeja | Slice on a high ball: safe, keeps you at the net |
+| Vibora | The same with a full charge: side spin that bites on the glass |
+| Smash | Flat on a high ball. Fully charged, perfect and aimed short and straight, it bounces out over the back wall (x4) |
+| Kick smash | Topspin on a high ball, aimed short and wide: out over the side (x3) |
+| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice |
+
+At 40-40 the next point wins the game. The receivers can change sides with the lob button.
+
+## Troubleshooting
+
+| Problem | Try |
+|---|---|
+| "Could not enter the room" or "This build has no online key" | Check your internet. If that is fine you have an old zip, so ask for a new one |
+| "No room with code ..." | Check the four letters. The room closes when the host leaves |
+| Top right says **Relay** instead of **Direct** | Your two networks refuse a direct line, so packets go through Cloudflare. It works, with more delay. Allow the game in Windows Firewall, turn off any VPN, or let someone else host |
+| It feels laggy | Use a cable or 5 GHz Wi-Fi and stop downloads. The ping is shown top right |
+| Low frame rate | Settings, then Medium or Low. On laptops make Windows use the dedicated graphics card for the game |
+| It does not start | Unzip everything first and update the graphics driver. It needs Vulkan |
+| Logs | `%APPDATA%\Godot\app_userdata\YB Padel\logs` |
+
+## Development
+
+`NOTES.md` explains the design and the decisions.
+
+```
+./t.sh                     all tests (about 6 minutes, 100 bot matches included)
+./t.sh shots               only the tests whose name contains "shots"
+./net_test.sh direct 60    host and two clients through the live Worker, 60 ms each way, 2 % loss
+./net_test.sh relay 60     the same with the direct line forbidden
+./build.sh                 build/YB-Padel.zip
+"Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
+"Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
+"Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events
+"Godot.exe" --fixed-fps 60 -- shot faces faces_simple faces_none watch sizes presets      faces, motion, window shapes, presets
+```
+
+Online play needs `secret.cfg` (git-ignored) next to `project.godot`:
+
+```
+[net]
+url="wss://<your worker>"
+key="<same value as the Worker secret GROUP_KEY>"
+```
+
+Deploy the Worker with `npx wrangler deploy` inside `worker/`, after `npx wrangler secret put GROUP_KEY`.
+
+Everything in `assets/` is generated by the scripts in `tools/` (Blender for models and textures, Node for sound). `addons/webrtc_native` is Godot's own WebRTC library; its licences are next to it.
