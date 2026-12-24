@@ -10,7 +10,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.004, 0.012, min(e.x, e.y));
 	vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 	float sl = fract(UV.x * 0.9 + UV.y * 0.6 + (vw.x + vw.z) * 0.7);      // slides as the camera moves
-	float streak = (smoothstep(0.30, 0.34, sl) * smoothstep(0.52, 0.48, sl) + smoothstep(0.58, 0.60, sl) * smoothstep(0.66, 0.64, sl)) * (0.006 + 0.05 * f);
+	float streak = (smoothstep(0.30, 0.34, sl) * smoothstep(0.52, 0.48, sl) + smoothstep(0.58, 0.60, sl) * smoothstep(0.66, 0.64, sl)) * (0.004 + 0.018 * f);
 	float r = 0.0;
 	for (int i = 0; i < 4; i++) {
 		float d = distance(wp, hit[i].xyz), t = hit[i].w;
