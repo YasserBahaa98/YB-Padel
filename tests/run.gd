@@ -4,7 +4,17 @@ extends SceneTree
 var fails := 0
 var checks := 0
 
+## A script error ends a test early without failing it, so it counts as a failure here.
+class Errors extends Logger:
+	var run: SceneTree
+	func _log_error(_fn: String, _file: String, _line: int, _code: String, _why: String, _notify: bool, type: int, _trace: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			run.fails += 1
+
 func _initialize() -> void:
+	var log := Errors.new()
+	log.run = self
+	OS.add_logger(log)
 	var filters := OS.get_cmdline_user_args()
 	var t0 := Time.get_ticks_msec()
 	var ran := 0

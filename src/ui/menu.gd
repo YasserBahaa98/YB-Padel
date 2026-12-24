@@ -206,6 +206,8 @@ func _picker() -> void:
 	_pick_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_pick_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(a); row.add_child(_pick_name); row.add_child(b)
+	a.focus_neighbor_right = a.get_path_to(b)      # by itself the pad jumps to the name box, which is nearer
+	b.focus_neighbor_left = b.get_path_to(a)
 	_pick_tag = UI.label("", 24, UI.DIM, 500, 90)
 	_pick_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_pick_tag)
@@ -242,11 +244,11 @@ func _join() -> void:
 	_title(v, "WHAT'S THE CODE?")
 	v.add_child(UI.label("Four letters. The host has them.", 26, UI.DIM, 500, 90))
 	_gap(v)
-	var e := UI.edit(Opt.last_code, "ABCD", 4, 96)
+	var e := UI.edit(Opt.last_code.left(4), "ABCD", 0, 96)
 	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	e.text_changed.connect(func(s: String) -> void:
+	e.text_changed.connect(func(s: String) -> void:      # codes get pasted from chats, spaces and all
 		var c := e.caret_column
-		e.text = s.to_upper()
+		e.text = "".join(Array(s.to_upper().split("")).filter(func(x: String) -> bool: return x >= "A" and x <= "Z")).left(4)
 		e.caret_column = c)
 	var go := func() -> void:
 		if e.text.strip_edges().length() == 4:

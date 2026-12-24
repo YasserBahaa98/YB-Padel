@@ -209,6 +209,7 @@ func _toss() -> void:
 
 func _next_point() -> void:
 	faults = 0
+	gold_side = 0
 	var w := winner
 	winner = -1
 	hot = 0
@@ -219,7 +220,6 @@ func _next_point() -> void:
 
 func _start_reset() -> void:
 	why = Why.NONE
-	gold_side = 0
 	_go(Ph.RESET)
 	for q in pl:
 		if q.st != Pl.IDLE:
@@ -411,7 +411,7 @@ func _player(i: int, inp: int) -> void:
 		q.split -= 1
 	if ph == Ph.RESET:
 		return
-	if ph == Ph.SERVE and golden() and tm != srv_team and press & Inp.LOB:
+	if ph == Ph.SERVE and golden() and faults == 0 and tm != srv_team and press & Inp.LOB:
 		gold_side = 1 - gold_side
 		_go(Ph.RESET)
 		pt = T.RESET_T / 2
@@ -526,6 +526,7 @@ func _collide(q: Pl, z: float, serving: bool) -> void:
 	q.p = n
 
 func _separate() -> void:
+	var srv := server() if ph == Ph.SERVE or ph == Ph.TOSS else -1      # a partner cannot shove the server off the line
 	for t in 2:
 		var a := pl[t * 2]
 		var b := pl[t * 2 + 1]
@@ -534,8 +535,8 @@ func _separate() -> void:
 			var l := d.length()
 			if l < 0.75:
 				var push := (d / l if l > 0.01 else Vector3.RIGHT) * (0.75 - l) * 0.5
-				a.p = _nudge(a.p, a.p - push, zs(t))
-				b.p = _nudge(b.p, b.p + push, zs(t))
+				if srv != t * 2: a.p = _nudge(a.p, a.p - push, zs(t))
+				if srv != t * 2 + 1: b.p = _nudge(b.p, b.p + push, zs(t))
 
 func _nudge(o: Vector3, n: Vector3, z: float) -> Vector3:
 	if absf(o.x) < T.HALF_W:

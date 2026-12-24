@@ -90,9 +90,10 @@ export class Room extends DurableObject {
   webSocketClose(ws, code) {
     const a = ws.deserializeAttachment();
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch {}
-    if (code === 4000) return; // the host reconnected over itself
-    for (const p of this.peers()) {
-      if (p.ws === ws) continue;
+    const rest = this.peers().filter((p) => p.ws !== ws);
+    if (rest.some((p) => p.id === a.id)) return; // they already reconnected; this is only the old socket dying
+    if (a.id === 0 && code === 1006) return; // the host's network broke: keep the room, the game gives up by itself if they stay away
+    for (const p of rest) {
       if (a.id === 0) p.ws.close(4001, "host left");
       else if (p.id === 0) p.ws.send(JSON.stringify({ t: "leave", id: a.id }));
     }
