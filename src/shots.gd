@@ -1153,3 +1153,109 @@ func _inside(f: Fruit, girth: PackedFloat32Array, p: Vector3) -> float:
 		if (q.y > f._rest["top"].y) == (n == "top") and q.y > 0.0 and q.y < 1.95:
 			worst = maxf(worst, girth[int(q.y / 0.05) * 12 + posmod(roundi(atan2(q.x, q.z) / TAU * 12.0), 12)] - Vector2(q.x, q.z).length())
 	return worst
+
+## A labelled tour of the mechanics. Record it with ./clip.sh
+func clip() -> void:
+	_game()
+	Sfx.volumes(1.0, 0.45, 1.0)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var box := UI.vbox(0)
+	box.position = Vector2(64, 790)
+	layer.add_child(box)
+	var name_ := UI.label("", 74, UI.CREAM, 800, 75)
+	var how := UI.label("", 34, Color(1.0, 0.83, 0.25))
+	for l: Label in [name_, how]:
+		l.add_theme_constant_override("outline_size", 14)
+		l.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.12))
+		box.add_child(l)
+	var say := func(a: String, b: String) -> void:
+		name_.text = a
+		how.text = b
+	var look := func(court: int, time: int) -> void:
+		Opt.court = court
+		Opt.time = time
+		app.menu.options_changed.emit()
+
+	var ground := {"to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "opp": Vector3(-2.6, 0, -6), "opp2": Vector3(2.4, 0, -6)}
+	var over := {"to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "opp": Vector3(-2.6, 0, -6), "opp2": Vector3(2.4, 0, -6)}
+	var bot := func(i: int) -> int: return Bot.think(Net.roll.sim, i) if Net.roll else Inp.none()
+
+	look.call(0, 1)
+	_game()
+	Net.local_input = bot.bind(0)
+	Net.solo(false)
+	Net.start_match()
+	say.call("SERVE AND RALLY", "Hold a shot button to toss, let go to hit")
+	await _frames(60 * 14)
+
+	var K := T.K
+	for e: Array in [
+			["TIMING: TOO EARLY", "Let go before the ring closes: weak and wild", ground, {"btn": Inp.FLAT, "off": 6}, K.FLAT],
+			["TIMING: PERFECT", "Let go as the ring closes: full power", ground, {"btn": Inp.FLAT}, K.FLAT],
+			["TIMING: TOO LATE", "Let go after the ring closes", ground, {"btn": Inp.FLAT, "off": -6}, K.FLAT],
+			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
+			["TOPSPIN", "E", ground, {"btn": Inp.TOP}, K.TOP],
+			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
+			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
+			["CHIQUITA", "Q + E: a soft ball at their feet", ground, {"btn": Inp.TOP | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
+			["DROP SHOT", "Q + right mouse", ground, {"btn": Inp.SLICE | Inp.TOUCH}, K.DROP],
+			["BLOCK", "A quick tap", ground, {"btn": Inp.FLAT, "hold": 3}, K.BLOCK],
+			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.TOP],
+			["BAJADA", "Attack a high ball coming off the glass", ground, {"wait": "wall", "btn": Inp.FLAT, "to": Vector3(0.6, 0, 7.6), "at": Vector3(0, 0, 7.6), "pace": 15.0, "top": 6.0, "hold": 20}, K.BAJADA],
+			["", "", 2, 2],
+			["VOLLEY", "Any shot at the net, before the bounce", ground, {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 6), "at": Vector3(0, 0, 2.6), "hold": 20, "pace": 15.0}, K.VOLLEY],
+			["BANDEJA", "Right mouse on a high ball, short hold", over, {"btn": Inp.SLICE, "hold": 12}, K.BANDEJA],
+			["VIBORA", "Right mouse on a high ball, full hold", over, {"btn": Inp.SLICE, "hold": 40}, K.VIBORA],
+			["SMASH", "Left mouse on a high ball", over, {"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, K.SMASH],
+			["", "", 3, 2],
+			["SMASH x4", "Perfect, full power, aimed short: out over the back wall", X4, {}, K.SMASH, 2],
+			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4)}, K.KICK, 1],
+			["", "", 0, 1],
+			["EXIT SAVE", "Dash out of the side door and bring it back", SAVE, {}, K.SAVE, 1]]:
+		if e[0] == "":
+			look.call(e[2], e[3])
+			continue
+		var o: Dictionary = e[2].duplicate(true)
+		o.merge(e[3], true)
+		var m := _scene(o)
+		app.view._cut = true
+		say.call(e[0], e[1])
+		var got := [-1]
+		for i in 600:
+			await get_tree().process_frame
+			if m.last_slot == 0 and got[0] < 0:
+				got[0] = m.last_kind
+			if m.ph != MatchSim.Ph.RALLY or (got[0] >= 0 and m.pt > 90):
+				break
+		print("CLIP %s: %s" % [e[0], "ok" if got[0] == e[4] and (e.size() < 6 or m.exited > 0) else "WRONG %s exit %d" % [got[0], m.exited]])
+		if e.size() > 5:                                 # stay for the replay
+			await _till(func() -> bool: return app.view.in_replay, 200)
+			say.call(e[0], "Instant replay")
+			await _till(func() -> bool: return not app.view.in_replay, 500)
+		else:
+			await _frames(70)
+
+	look.call(4, 2)
+	for i in range(1, Fruit.EMOTES.size()):
+		if i == 1:
+			var m := _scene(ground.duplicate(true))
+			m.ph = MatchSim.Ph.SERVE
+			app.view._cut = true
+		say.call("EMOTE: " + Fruit.EMOTES[i].to_upper(), "Number keys 1 to 7")
+		var t := [0]
+		Net.local_input = func() -> int:
+			t[0] += 1
+			return Inp.pack(Vector2.ZERO, Vector2(0, 0.7), i << 6 if t[0] < 4 else 0)
+		await _frames(105)
+
+	look.call(1, 1)
+	_game()
+	Net.local_input = bot.bind(0)
+	Net.solo(true)
+	Net.start_match()
+	say.call("SINGLES", "One against one, clean blue court")
+	await _frames(60 * 14)
+	Opt.court = 0
+	print("CLIP done")
