@@ -209,10 +209,11 @@ func _toss() -> void:
 
 func _next_point() -> void:
 	faults = 0
-	if winner >= 0:
-		_award(winner)
+	var w := winner
 	winner = -1
 	hot = 0
+	if w >= 0:
+		_award(w)
 	if ph != Ph.OVER:
 		_start_reset()
 

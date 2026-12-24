@@ -3,8 +3,7 @@ extends RefCounted
 var h
 
 ## Opponent feeds a ball; slot 0 plays it with `btn`, releasing `off` ticks from perfect. Everyone else stands still.
-static func scenario(o: Dictionary) -> Dictionary:
-	var m := MatchSim.new()
+static func setup(m: MatchSim, o: Dictionary) -> void:
 	m.replays = false
 	m.pl[1].on = false
 	m.ph = MatchSim.Ph.RALLY
@@ -18,29 +17,36 @@ static func scenario(o: Dictionary) -> Dictionary:
 	m.pl[0].p = o.at
 	m.pl[2].p = o.get("opp", Vector3(-4, 0, -1))
 	m.pl[3].p = o.get("opp2", Vector3(-4, 0, -2))
-	var res := {"events": [], "hit": {}, "point": {}, "x": 0, "m": m}
+	o["run"] = o.get("run", []).duplicate()         # waypoints to run to first
+
+## What the scripted human presses this tick.
+static func press(m: MatchSim, o: Dictionary, hit_done: bool) -> int:
 	var hold: int = o.get("hold", 40)
-	var run: Array = o.get("run", [])         # waypoints to run to first
-	var aim: Vector2 = o.get("aim", Vector2(0, 0.7))
-	var dash := false
-	for k in 900:
-		var btn := 0
-		var mv := Vector2.ZERO
-		var q := m.pl[0]
-		if run.size() > 0:
-			var d: Vector3 = run[0] - q.p
-			mv = Vector2(d.x, d.z) * 4.0
-			if d.length() < 0.25 and run.size() > 1:
-				run.pop_front()
-			elif d.length() > 2.0 and q.dash_cd == 0:
-				btn |= Inp.DASH
-		var best := m.best_contact(0, 90)
-		if q.st == Pl.CHARGE:
-			if best < 0 or best > T.LEAD + int(o.get("off", 0)):
-				btn |= o.btn
-		elif {"": true, "wall": m.walled and m.bounces > 0, "exit": m.exited > 0}[o.get("wait", "")] and q.st == Pl.IDLE and res.hit.is_empty() and best >= 0 and best <= T.LEAD + hold + int(o.get("off", 0)):
+	var run: Array = o.run
+	var btn := 0
+	var mv := Vector2.ZERO
+	var q := m.pl[0]
+	if run.size() > 0:
+		var d: Vector3 = run[0] - q.p
+		mv = Vector2(d.x, d.z) * 4.0
+		if d.length() < 0.25 and run.size() > 1:
+			run.pop_front()
+		elif d.length() > 2.0 and q.dash_cd == 0:
+			btn |= Inp.DASH
+	var best := m.best_contact(0, 90)
+	if q.st == Pl.CHARGE:
+		if best < 0 or best > T.LEAD + int(o.get("off", 0)):
 			btn |= o.btn
-		m.step([Inp.pack(mv, aim, btn), Inp.none(), Inp.none(), Inp.none()])
+	elif {"": true, "wall": m.walled and m.bounces > 0, "exit": m.exited > 0}[o.get("wait", "")] and q.st == Pl.IDLE and not hit_done and best >= 0 and best <= T.LEAD + hold + int(o.get("off", 0)):
+		btn |= o.btn
+	return Inp.pack(mv, o.get("aim", Vector2(0, 0.7)), btn)
+
+static func scenario(o: Dictionary) -> Dictionary:
+	var m := MatchSim.new()
+	setup(m, o)
+	var res := {"events": [], "hit": {}, "point": {}, "x": 0, "m": m}
+	for k in 900:
+		m.step([press(m, o, not res.hit.is_empty()), Inp.none(), Inp.none(), Inp.none()])
 		for e in m.events:
 			res.events.append(e)
 			if e.type == "hit" and e.slot == 0:

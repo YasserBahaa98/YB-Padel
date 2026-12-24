@@ -20,3 +20,4 @@ common/physics_ticks_per_second=60
 [autoload]
 
 Net="*res://src/net/net.gd"
+Sfx="*res://src/sfx.gd"

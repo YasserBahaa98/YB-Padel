@@ -1,7 +1,148 @@
 extends Node3D
-## Entry point. Command line (after --): see autotest.gd
+## Entry point and glue: arena, match view, HUD, menus.
+## Command line (after --): autotest ... | shot <name> ... | bench [quality] | play (straight into a bot match)
+
+var arena: Arena
+var view: MatchView
+var hud: Hud
+var menu: Menu
+var _stage: Array[Fruit] = []        # fruits posing behind the menus
+var _stage_key := ""
+var _cam: Camera3D
+var _t := 0.0
+var _carded := false
+var _greet := 0.0
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	if a.size() > 0 and a[0] == "autotest":
-		add_child(load("res://src/autotest.gd").new())
+	if a.size() > 0 and a[0] in ["autotest", "shot", "bench"]:
+		add_child(load("res://src/%s.gd" % {"autotest": "autotest", "shot": "shots", "bench": "bench"}[a[0]]).new())
+		return
+	Opt.load_all()
+	Opt.apply(get_window())
+	build()
+	Net.set_me(Opt.name if Opt.name != "" else str(Looks.ch(Opt.char).name), Opt.char)
+	menu.show_page("main")
+	Sfx.scene(true)
+	if a.size() > 0 and a[0] == "play":
+		menu._solo(false)
+
+func build() -> void:
+	arena = Arena.new()
+	add_child(arena)
+	arena.set_quality(Opt.quality)
+	view = MatchView.new(arena)
+	add_child(view)
+	_cam = Camera3D.new()
+	_cam.fov = 40
+	_cam.far = 1400
+	add_child(_cam)
+	_cam.make_current()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new()
+	layer.add_child(hud)
+	hud.bind(view)
+	menu = Menu.new()
+	layer.add_child(menu)
+	menu.quit_game.connect(func() -> void: get_tree().quit())
+	menu.options_changed.connect(func() -> void:
+		Opt.apply(get_window())
+		arena.set_quality(Opt.quality))
+	Net.local_input = view.controls.sample
+	Net.started.connect(_started)
+	Net.ended.connect(_ended)
+	Net.closed.connect(func(_r: String) -> void: _ended())
+	Net.changed.connect(func() -> void: view.roster())
+	Net.note.connect(hud.toast)
+
+func _started() -> void:
+	_carded = false
+	view.finish()
+	view.begin(Net.roll)
+	hud.reset()
+	menu.show_page("")
+	for f in _stage:
+		f.queue_free()
+	_stage.clear()
+	_stage_key = ""
+	Sfx.scene(false)
+
+func _ended() -> void:
+	view.finish()
+	_cam.make_current()
+	Sfx.scene(true)
+	arena.set_time("night" if Opt.time == 2 else "sunset")
+	menu.show_page("lobby" if Net.mode in ["host", "client"] else "main")
+
+func _unhandled_input(e: InputEvent) -> void:
+	if menu == null:
+		return
+	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START):
+		if Net.roll and menu.page == "":
+			menu.show_page("pause")
+		elif menu.page != "main" and menu.page != "card":
+			menu.back()
+		get_viewport().set_input_as_handled()
+
+func _process(dt: float) -> void:
+	if menu == null:
+		return
+	_t += dt
+	if Net.roll != null and view.roll != null:
+		var paused := menu.page not in ["", "card"]
+		view.controls.enabled = not paused
+		if Net.mode == "solo":
+			Net.roll.paused = paused
+		if Net.roll.sim.ph == MatchSim.Ph.OVER and Net.roll.sim.pt > 110 and not _carded:
+			_carded = true
+			menu.card(Net.roll.sim, view)
+	elif view.roll != null:                 # left the match from a menu
+		_ended_quiet()
+	else:
+		_stage_menu(dt)
+
+func _ended_quiet() -> void:
+	view.finish()
+	_cam.make_current()
+	Sfx.scene(true)
+
+## Menu backdrop: your fruit up close on the title page, everyone in the room lined up in the lobby.
+func _stage_menu(dt: float) -> void:
+	var lobby := menu.page in ["lobby", "wait"] and Net.players.size() > 0
+	var chars: Array[int] = []
+	if lobby:
+		for id: int in Net.players:
+			chars.append(Opt.char if id == Net.my_id else int(Net.players[id].char))
+	else:
+		chars.append(Opt.char)
+	var key := str(chars)
+	if key != _stage_key:
+		_stage_key = key
+		_greet = 2.4
+		for f in _stage:
+			f.queue_free()
+		_stage.clear()
+		for c in chars:
+			var f := Fruit.make(c)
+			add_child(f)
+			_stage.append(f)
+			f.bump(2.5)
+	_greet -= dt
+	var n := _stage.size()
+	var eye := Vector3(-0.6 + sin(_t * 0.17) * 0.25, 1.5, 8.3)
+	var look := Vector3(-0.75, 1.22, 3.6)
+	if lobby:
+		eye = Vector3(-1.7 + sin(_t * 0.17) * 0.3, 1.9, 11.2)
+		look = Vector3(-2.0, 1.15, 2.6)
+	_cam.look_at_from_position(eye, look)
+	for i in n:
+		var at := Vector3(0.62, 0, 4.7)
+		if lobby:                          # front row of three, the rest behind in the gaps
+			at = Vector3(-0.55 + i * 1.35, 0, 4.4) if i < 3 else Vector3(-1.2 + (i - 3) * 1.4, 0, 3.1)
+		var d := Fruit.still(at, -0.18)
+		d.look = eye
+		if _greet > 0.0 and not lobby:
+			d.emote = [2, 1, 5, 7, 4, 6, 1, 3][chars[i] % 8]
+			d.emote_t = _greet * 54.0
+		_stage[i].drive(d, dt)

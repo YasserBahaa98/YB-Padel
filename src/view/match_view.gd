@@ -1,0 +1,735 @@
+class_name MatchView extends Node3D
+## Shows a running match: players, ball, camera, effects, sound cues and slow-motion replays.
+## It only reads the simulation; everything here may differ between machines without affecting play.
+
+signal said(slot: int, text: String)          # emote line, for the HUD
+signal called(text: String, sub: String, col: Color)
+signal popped(text: String, at: Vector3, col: Color, size: int)
+
+const BALL_R := 0.075                          # drawn larger than the real thing so it reads at speed
+const SPIN_COL := {"flat": Color(1.0, 0.95, 0.55), "top": Color(1.0, 0.55, 0.18), "slice": Color(0.35, 0.85, 1.0), "lob": Color(0.85, 0.65, 1.0), "smash": Color(1.0, 0.28, 0.16), "touch": Color(0.55, 1.0, 0.65)}
+const REC := 420                               # ticks kept for replays
+
+const TALK := {
+	1: ["VAMOS!", "YALLA!", "That's rent money!", "Who ordered THAT?", "Read it and weep."],
+	2: ["Come get it.", "I'm standing right here.", "Any day now, sweetheart.", "Hit it at me. I dare you."],
+	3: ["Bravo. Truly.", "Somebody call their mother.", "Get that one a medal. A small one."],
+	4: ["HA!", "You PAID for lessons?", "My grandmother is a raisin and she gets that.", "Is that your swing or a cry for help?"],
+	5: ["They never lie.", "Four beers, one physio.", "This is my cardio."],
+	6: ["Wake me at 40-0.", "I've seen faster compost.", "Zzz.", "Is it still going?"],
+	7: ["Goodnight, darling.", "Send my regards to the blender.", "Safe drive home.", "Say hi to the parking lot."],
+}
+
+var arena: Arena
+var fx: Fx
+var cam: Camera3D
+var controls: Controls
+var roll: Roll
+var side := 1.0                                # which end the camera sits behind
+var fruits: Array[Fruit] = [null, null, null, null]
+var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
+var tags: Array[Label3D] = []
+var ball: Node3D
+var in_replay := false
+var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
+
+var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
+var _stop := 0.0                               # seconds the ball is still pinned to the racket
+var _off := Vector3.ZERO                       # visual ball offset, decays after hit-stop
+var _pin := Vector3.ZERO
+var _trauma := 0.0
+var _kick := 0.0                               # fov punch
+var _squash := 0.0
+var _squash_n := Vector3.UP
+var _spin_rot := Basis.IDENTITY
+var _cam_p := Vector3(0, 5.6, 15.2)
+var _cam_t := Vector3(0, 0.6, -1.5)
+var _fov := 46.0
+var _t := 0.0
+var _last_tick := -1
+var _rec: Array = []                           # [tick, ball, [[pos, vel, st, t, charge, hit_at, over, side, contact, b, yaw], ...]]
+var _rec_ev: Array[Dictionary] = []
+var _rp := 0.0                                 # replay cursor in ticks
+var _rp_end := 0.0
+var _rp_hit := 0.0
+var _rp_from := 0
+var _rp_slot := 0
+var _rp_kind := 0
+var _rp_ev := 0
+var _rp_i := 0
+var _rp_done := false
+var _d: Array[Dictionary] = []
+var _tip := Ball.new()
+var _smash_glow := 0.0
+var _mat_ball: Array = []
+
+func _init(a: Arena) -> void:
+	arena = a
+
+func _ready() -> void:
+	fx = Fx.new()
+	add_child(fx)
+	cam = Camera3D.new()
+	cam.fov = 46
+	cam.near = 0.1
+	cam.far = 1400
+	add_child(cam)
+	controls = Controls.new()
+	controls.cam = cam
+	add_child(controls)
+	ball = load("res://assets/models/ball.glb").instantiate()
+	add_child(ball)
+	for i in 4:
+		_d.append(Fruit.still())
+		var l := Label3D.new()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.fixed_size = true
+		l.pixel_size = 0.00052
+		l.font = UI.font(700, 80)
+		l.font_size = 40
+		l.outline_size = 12
+		l.outline_modulate = Color(UI.INK, 0.8)
+		l.render_priority = 4
+		add_child(l)
+		tags.append(l)
+	hide()
+
+# ------------------------------------------------------------------ who is playing
+
+func begin(r: Roll) -> void:
+	roll = r
+	side = MatchSim.zs(MatchSim.team(r.seat)) if r.seat >= 0 else 1.0
+	controls.side = side
+	arena.hide_back(int(side))
+	arena.set_time("night" if Opt.time == 2 or (Opt.time == 0 and Net.gen % 2 == 0) else "sunset")
+	_rec.clear()
+	_rec_ev.clear()
+	_last_tick = -1
+	in_replay = false
+	_stop = 0.0
+	_off = Vector3.ZERO
+	fx.reset_trail()
+	roster()
+	show()
+	cam.make_current()
+	_cam_p = Vector3(6.0 * side, 9.0, 21.0 * side)
+	_cam_t = Vector3(0, 1.0, 0)
+
+func finish() -> void:
+	roll = null
+	in_replay = false
+	hide()
+	for i in 4:
+		if fruits[i]:
+			fruits[i].queue_free()
+			fruits[i] = null
+	arena.hide_back(0)
+
+## Humans keep their pick; bots take the first characters nobody else has, the same on every machine.
+static func cast(seats: Array, players: Dictionary, my_id: int, duel: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{}, {}, {}, {}]
+	var used := []
+	for i in 4:
+		if seats[i] >= 0 and players.has(seats[i]):
+			var p: Dictionary = players[seats[i]]
+			out[i] = {"name": str(p.name), "char": int(p.char), "bot": false, "me": seats[i] == my_id}
+			used.append(int(p.char))
+	for i in 4:
+		if out[i].is_empty() and not (duel and i & 1):
+			var c := i * 2 + 1
+			while used.has(c % Looks.CHARS.size()):
+				c += 1
+			used.append(c % Looks.CHARS.size())
+			out[i] = {"name": Looks.ch(c).name + " (bot)", "char": c % Looks.CHARS.size(), "bot": true, "me": false}
+	return out
+
+func roster() -> void:
+	if roll == null:
+		return
+	var w := cast(Net.seats, Net.players, Net.my_id, roll.sim.duel)
+	for i in 4:
+		if w[i].is_empty():
+			if fruits[i]:
+				fruits[i].queue_free()
+				fruits[i] = null
+			tags[i].hide()
+			who[i] = {}
+			continue
+		if fruits[i] == null or who[i].get("char", -1) != w[i].char:
+			if fruits[i]:
+				fruits[i].queue_free()
+			fruits[i] = Fruit.make(w[i].char)
+			fruits[i].step_cb = _on_step.bind(i)
+			add_child(fruits[i])
+		who[i] = w[i]
+		tags[i].text = "▼" if w[i].me else str(w[i].name)
+		tags[i].modulate = UI.LEMON if w[i].me else UI.TEAM[MatchSim.team(i)]
+		tags[i].show()
+
+func voice(i: int) -> float:
+	return float(Looks.ch(who[i].get("char", 0)).voice)
+
+func _on_step(p: Vector3, strength: float, i: int) -> void:
+	Sfx.at("step", p, -20.0 + 9.0 * strength)
+	if strength > 0.6 and roll and not in_replay:
+		if roll.sim.pl[i].dash > 0:
+			fx.burst("dust", p + Vector3(0, 0.05, 0), Vector3.UP, Color(0, 0, 0, 0), 0.7)
+
+# ------------------------------------------------------------------ every frame
+
+func _process(dt: float) -> void:
+	if roll == null:
+		return
+	advance(dt)
+
+func advance(dt: float) -> void:
+	_t += dt
+	var m := roll.sim
+	for e in roll.events:
+		_event(e)
+	roll.events.clear()
+	_record()
+	var hot := m.ph == MatchSim.Ph.POINT and m.hot > 0 and m.replays
+	if m.ph != MatchSim.Ph.POINT:
+		_rp_done = false
+	if hot and not _rp_done and not in_replay and m.pt >= 95 and m.pt < T.REPLAY_T - 60:
+		_rp_done = true
+		_replay_start()
+	if in_replay and (not hot or m.pt >= T.REPLAY_T - 8):
+		_replay_stop()
+	if in_replay:
+		_replay(dt)
+	else:
+		_live(dt)
+	_smash_glow = maxf(0.0, _smash_glow - dt * 1.6)
+
+func _live(dt: float) -> void:
+	var m := roll.sim
+	var now := float(m.tick) - 1.0 + roll.alpha
+	# --- ball
+	var bp := roll.ball_pos()
+	if _stop > 0.0:
+		_stop -= dt
+		_off = _pin - bp
+		if _off.length() > 5.0 or m.ph == MatchSim.Ph.RESET:
+			_stop = 0.0
+			_off = Vector3.ZERO
+	else:
+		_off *= exp(-dt * 24.0)
+	var shown := bp + _off
+	_ball_at(shown, m.ball.v, m.ball.s, dt)
+	var live := m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY, MatchSim.Ph.POINT]
+	ball.visible = live or m.ph == MatchSim.Ph.OVER and m.pt < 60
+	fx.trail.visible = m.ph == MatchSim.Ph.RALLY or m.ph == MatchSim.Ph.POINT
+	if fx.trail.visible:
+		fx.draw_trail(shown, dt, cam.global_position)
+	else:
+		fx.reset_trail()
+	# --- players
+	for i in 4:
+		var q := m.pl[i]
+		if fruits[i] == null or not q.on:
+			continue
+		if _stop <= 0.0:
+			_hold[i] = maxf(0.0, _hold[i] - dt * 60.0 * 0.6)
+		else:
+			_hold[i] += dt * 60.0 if _hold[i] > 0.0 else 0.0
+		var tm := MatchSim.team(i)
+		var d := _d[i]
+		d.pos = roll.pl_pos(i)
+		d.vel = q.v
+		d.st = q.st
+		var tt := float(q.t) + roll.alpha - 1.0
+		d.t = maxf(0.0, tt - _hold[i])
+		d.charge = q.charge
+		d.hit_in = (float(q.hit_at) - now + _hold[i]) if q.hit_at > 0 else 99.0
+		if q.st == Pl.RECOVER and q.hit_at > 0:
+			d.hit_in = minf(d.hit_in, 0.0)
+		d.over = q.over
+		d.side = q.side
+		d.contact = Vector3(q.hx, q.hy, q.hz)
+		d.btn = q.b
+		d.look = shown if live else roll.pl_pos(i) + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
+		d.emote = q.emote if q.emote_t > 0 else 0
+		d.emote_t = float(q.emote_t) - roll.alpha
+		d.mood = 0
+		if (m.ph == MatchSim.Ph.POINT and m.pt > 20) or m.ph == MatchSim.Ph.OVER:
+			d.mood = (1 if m.winner == tm else -1) if m.winner >= 0 else 0
+		d.serve = m.ph == MatchSim.Ph.SERVE and i == m.server()
+		d.yaw = _facing(q, tm, m, shown)
+		fruits[i].drive(d, dt)
+		tags[i].visible = true
+		tags[i].global_position = d.pos + Vector3(0, 2.35 if not who[i].me else 2.25, 0)
+	_aids(m, dt, shown)
+	if auto_cam:
+		_camera(m, dt, shown)
+
+func _facing(q: Pl, tm: int, m: MatchSim, b: Vector3) -> float:
+	var base := PI if tm == 0 else 0.0
+	if m.ph == MatchSim.Ph.RESET and q.v.length() > 1.2:
+		return atan2(q.v.x, q.v.z)
+	if m.ph == MatchSim.Ph.OVER or (m.ph == MatchSim.Ph.POINT and m.pt > 30):
+		var c := cam.global_position - q.p
+		return atan2(c.x, c.z)
+	var to := b - q.p
+	var want := wrapf(atan2(to.x, to.z) - base, -PI, PI)
+	var lim := 0.35 if q.st in [Pl.SWING, Pl.RECOVER] else (0.9 if absf(q.p.x) < T.HALF_W else 1.5)
+	if q.st == Pl.CHARGE:
+		lim = 0.55
+	return base + clampf(want, -lim, lim)
+
+func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
+	_squash = maxf(0.0, _squash - dt * 9.0)
+	_spin_rot = Basis(spin.normalized() if spin.length() > 0.1 else Vector3.RIGHT, minf(spin.length() * 2.2, 40.0) * dt) * _spin_rot
+	_spin_rot = _spin_rot.orthonormalized()
+	var sp := clampf(v.length() / 38.0, 0.0, 1.0)
+	var ax := v.normalized() if v.length() > 0.5 else Vector3.UP
+	var st := 1.0 + 0.75 * sp * sp
+	if _squash > 0.01:
+		ax = _squash_n
+		st = 1.0 - 0.45 * _squash
+	var side_s := 1.0 / sqrt(st)
+	var up := ax
+	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
+	var fr := Basis(x, up, x.cross(up))
+	var k := BALL_R                        # the model is a unit sphere
+	ball.global_transform = Transform3D(fr * Basis.from_scale(Vector3(side_s, st, side_s) * k) * fr.inverse() * _spin_rot, p)
+
+# ------------------------------------------------------------------ reading aids
+
+## Ticks until the ideal contact for the local player, or -1.
+func contact_in(m: MatchSim, slot: int) -> int:
+	if slot < 0:
+		return -1
+	if m.ph == MatchSim.Ph.TOSS and slot == m.server():
+		_tip.copy_from(m.ball)
+		var up := false
+		var best := -1
+		var bc := 0.12
+		for k in 50:
+			if _tip.v.y > 0.0:
+				up = true
+			if (up or m.pt > 14) and absf(_tip.p.y - 0.72) < bc:
+				bc = absf(_tip.p.y - 0.72)
+				best = k
+			for s in T.SUB:
+				_tip.step(T.DT / T.SUB)
+		return best
+	return m.best_contact(slot, 90)
+
+func ball_after(m: MatchSim, k: int) -> Vector3:
+	if m.ph == MatchSim.Ph.TOSS:
+		_tip.copy_from(m.ball)
+		for i in k * T.SUB:
+			_tip.step(T.DT / T.SUB)
+		return _tip.p
+	return m.path_at(k)
+
+func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
+	var s := roll.seat
+	fx.shadow.visible = ball.visible
+	fx.shadow.position = Vector3(b.x, 0.012, b.z)
+	fx.shadow.scale = Vector3.ONE * clampf(1.6 - b.y * 0.10, 0.7, 1.6)
+	(fx.shadow.material_override as ShaderMaterial).set_shader_parameter("amount", clampf(1.25 - b.y * 0.09, 0.45, 1.2))
+	# landing spot of anything coming our way
+	var mine := s >= 0 and m.ph == MatchSim.Ph.RALLY and m.last_team != MatchSim.team(s)
+	fx.land.visible = false
+	if (mine or s < 0) and m.ph == MatchSim.Ph.RALLY and m.bounces == 0:
+		for k in range(1, 150):
+			if m.path_bounces(k) > 0:
+				var p := m.path_at(k)
+				fx.land.visible = Ball.inside(p) or absf(p.x) < 6.0
+				fx.land.position = Vector3(p.x, 0.014, p.z)
+				fx.land.scale = Vector3.ONE * clampf(0.55 + k * 0.012, 0.55, 1.3)
+				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON if Ball.inside(p) else UI.CORAL)
+				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
+				break
+	# timing ring: closes on the inner circle at the moment to let go
+	fx.ring.visible = false
+	fx.reticle.visible = false
+	fx.arrow.visible = false
+	if s < 0:
+		return
+	var q := m.pl[s]
+	var serving := m.server() == s and m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]
+	var rm := fx.ring.material_override as ShaderMaterial
+	if q.st == Pl.SWING and q.hit_at > 0:
+		fx.ring.visible = true
+		fx.ring.position = Vector3(q.hx, q.hy, q.hz)
+		rm.set_shader_parameter("t", 0.0 if absi(q.err) <= T.PERFECT else (0.16 if q.err > 0 else -0.2))
+		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 6.0, 0.0, 1.0))
+	elif q.st in [Pl.IDLE, Pl.CHARGE] and Opt.ring:
+		var k := contact_in(m, s)
+		if k >= 0:
+			fx.ring.visible = true
+			fx.ring.position = ball_after(m, k)
+			rm.set_shader_parameter("t", (k - T.LEAD - roll.alpha) / 38.0)
+			rm.set_shader_parameter("amount", 1.0 if q.st == Pl.CHARGE else 0.55)
+	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
+		var a := controls.aim
+		var tgt := Vector2(a.x * T.HALF_W * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
+		if serving:
+			var bx := -m.serve_x()
+			tgt = Vector2(bx * clampf(a.x * bx * 5.0, 0.35, 4.75), clampf(a.y * T.HALF_L, 4.2, 6.6))
+		elif q.b & Inp.LOB and q.st == Pl.CHARGE:
+			tgt.y = clampf(tgt.y, 6.5, 9.4)
+		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
+			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
+		fx.reticle.visible = true
+		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
+		var c := q.charge if q.st == Pl.CHARGE else 0.0
+		var rc := fx.reticle.material_override as ShaderMaterial
+		rc.set_shader_parameter("charge", c)
+		rc.set_shader_parameter("col", UI.CREAM.lerp(UI.CORAL, c * c))
+		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
+	# out of the side door, now
+	if mine and m.exited == 1:
+		var sx := signf(m.ball.p.x)
+		fx.arrow.visible = true
+		fx.arrow.position = Vector3(sx * 4.6, 0.03, 0)
+		fx.arrow.rotation = Vector3(-PI / 2, 0.0 if sx > 0 else PI, 0)
+		(fx.arrow.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON)
+		(fx.arrow.material_override as ShaderMaterial).set_shader_parameter("amount", 1.0)
+
+# ------------------------------------------------------------------ camera
+
+func shake(v: float) -> void:
+	_trauma = minf(1.0, _trauma + v * Opt.shake)
+
+func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
+	var s := roll.seat
+	var me := roll.pl_pos(s) if s >= 0 else Vector3(b.x * 0.5, 0, 5.0 * side)
+	var out := clampf(absf(me.x) - T.HALF_W, 0.0, 4.0)
+	var p := Vector3(clampf(me.x * 0.30 + b.x * 0.10, -2.0, 2.0) + signf(me.x) * out * 0.8, 5.6 + out * 0.25, 15.2 * side)
+	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) + signf(me.x) * out * 0.8, 0.6 + clampf(b.y - 3.6, 0.0, 5.0) * 0.45, -1.5 * side)
+	var fov := 46.0 + (6.0 if m.exited > 0 and m.ph == MatchSim.Ph.RALLY else 0.0)
+	if m.ph == MatchSim.Ph.OVER:
+		var a := sin(m.pt * 0.006) * 0.55
+		var w := maxi(m.winner, 0)
+		var c := roll.pl_pos(w * 2)
+		if not m.duel:
+			c = (c + roll.pl_pos(w * 2 + 1)) * 0.5
+		var gap := 5.2 + roll.pl_pos(w * 2).distance_to(c) * 0.9
+		t = c + Vector3(0, 0.75, 0)
+		p = c + Vector3(sin(a) * gap, 1.9, -cos(a) * gap * MatchSim.zs(w))
+		p.x = clampf(p.x, -4.7, 4.7)
+		fov = 46.0
+	var k := 1.0 - exp(-dt * (3.2 if m.ph != MatchSim.Ph.RALLY else 4.5))
+	_cam_p = _cam_p.lerp(p, k)
+	_cam_t = _cam_t.lerp(t, k)
+	_fov = lerpf(_fov, fov, k)
+	_place(dt)
+
+func _place(dt: float) -> void:
+	_trauma = maxf(0.0, _trauma - dt * 2.1)
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-dt * 11.0))
+	var s := _trauma * _trauma
+	cam.look_at_from_position(_cam_p, _cam_t)
+	cam.fov = clampf(_fov - _kick, 18.0, 90.0)
+	if s > 0.0001:
+		cam.position += cam.basis * Vector3(sin(_t * 71.0) + sin(_t * 43.0 + 1.3), sin(_t * 83.0 + 0.7) + sin(_t * 37.0), 0) * 0.055 * s
+		cam.rotation.z += (sin(_t * 61.0) + sin(_t * 29.0 + 2.0)) * 0.010 * s
+
+# ------------------------------------------------------------------ events -> feel
+
+static func family(k: int, b: int) -> String:
+	if k in [T.K.SMASH, T.K.KICK, T.K.BAJADA]: return "smash"
+	if k == T.K.LOB: return "lob"
+	if k in [T.K.CHIQUITA, T.K.DROP]: return "touch"
+	if k in [T.K.SLICE, T.K.BANDEJA, T.K.VIBORA] or (k == T.K.VOLLEY and b & Inp.SLICE): return "slice"
+	if k == T.K.TOP: return "top"
+	return "flat"
+
+func _event(e: Dictionary) -> void:
+	_rec_ev.append(e)
+	if _rec_ev.size() > 60:
+		_rec_ev.pop_front()
+	var m := roll.sim
+	match e.type:
+		"hit": _on_hit(e, false)
+		"ball": _on_ball(e, false)
+		"exit":
+			arena.cheer(0.9)
+			Sfx.ui("ooh", -4.0)
+			var ours := roll.seat >= 0 and MatchSim.team(roll.seat) != m.last_team
+			if e.kind == 1:
+				called.emit("SAVE IT!" if ours else "OUT OF THE CAGE", "Through the side door!" if ours else "Over the side fence", UI.LEMON)
+			else:
+				called.emit("BYE BYE", "Over the back wall", UI.LEMON)
+		"point": _on_point(e)
+		"fault":
+			Sfx.ui("aww", -14.0)
+			called.emit("FAULT", "Second serve", UI.DIM)
+		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
+		"dash":
+			Sfx.at("dash", m.pl[e.slot].p, -9.0)
+			fx.burst("dust", m.pl[e.slot].p + Vector3(0, 0.06, 0), Vector3.UP)
+			Sfx.at("squeak", m.pl[e.slot].p, -12.0)
+			if fruits[e.slot]: fruits[e.slot].bump(1.6)
+		"emote":
+			var pool: Array = TALK[e.id]
+			said.emit(e.slot, pool[posmod(e.tick / 7, pool.size())])
+			var v := voice(e.slot)
+			var at := m.pl[e.slot].p + Vector3(0, 1.4, 0)
+			match int(e.id):
+				1: Sfx.at("yell_vamos", at, 1.0, v)
+				2: Sfx.at("hey", at, 0.0, v)
+				3:
+					for i in 4:
+						get_tree().create_timer(i * 0.55).timeout.connect(Sfx.at.bind("clap", at, -2.0, 0.9))
+				4: Sfx.at("laugh", at, 1.0, v)
+				5: Sfx.at("hey", at, -3.0, v * 1.15)
+				6: Sfx.at("yawn", at, 0.0, v)
+				7: Sfx.at("kiss", at, 2.0, v)
+		"ready":
+			if m.golden():
+				called.emit("GOLDEN POINT", "Next one takes it. No pressure.", UI.LEMON)
+				Sfx.ui("beep", -4.0)
+			elif e.slot == roll.seat:
+				Sfx.ui("beep", -12.0, 1.3)
+		"gold": called.emit("SWITCH", "They'll take it on the %s side" % ("right" if e.side == 0 else "left"), UI.LEMON)
+		"game":
+			if m.ph != MatchSim.Ph.OVER:
+				called.emit("GAME", team_name(e.team), UI.TEAM[e.team])
+				Sfx.ui("game_win", -6.0)
+		"set": pass
+		"tiebreak": called.emit("TIE-BREAK", "First to seven, lead by two", UI.LEMON)
+		"match":
+			called.emit("GAME, SET, MATCH", team_name(e.team), UI.TEAM[e.team])
+			Sfx.ui("match_win" if roll.seat < 0 or MatchSim.team(roll.seat) == e.team else "point_lose", -3.0)
+			Sfx.ui("cheer_big", -2.0)
+			arena.cheer(1.0)
+			for x: float in [-3.0, 0.0, 3.0]:
+				fx.burst("confetti", Vector3(x, 6.0, MatchSim.zs(e.team) * 4.5), Vector3.DOWN)
+
+func team_name(tm: int) -> String:
+	var n := []
+	for i in [tm * 2, tm * 2 + 1]:
+		if not who[i].is_empty():
+			n.append(str(who[i].name).trim_suffix(" (bot)"))
+	return " & ".join(n)
+
+func _on_hit(e: Dictionary, rp: bool) -> void:
+	var i: int = e.slot
+	var p: Vector3 = e.p
+	var pw := clampf((float(e.power) - 9.0) / 26.0, 0.0, 1.0)
+	var k: int = e.kind
+	var mine := i == roll.seat
+	var z := MatchSim.zs(MatchSim.team(i))
+	var fam := family(k, 0)
+	var pitch := 0.62 if rp else 1.0
+	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA] and e.charge > 0.3
+	Sfx.at("hit_hard" if pw > 0.52 or heavy else ("hit_mid" if pw > 0.2 else "hit_soft"), p, lerpf(-5.0, 4.0, pw), pitch * lerpf(1.08, 0.92, pw))
+	if e.perfect:
+		Sfx.at("perfect", p, 0.0 if mine else -8.0, pitch)
+	if e.charge > 0.35 or heavy:
+		Sfx.at("grunt2" if pw > 0.6 else ("grunt1" if pw > 0.35 else "grunt0"), p, -5.0 + 5.0 * pw, voice(i) * pitch)
+	if heavy:
+		Sfx.at("whoosh_big", p, 0.0, pitch)
+	var dir := Vector3(0, 0.25, -z)
+	var skin: Color = Looks.ch(who[i].char).racket[1]
+	fx.burst("spark", p, dir, SPIN_COL[fam] if e.perfect else Color(1, 0.95, 0.75), 0.25 + 0.75 * pw)
+	if pw > 0.35 or e.perfect:
+		fx.burst("juice", p, dir + Vector3(0, 0.4, 0), skin, 0.2 + 0.8 * pw)
+	fx.trail_col = SPIN_COL[fam]
+	fx.trail_pow = clampf(pw * 1.1 + (0.25 if e.perfect else 0.0), 0.05, 1.0)
+	_squash = 1.0
+	_squash_n = Vector3(0, 0.1, z).normalized()
+	if fruits[i]:
+		fruits[i].bump(-1.2 - 2.2 * pw)
+		if e.perfect or heavy:
+			fruits[i].flash(0.5 + 0.5 * pw)
+	if rp:
+		return
+	# weight: the ball sticks for a few frames, the camera jolts, then it leaves in a hurry
+	_stop = (0.018 + 0.055 * pw) * (1.25 if e.perfect else 1.0) * (1.0 if mine or heavy else 0.6)
+	_pin = p
+	_hold[i] = 0.01
+	shake((0.10 + 0.62 * pw * pw) * (1.0 if mine else 0.5) + (0.18 if heavy else 0.0))
+	_kick = maxf(_kick, (4.5 * pw * pw) * (1.0 if mine or heavy else 0.4))
+	if heavy:
+		_smash_glow = 1.0
+		arena.cheer(0.55)
+	if mine:
+		var c := UI.MINT if e.perfect else (UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL)
+		var tx := "PERFECT" if e.perfect else ("GOOD" if absi(e.err) <= T.GOOD else ("EARLY" if e.err > 0 else "LATE"))
+		if not e.perfect and absi(e.err) > T.PERFECT:
+			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
+		if e.foot < 0.45 and k != T.K.SERVE:
+			tx += "  · stretched"
+		popped.emit(tx, p + Vector3(0, 0.9, 0), c, 40 if e.perfect else 32)
+		popped.emit(T.K_NAME[k] + ("  OFF THE GLASS" if e.wall else ""), p + Vector3(0, 0.55, 0), UI.CREAM, 24)
+		if controls.pad:
+			for j in Input.get_connected_joypads():
+				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)
+	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA]:
+		popped.emit(T.K_NAME[k], p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
+	if k == T.K.SAVE:
+		arena.cheer(1.0)
+		Sfx.ui("cheer_big", -3.0)
+		called.emit("EXIT SAVE!", str(who[i].name).trim_suffix(" (bot)") + " went shopping and came back with it", UI.MINT)
+
+func _on_ball(e: Dictionary, rp: bool) -> void:
+	var p: Vector3 = e.p
+	var n: Vector3 = e.n
+	var sp := clampf(float(e.speed) / 22.0, 0.0, 1.0)
+	var pitch := 0.62 if rp else 1.0
+	var db := lerpf(-16.0, 1.0, sqrt(sp))
+	_squash = maxf(_squash, sp * 0.9)
+	_squash_n = n
+	match int(e.hit):
+		Ball.FLOOR:
+			Sfx.at("bounce", p, db, pitch)
+			if sp > 0.12:
+				fx.burst("dust", p + Vector3(0, 0.02, 0), Vector3.UP, Color(0, 0, 0, 0), 0.3 + 0.7 * sp)
+				if not rp: fx.mark(p, sp)
+		Ball.GLASS:
+			Sfx.at("glass", p, db + 1.0, pitch)
+			arena.wall_hit(p)
+			fx.burst("glass", p, n, Color(0, 0, 0, 0), 0.2 + 0.8 * sp)
+			if not rp: shake(0.22 * sp)
+		Ball.MESH:
+			Sfx.at("mesh", p, db + 1.0, pitch)
+			arena.wall_hit(p)
+			fx.burst("spark", p, n, Color(0.9, 0.9, 1.0), 0.25)
+		Ball.NET: Sfx.at("net", p, db + 2.0, pitch)
+		Ball.CORD:
+			Sfx.at("cord", p, 2.0, pitch)
+			if not rp: Sfx.ui("ooh", -14.0)
+
+func _on_point(e: Dictionary) -> void:
+	var w: int = e.team
+	var ours := roll.seat < 0 or MatchSim.team(roll.seat) == w
+	var big: bool = e.hot > 0 or e.why in [MatchSim.Why.X3, MatchSim.Why.X4]
+	Sfx.ui("cheer_big" if big else "cheer_small", -4.0 if big else -11.0)
+	arena.cheer(1.0 if big else 0.45)
+	if roll.seat >= 0:
+		Sfx.ui("point_win" if ours else "point_lose", -10.0)
+	var line: String = Hud.line(e.why, e.tick)
+	match int(e.why):
+		MatchSim.Why.X3: called.emit("POR TRES!", line, UI.LEMON)
+		MatchSim.Why.X4: called.emit("POR CUATRO!", line, UI.LEMON)
+		_:
+			var tx: String = MatchSim.WHY_TXT[e.why].to_upper()
+			if e.why == MatchSim.Why.OUTPLAYED and e.kind >= 0:
+				tx = T.K_NAME[e.kind] + " WINNER"
+			called.emit(tx, line, UI.TEAM[w])
+	if big:
+		fx.burst("confetti", Vector3(0, 5.5, MatchSim.zs(w) * 4.0), Vector3.DOWN)
+
+# ------------------------------------------------------------------ replays
+
+func _record() -> void:
+	var m := roll.sim
+	if m.tick == _last_tick or in_replay:
+		return
+	_last_tick = m.tick
+	var ps := []
+	for i in 4:
+		var q := m.pl[i]
+		ps.append([q.p, q.v, q.st, q.t, q.charge, q.hit_at, q.over, q.side, Vector3(q.hx, q.hy, q.hz), q.b])
+	_rec.append([m.tick, m.ball.p, m.ball.v, ps])
+	if _rec.size() > REC:
+		_rec.pop_front()
+
+func _replay_start() -> void:
+	var hit := {}
+	for e in _rec_ev:
+		if e.type == "hit":
+			hit = e
+	if hit.is_empty() or _rec.size() < 60:
+		return
+	_rp_hit = hit.tick
+	_rp_slot = hit.slot
+	_rp_kind = hit.kind
+	_rp = maxf(_rp_hit - 42.0, float(_rec[0][0]))
+	_rp_end = float(_rec[-1][0]) - 1.0
+	_rp_ev = 0
+	_rp_i = 0
+	while _rp_ev < _rec_ev.size() and _rec_ev[_rp_ev].tick <= _rp:
+		_rp_ev += 1
+	in_replay = true
+	fx.reset_trail()
+	Sfx.ui("slowmo_in", -6.0)
+	arena.hide_back(0)
+	var h: Vector3 = hit.p
+	var z := MatchSim.zs(MatchSim.team(_rp_slot))
+	var out := absf(h.x) > T.HALF_W
+	var sx := signf(h.x) if out else (-1.0 if h.x > 0.0 else 1.0)
+	_cam_p = Vector3(h.x + sx * 3.1, 1.15, h.z - z * 3.0)
+	if not out:
+		_cam_p.x = clampf(_cam_p.x, -4.6, 4.6)
+		if _cam_p.z * z < 0.35:                        # stay on this side of the net tape
+			_cam_p.y = 1.7
+	_cam_t = Vector3(h.x, 1.4, h.z)
+	_fov = 50.0
+
+func _replay_stop() -> void:
+	in_replay = false
+	_rec.clear()
+	fx.reset_trail()
+	arena.hide_back(int(side))
+	_off = Vector3.ZERO
+	_stop = 0.0
+	_cam_p = Vector3(0, 5.6, 15.2 * side)
+	_cam_t = Vector3(0, 0.6, -1.5 * side)
+	_fov = 46.0
+
+func _replay(dt: float) -> void:
+	var gap := absf(_rp - _rp_hit)
+	var speed := 0.22 if gap < 7.0 else (0.62 if _rp < _rp_hit else 0.5)
+	_rp = minf(_rp + dt * 60.0 * speed, _rp_end)
+	while _rp_i < _rec.size() - 2 and float(_rec[_rp_i + 1][0]) <= _rp:      # a slow frame may cover several ticks
+		_rp_i += 1
+	var a: Array = _rec[_rp_i]
+	var b: Array = _rec[_rp_i + 1]
+	var f := clampf((_rp - float(a[0])) / maxf(1.0, float(b[0] - a[0])), 0.0, 1.0)
+	while _rp_ev < _rec_ev.size() and _rec_ev[_rp_ev].tick <= _rp:
+		var e := _rec_ev[_rp_ev]
+		_rp_ev += 1
+		if e.type == "hit": _on_hit(e, true)
+		elif e.type == "ball": _on_ball(e, true)
+	var bp := Vector3(a[1]).lerp(b[1], f)
+	if Vector3(a[1]).distance_to(b[1]) > 1.5:
+		bp = b[1]
+	var sdt := dt * speed
+	ball.visible = true
+	_ball_at(bp, a[2], Vector3.ZERO, sdt)
+	fx.trail.visible = true
+	fx.draw_trail(bp, sdt, cam.global_position)
+	fx.shadow.visible = true
+	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
+	fx.land.visible = false; fx.ring.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	for i in 4:
+		tags[i].visible = false
+		if fruits[i] == null:
+			continue
+		var pa: Array = a[3][i]
+		var pb: Array = b[3][i]
+		var tm := MatchSim.team(i)
+		var d := _d[i]
+		d.pos = Vector3(pa[0]).lerp(pb[0], f)
+		d.vel = pa[1]
+		d.st = pa[2]
+		d.t = float(pa[3]) + f
+		d.charge = pa[4]
+		d.hit_in = float(pa[5]) - _rp if pa[5] > 0 else 99.0
+		d.over = pa[6]; d.side = pa[7]; d.contact = pa[8]; d.btn = pa[9]
+		d.look = bp
+		d.emote = 0; d.mood = 0; d.serve = false
+		var base := PI if tm == 0 else 0.0
+		var to: Vector3 = bp - d.pos
+		var lim := 0.35 if d.st in [Pl.SWING, Pl.RECOVER] else 0.9
+		d.yaw = base + clampf(wrapf(atan2(to.x, to.z) - base, -PI, PI), -lim, lim)
+		fruits[i].drive(d, sdt)
+	if auto_cam:
+		var hp: Vector3 = Vector3(a[3][_rp_slot][0]) + Vector3(0, 1.35, 0)
+		var w := smoothstep(_rp_hit - 4.0, _rp_hit + 16.0, _rp)
+		var t := hp.lerp(bp, 0.35 + 0.65 * w)
+		_cam_t = _cam_t.lerp(t, 1.0 - exp(-dt * 7.0))
+		_cam_p += Vector3(0, 0.10 * dt, 0) + (_cam_t - _cam_p).normalized() * dt * 0.12
+		_fov = lerpf(_fov, 44.0 if _rp < _rp_hit else 58.0, 1.0 - exp(-dt * 2.5))
+		_place(dt)
+	if _rp >= _rp_end:
+		_replay_stop()
