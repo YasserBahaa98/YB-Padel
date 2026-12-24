@@ -21,7 +21,7 @@ float ns(vec3 x) {
 
 void fragment() {
 	float n = ns(op * 26.0) * 0.6 + ns(op * 90.0) * 0.4;
-	float rib = weave > 0.0 ? sin(op.y * 900.0) * 0.5 + 0.5 : 0.0;
+	float rib = weave > 0.0 ? 0.5 + 0.5 * sin(op.y * 900.0) * smoothstep(2.2, 0.8, fwidth(op.y) * 900.0) : 0.0;      // even tone once the ribs are too fine to draw
 	ALBEDO = color * (1.0 + (n - 0.5) * grain * 2.0) * (1.0 - rib * weave * 0.25);
 	ROUGHNESS = clamp(rough + (n - 0.5) * 0.12, 0.03, 1.0);
 	METALLIC = metal;

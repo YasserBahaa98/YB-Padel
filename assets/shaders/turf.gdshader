@@ -15,7 +15,7 @@ float seg(float d, float hw) { float a = fwidth(d) * 0.75 + 0.0005; return 1.0 -
 void fragment() {
 	vec2 p = wp.xz;
 	float fine = texture(noise_tex, p * 1.9).r;
-	float mid = texture(noise_tex, p * 0.31).r;
+	float mid = texture(noise_tex, p * mix(vec2(0.31), vec2(0.62, 0.17), sandy)).r;      // sand gets brushed along the court
 	float big = texture(noise_tex, p * 0.047).r;
 	float fib = texture(noise_tex, p * vec2(9.0, 1.4)).r;
 	vec3 c = mix(base, base2, smoothstep(0.35, 0.65, mid) * mix(0.10, 0.5, sandy) + fib * 0.5);

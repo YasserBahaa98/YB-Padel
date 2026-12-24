@@ -4,6 +4,9 @@ class_name Fx extends Node3D
 var _pools := {}
 var _marks: Array[MeshInstance3D] = []
 var _mark_i := 0
+var _waves: Array[MeshInstance3D] = []
+var _wave_i := 0
+var _halo: MeshInstance3D
 var trail: MeshInstance3D
 var _im := ImmediateMesh.new()
 var _pts: Array = []              # [pos, age]
@@ -16,15 +19,19 @@ var reticle: MeshInstance3D
 var arrow: MeshInstance3D
 
 func _ready() -> void:
-	_pool("spark", 6, 26, 0.35, 5.0, 0.9, Color(1, 0.95, 0.7), 0.035, -4.0, true)
-	_pool("juice", 6, 30, 0.75, 4.2, 0.7, Color(1, 0.5, 0.2), 0.055, -11.0, false)
-	_pool("dust", 8, 14, 0.55, 1.3, 0.35, Color(0.85, 0.78, 0.66, 0.55), 0.10, -1.0, false)
-	_pool("glass", 4, 22, 0.5, 2.8, 0.8, Color(0.65, 0.95, 1.0), 0.03, -6.0, true)
+	_pool("spark", 6, 26, 0.32, 6.5, 0.9, Color(1, 0.95, 0.7), 0.030, -5.0, true)
+	_pool("juice", 6, 30, 0.75, 4.2, 0.7, Color(1, 0.5, 0.2), 0.050, -11.0, false)
+	_pool("dust", 8, 16, 0.6, 2.2, 0.95, Color(0.85, 0.78, 0.66, 0.55), 0.17, 0.25, false)
+	_pool("glass", 4, 24, 0.4, 3.6, 0.95, Color(0.65, 0.95, 1.0), 0.022, -5.0, true)
 	_pool("confetti", 3, 160, 3.2, 7.0, 0.5, Color(1, 1, 1), 0.07, -3.2, false)
 	for i in 10:
 		var m := _quad(0.16, "mark")
 		m.visible = false
 		_marks.append(m)
+	for i in 4:
+		var w := _quad(1.0, "wave")
+		w.visible = false
+		_waves.append(w)
 	trail = MeshInstance3D.new()
 	trail.mesh = _im
 	var tm := ShaderMaterial.new()
@@ -33,6 +40,10 @@ func _ready() -> void:
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	trail.custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 40, 80))
 	add_child(trail)
+	_halo = _quad(1.0, "halo")
+	_halo.reparent(trail)              # shown and hidden with it
+	_halo.extra_cull_margin = 1.0
+	(_halo.material_override as ShaderMaterial).render_priority = -1
 	shadow = _quad(0.34, "blob")
 	land = _quad(1.1, "land")
 	reticle = _quad(1.3, "reticle")
@@ -47,8 +58,9 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	s.shader = load("res://assets/shaders/marker.gdshader") if mode != "ring" else load("res://assets/shaders/ring.gdshader")
-	if mode != "ring":
+	var flat := mode not in ["ring", "wave", "halo"]
+	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
+	if flat:
 		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow"].find(mode))
 		m.rotation.x = -PI / 2
 	m.material_override = s
@@ -74,30 +86,23 @@ func _pool(n: String, cnt: int, amount: int, life: float, speed: float, spread: 
 		pm.gravity = Vector3(0, grav, 0)
 		pm.scale_min = 0.5
 		pm.scale_max = 1.3
-		pm.damping_min = 0.5
-		pm.damping_max = 2.5
+		pm.damping_min = 0.5 if n != "dust" else 3.0
+		pm.damping_max = 2.5 if n != "dust" else 5.0
 		var c := Curve.new()
 		c.add_point(Vector2(0, 1)); c.add_point(Vector2(0.6, 0.8)); c.add_point(Vector2(1, 0))
 		if n == "dust":
-			c.clear_points(); c.add_point(Vector2(0, 0.5)); c.add_point(Vector2(1, 1.6))
+			c.clear_points(); c.add_point(Vector2(0, 0.3)); c.add_point(Vector2(0.3, 1.0)); c.add_point(Vector2(1, 1.5))
 		var ct := CurveTexture.new()
 		ct.curve = c
 		pm.scale_curve = ct
 		pm.color = col
 		if n == "confetti":
-			var g := Gradient.new()
-			g.offsets = PackedFloat32Array([0, 0.25, 0.5, 0.75, 1])
-			g.colors = PackedColorArray([Color(1, 0.3, 0.4), Color(1, 0.8, 0.2), Color(0.3, 0.9, 0.5), Color(0.3, 0.7, 1), Color(0.9, 0.4, 1)])
-			var gt := GradientTexture1D.new()
-			gt.gradient = g
-			pm.color_initial_ramp = gt
-			pm.angle_max = 360
-			pm.angular_velocity_max = 500
 			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 			pm.emission_box_extents = Vector3(3, 0.2, 3)
 		elif n == "dust":
+			pm.emission_shape_offset = Vector3(0, 0, 0.09)       # clear of the floor, which would slice the puffs
 			var g := Gradient.new()
-			g.colors = PackedColorArray([Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)])
+			g.colors = PackedColorArray([Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
 			var gt := GradientTexture1D.new()
 			gt.gradient = g
 			pm.color_ramp = gt
@@ -106,23 +111,31 @@ func _pool(n: String, cnt: int, amount: int, life: float, speed: float, spread: 
 		if n == "confetti":
 			mesh = QuadMesh.new(); mesh.size = Vector2(size, size * 0.6)
 		elif n == "juice":
-			mesh = SphereMesh.new(); mesh.radius = size * 0.5; mesh.height = size; mesh.radial_segments = 8; mesh.rings = 4
+			mesh = SphereMesh.new(); mesh.radius = size * 0.5; mesh.height = size * 2.0; mesh.radial_segments = 8; mesh.rings = 4
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
+			pm.scale_min = 0.3
+		elif glow:                          # streaks along the flight path
+			mesh = QuadMesh.new(); mesh.size = Vector2(size, size * 7.0)
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 		else:
 			mesh = QuadMesh.new(); mesh.size = Vector2(size, size)
 		var sm := StandardMaterial3D.new()
 		sm.vertex_color_use_as_albedo = true
-		sm.roughness = 0.25
+		sm.roughness = 0.12
 		if n != "juice":
 			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if n in ["spark", "glass", "dust"]:
-			sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if not glow else BaseMaterial3D.BILLBOARD_DISABLED
 			sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			sm.albedo_texture = _dot()
 		if glow:
-			sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			sm.albedo_color = Color(2, 2, 2)
+			sm.albedo_color = Color(2.6, 2.6, 2.6)
 		mesh.surface_set_material(0, sm)
+		if n == "confetti":
+			var cm := ShaderMaterial.new()
+			cm.shader = load("res://assets/shaders/confetti.gdshader")
+			mesh.surface_set_material(0, cm)
 		p.draw_pass_1 = mesh
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.visibility_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
@@ -156,9 +169,27 @@ func burst(n: String, at: Vector3, dir := Vector3.UP, col := Color(0, 0, 0, 0), 
 		(p.process_material as ParticleProcessMaterial).color = col
 	elif n == "dust":                       # a clean court only gives up a little lint
 		(p.process_material as ParticleProcessMaterial).color = Color(0.85, 0.78, 0.66, 0.55) if Opt.court == 0 else Color(0.9, 0.95, 1.0, 0.22)
+	if n == "spark" and power > 0.72:
+		wave(at, col, 1.1 * power)
+	elif n == "dust" and power > 0.8:
+		wave(at, Color((p.process_material as ParticleProcessMaterial).color, 0.35), 0.9, 0.0, true)
 	p.speed_scale = 1.0
 	p.amount_ratio = clampf(power, 0.15, 1.0)
 	p.restart()
+
+## Shock ring facing the camera, or lying on the floor. star = 1 adds the flash of a perfect hit.
+func wave(at: Vector3, col: Color, size: float, star := 0.0, flat := false) -> void:
+	var w := _waves[_wave_i]
+	_wave_i = (_wave_i + 1) % _waves.size()
+	w.visible = true
+	w.global_position = Vector3(at.x, 0.016, at.z) if flat else at
+	w.basis = Basis(Vector3.RIGHT, -PI / 2) if flat else get_viewport().get_camera_3d().global_basis
+	w.scale = Vector3.ONE * size * 1.6
+	w.set_meta("age", 0.0)
+	var s := w.material_override as ShaderMaterial
+	s.set_shader_parameter("col", col)
+	s.set_shader_parameter("star", star)
+	s.set_shader_parameter("age", 0.0)
 
 func mark(at: Vector3, strong: float) -> void:
 	var m := _marks[_mark_i]
@@ -168,11 +199,13 @@ func mark(at: Vector3, strong: float) -> void:
 	m.rotation.y = randf() * TAU
 	m.scale = Vector3.ONE * (0.8 + strong * 0.6)
 	m.set_meta("life", 5.0)
+	(m.material_override as ShaderMaterial).set_shader_parameter("col", Color(0.92, 0.85, 0.62, 0.55) if Opt.court == 0 else Color(0.85, 0.92, 1.0, 0.20))      # pressed pile, no sand
 
 func reset_trail() -> void:
 	_pts.clear()
 
 func draw_trail(p: Vector3, dt: float, cam: Vector3) -> void:
+	_halo.global_position = p
 	for e: Array in _pts:
 		e[1] += dt
 	while not _pts.is_empty() and _pts[-1][1] > 0.26 + 0.12 * trail_pow:
@@ -189,7 +222,7 @@ func draw_trail(p: Vector3, dt: float, cam: Vector3) -> void:
 		var b: Vector3 = _pts[mini(i + 1, n - 1)][0]
 		var c: Vector3 = _pts[maxi(i - 1, 0)][0]
 		var d := (c - b)
-		var s := d.cross(cam - a).normalized() * (0.036 + 0.05 * trail_pow) * (1.0 - float(i) / n)
+		var s := d.cross(cam - a).normalized() * (0.042 + 0.042 * trail_pow) * sqrt(1.0 - float(i) / n)
 		var k := (1.0 - float(i) / n)
 		var col := Color(trail_col.r, trail_col.g, trail_col.b, k * k * (0.35 + 0.65 * trail_pow))
 		_im.surface_set_color(col); _im.surface_set_uv(Vector2(0, float(i) / n)); _im.surface_add_vertex(a + s)
@@ -197,6 +230,12 @@ func draw_trail(p: Vector3, dt: float, cam: Vector3) -> void:
 	_im.surface_end()
 
 func _process(dt: float) -> void:
+	for w in _waves:
+		if w.visible:
+			var age: float = w.get_meta("age") + dt / 0.38
+			w.set_meta("age", age)
+			(w.material_override as ShaderMaterial).set_shader_parameter("age", minf(age, 1.0))
+			w.visible = age < 1.0
 	for m in _marks:
 		if m.visible:
 			var l: float = m.get_meta("life", 0.0) - dt

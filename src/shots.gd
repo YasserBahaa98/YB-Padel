@@ -931,3 +931,106 @@ func crowd() -> void:
 	app.menu.options_changed.emit()
 	sheet.save_png("res://shots/crowd.png")
 	print("SHOT crowd")
+
+## Materials and light up close: fixed views of the venue at sunset and night, for judging textures.
+func art() -> void:
+	var a := Arena.new()
+	add_child(a)
+	a.set_quality(2)
+	var fs := []
+	var at := [Vector3(2.2, 0, 4.0), Vector3(-0.9, 0, 5.4), Vector3(-2.5, 0, -7.5), Vector3(2.4, 0, -3)]
+	for i in 4:
+		fs.append(Fruit.make([3, 7, 5, 4][i]))
+		add_child(fs[i])
+	var ball: Node3D = load("res://assets/models/ball.glb").instantiate()
+	add_child(ball)
+	ball.scale = Vector3.ONE * 0.075
+	ball.position = Vector3(0.75, 0.075, 5.6)
+	for v: Array in [["feet", Vector3(0.9, 0.85, 8.0), Vector3(0.2, 0.45, 5.2), 40.0], ["turf", Vector3(0.0, 0.28, 7.6), Vector3(0.4, 0.0, 4.5), 50.0], ["skin", Vector3(-0.7, 1.35, 7.0), Vector3(-0.9, 1.0, 5.4), 42.0], ["glass", Vector3(3.2, 1.6, 6.6), Vector3(5.6, 1.7, 10.0), 55.0],
+			["lounge", Vector3(9.0, 1.8, -12.0), Vector3(14.0, 1.0, -19.5), 50.0], ["net", Vector3(1.5, 1.35, 3.2), Vector3(-1.0, 0.6, -0.5), 45.0], ["sky", Vector3(0, 1.6, 9.0), Vector3(1.5, 6.5, -8), 60.0], ["over", Vector3(0, 5.6, 15.2), Vector3(0, 0.6, -1.5), 46.0]]:
+		cam(v[1], v[2], v[3])
+		a.hide_back(1)
+		var sheet := Image.create(1920, 540, false, Image.FORMAT_RGB8)
+		for t in 2:
+			a.set_time(["sunset", "night"][t])
+			for k in 40:
+				for i in 4:
+					var d := Fruit.still(at[i], 0.2 if i < 2 else 0.0)
+					d.look = Vector3(0, 1.3, 8)
+					fs[i].drive(d, 1.0 / 60)
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.save_png("res://shots/art_%s_%d.png" % [v[0], t])
+			img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(t * 960, 0))
+		sheet.save_png("res://shots/art_%s.png" % v[0])
+	print("SHOT art")
+
+## Every effect at four ages, sunset and night, plus the ball's trail.
+func effects() -> void:
+	var a := Arena.new()
+	add_child(a)
+	a.set_quality(2)
+	a.hide_back(1)
+	var fx := Fx.new()
+	add_child(fx)
+	for q: MeshInstance3D in [fx.shadow, fx.land, fx.ring, fx.reticle]:
+		q.hide()
+	var ball: Node3D = load("res://assets/models/ball.glb").instantiate()
+	add_child(ball)
+	ball.scale = Vector3.ONE * 0.075
+	var c := cam(Vector3(0, 1.7, 6.4), Vector3(0, 1.1, 0), 42)
+	for t in 2:
+		a.set_time(["sunset", "night"][t])
+		await _frames(20)
+		var sheet := Image.create(1920, 540 * 3, false, Image.FORMAT_RGB8)
+		var k := 0
+		for f in 40:
+			if f == 0:
+				fx.burst("spark", Vector3(-2.6, 1.5, 0.5), Vector3(0.6, 0.25, 0.5), Color(1.0, 0.45, 0.3), 1.0)
+				if fx.has_method("wave"): fx.wave(Vector3(-0.2, 2.2, 0.5), Color(0.45, 1.0, 0.6), 1.0, 1.0)
+				fx.burst("juice", Vector3(-1.1, 1.5, 0.5), Vector3(0.3, 0.65, 0.5), Color(1.0, 0.7, 0.15), 1.0)
+				fx.burst("dust", Vector3(0.5, 0.02, 1.2), Vector3.UP, Color(0, 0, 0, 0), 1.0)
+				fx.mark(Vector3(0.5, 0, 1.2), 0.8)
+				fx.burst("glass", Vector3(1.6, 1.5, 0.5), Vector3(0, 0, 1), Color(0, 0, 0, 0), 1.0)
+				fx.burst("confetti", Vector3(3.0, 2.6, -1.0), Vector3.DOWN)
+				fx.reset_trail()
+				fx.trail_col = Color(1.0, 0.45, 0.3)
+				fx.trail_pow = 0.9
+			ball.position = Vector3(-3.4 + f * 0.32, 2.6 - 0.05 * f, -1.0)
+			fx.draw_trail(ball.position, 1.0 / 60, c.global_position)
+			await get_tree().process_frame
+			if f in [1, 4, 8, 14, 22, 34]:
+				await RenderingServer.frame_post_draw
+				var img := get_viewport().get_texture().get_image()
+				img.convert(Image.FORMAT_RGB8)
+				img.save_png("res://shots/fx_%d_%d.png" % [t, f])
+				img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+				sheet.blit_rect(img, Rect2i(0, 0, 960, 540), Vector2i(k % 2 * 960, k / 2 * 540))
+				k += 1
+		sheet.save_png("res://shots/effects_%d.png" % t)
+	print("SHOT effects")
+
+## GPU cost of the play view, preset by preset: median and best tenth of the frames, so other programs disturb it less.
+func cost() -> void:
+	_game()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+	Net.solo(false)
+	Net.start_match()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	for q: int in [2, 1, 0]:
+		Opt.graphics(get_window(), q)
+		app.arena.set_quality(q)
+		for t: String in ["sunset", "night"]:
+			app.arena.set_time(t)
+			await _frames(60)
+			var g := []
+			for i in 500:
+				await get_tree().process_frame
+				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+			g.sort()
+			print("COST q%d %s median %.2f ms  best tenth %.2f ms" % [q, t, g[250], g[50]])

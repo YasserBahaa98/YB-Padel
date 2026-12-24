@@ -8,12 +8,12 @@ uniform float sss_amt = 0.25;
 
 void toon_light(vec3 n, vec3 l, vec3 v, float att, vec3 col, float rough, float spec_amt, bool dirl, inout vec3 diff, inout vec3 spec) {
 	float ndl = dot(n, l);
-	float w = clamp((ndl + wrap_amt) / (1.0 + wrap_amt), 0.0, 1.0);
-	float s = w * mix(1.0, att, dirl ? 1.0 : 0.0);
+	float wrap = dirl ? 0.05 : wrap_amt;       // the sun's own shadow starts at the terminator, so the ramp has to end before it
+	float s = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
 	float hi = smoothstep(0.34 - band_soft, 0.34 + band_soft, s);
 	float mid = smoothstep(0.06, 0.06 + band_soft * 1.6, s);
 	float ramp = mid * 0.42 + hi * 0.40 + s * 0.18;
-	float fall = dirl ? 1.0 : att;
+	float fall = att;
 	vec3 edge = sss_tint * sss_amt * mid * (1.0 - hi);
 	diff += (vec3(ramp) + edge) * fall * col / PI;
 	vec3 h = normalize(l + v);

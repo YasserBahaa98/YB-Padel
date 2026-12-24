@@ -2,7 +2,7 @@ class_name Arena extends Node3D
 ## The rooftop club: court, stands, bar, skyline, lights and sky. Two moods, three quality levels.
 
 const TIMES := {
-	"sunset": {"top": Color(0.16, 0.17, 0.42), "mid": Color(0.74, 0.36, 0.46), "hor": Color(1.0, 0.64, 0.38), "sun": Color(1.0, 0.80, 0.56), "sun_e": 1.55, "rot": Vector3(-34, -128, 0), "amb": 0.62, "flood": 1.6, "stars": 0.15, "night": 0.35,
+	"sunset": {"top": Color(0.16, 0.17, 0.42), "mid": Color(0.74, 0.36, 0.46), "hor": Color(1.0, 0.56, 0.36), "sun": Color(1.0, 0.80, 0.56), "sun_e": 1.55, "rot": Vector3(-34, -128, 0), "amb": 0.62, "flood": 1.6, "stars": 0.15, "night": 0.35,
 		"haze": Color(0.93, 0.56, 0.45), "wall": Color(0.42, 0.26, 0.28), "fog": Color(1.0, 0.68, 0.5), "exp": 1.0},
 	"night": {"top": Color(0.015, 0.02, 0.07), "mid": Color(0.06, 0.05, 0.17), "hor": Color(0.26, 0.15, 0.30), "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.38, "rot": Vector3(-52, 150, 0), "amb": 0.75, "flood": 4.0, "stars": 1.0, "night": 1.0,
 		"haze": Color(0.20, 0.13, 0.27), "wall": Color(0.10, 0.08, 0.15), "fog": Color(0.4, 0.4, 0.75), "exp": 1.15},
@@ -23,6 +23,7 @@ var _hi := 0
 var _clock := 0.0
 var _sky: ShaderMaterial
 var _city: ShaderMaterial
+var _pyr: ShaderMaterial
 var _noise: NoiseTexture2D
 var _probe: ReflectionProbe
 var _turf: ShaderMaterial
@@ -31,6 +32,9 @@ const TURF := [[Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.02, 
 	[Color(0.25, 0.13, 0.49), Color(0.31, 0.18, 0.57)], [Color(0.13, 0.14, 0.18), Color(0.18, 0.19, 0.24)]]
 var _fogv: FogVolume
 var _we: WorldEnvironment
+var _dof := CameraAttributesPractical.new()
+var _beauty := true
+var _q := 2
 
 static func font(weight := 700, stretch := 100) -> SystemFont:
 	var f := SystemFont.new()
@@ -94,6 +98,10 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.04
 	_we.environment = env
 	add_child(_we)
+	_dof.dof_blur_far_enabled = true
+	_dof.dof_blur_far_distance = 11.0
+	_dof.dof_blur_far_transition = 14.0
+	_dof.dof_blur_amount = 0.05
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -122,6 +130,7 @@ func _environment() -> void:
 			l.shadow_bias = 0.05
 			l.shadow_normal_bias = 1.5
 			l.shadow_blur = 1.5
+			l.light_volumetric_fog_energy = 1.6
 			floods.append(l)
 	for spec: Array in [[Vector3(0, 2.6, -18.6), Color(1, 0.62, 0.35), 2.6, 9.0], [Vector3(0, 1.4, 18.2), Color(0.9, 0.3, 0.8), 2.2, 8.0], [Vector3(-13.5, 2.4, -17), Color(1, 0.6, 0.3), 1.6, 7.0], [Vector3(13.5, 2.4, -17), Color(1, 0.6, 0.3), 1.6, 7.0]]:
 		var o := OmniLight3D.new()
@@ -181,7 +190,10 @@ func _court() -> void:
 var _backs := {}
 
 ## Hide the back-wall frame the camera looks through: side 1 (+z), -1, or 0 to show both.
+## 0 also means menu or replay, the only times the background may blur.
 func hide_back(side: int) -> void:
+	_beauty = side == 0
+	_we.camera_attributes = _dof if _beauty and _q >= 2 else null
 	for m: MeshInstance3D in _backs:
 		m.visible = _backs[m] != side
 
@@ -273,6 +285,7 @@ func _crowd_build() -> void:
 
 func _city_build() -> void:
 	_city = _mat("city")
+	_pyr = _mat("city", {"pyramid": true})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var mm := MultiMesh.new()
@@ -311,17 +324,14 @@ func _city_build() -> void:
 		p.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(p)
 
-var _pyr := StandardMaterial3D.new()
-
 func set_time(t: String) -> void:
 	var c: Dictionary = TIMES[t]
 	for k: Array in [["top", "top"], ["mid", "mid"], ["horizon", "hor"], ["sun_col", "sun"], ["stars", "stars"]]:
 		_sky.set_shader_parameter(k[0], c[k[1]])
-	_city.set_shader_parameter("haze", c.haze)
-	_city.set_shader_parameter("wall", c.wall)
-	_city.set_shader_parameter("night", c.night)
-	_pyr.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_pyr.albedo_color = Color(c.haze).darkened(0.16).lerp(c.wall, 0.12)
+	for m: ShaderMaterial in [_city, _pyr]:
+		m.set_shader_parameter("haze", c.haze)
+		m.set_shader_parameter("wall", c.wall)
+		m.set_shader_parameter("night", c.night)
 	sun.rotation_degrees = c.rot
 	sun.light_color = c.sun
 	sun.light_energy = c.sun_e
@@ -335,6 +345,9 @@ func set_time(t: String) -> void:
 
 ## 0 low, 1 medium, 2 high
 func set_quality(q: int) -> void:
+	_q = q
+	_we.camera_attributes = _dof if _beauty and q >= 2 else null
+	get_viewport().use_debanding = q >= 1
 	_turf.set_shader_parameter("base", TURF[Opt.court][0])
 	_turf.set_shader_parameter("base2", TURF[Opt.court][1])
 	_turf.set_shader_parameter("sandy", 1.0 if Opt.court == 0 else 0.0)

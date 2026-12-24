@@ -59,7 +59,7 @@ static func dress(root: Node, c: Dictionary) -> Dictionary:
 				"limb":
 					m = solid(col, b.roughness, b.metallic)
 					own.eye.set_shader_parameter("lid", c.get("lid", col.darkened(0.08)))
-				"accent": m = solid(c.accent, 0.8, 0.0, 0.10, 0.0, 0.8)
+				"accent": m = solid(c.accent, 0.8, 0.0, 0.10, 0.0, 0.8) if c.id != "dragon" else solid(c.accent, 0.45)      # his are leaves, not towelling
 				"white": m = solid(col, 0.75, 0.0, 0.05, 0.0, 0.4)
 				"gold": m = solid(Color(1.0, 0.70, 0.20), 0.22, 0.85, 0.02)
 				"lens":
@@ -69,7 +69,29 @@ static func dress(root: Node, c: Dictionary) -> Dictionary:
 				"r_rim": m = solid(c.racket[1], 0.35)
 				_: m = solid(col, b.roughness, b.metallic)
 			mi.set_surface_override_material(s, m)
+	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false):
+		for b: Array in [["footL", 0.20], ["footR", 0.20], ["body", 0.52]]:
+			_contact(sk, b[0], b[1])
 	return own
+
+## Soft shadow on the floor under one bone, so nobody floats when the floodlights cancel out each other's shadows.
+static func _contact(sk: Skeleton3D, bone: String, r: float) -> void:
+	var at := BoneAttachment3D.new()
+	at.bone_name = bone
+	sk.add_child(at)
+	var mi := MeshInstance3D.new()
+	if not _cache.has("ground"):
+		var gm := ShaderMaterial.new()
+		gm.shader = preload("res://assets/shaders/ground.gdshader")
+		gm.render_priority = -2
+		_cache["ground"] = QuadMesh.new()
+		_cache["ground"].material = gm
+	mi.mesh = _cache["ground"]
+	mi.scale = Vector3(r, sk.get_bone_global_rest(sk.find_bone(bone)).origin.y, r)
+	mi.extra_cull_margin = 2.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	at.add_child(mi)
 
 ## The "Faces" setting on a dressed character: 0 full, 1 dot eyes and a line, 2 nothing at all.
 static func face(root: Node, own: Dictionary, style: int) -> void:

@@ -25,5 +25,6 @@ void fragment() {
 	float a = 1.0 - (1.0 - c.x) * (1.0 - c.y);
 	ALBEDO = color;
 	METALLIC = 0.4; ROUGHNESS = 0.45;
+	if (diamond) a *= step(wp.y, 0.826 + 0.0016 * wp.x * wp.x);      // the tape is a hair in front: do not draw over it
 	ALPHA = clamp(a, 0.0, 1.0);
 }

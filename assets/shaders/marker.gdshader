@@ -12,7 +12,7 @@ void fragment() {
 	if (mode == 0) { a = smoothstep(1.0, 0.25, r) * 0.55 * amount; c = vec3(0.0); }
 	else if (mode == 1) {
 		float n = sin(p.x * 14.0 + p.y * 9.0) * 0.08;
-		a = smoothstep(0.95, 0.5, r * vec2(1.0, 0.8).x + n) * 0.55 * amount; c = vec3(0.92, 0.85, 0.62);
+		a = smoothstep(0.95, 0.5, r + n) * (0.35 + 0.65 * smoothstep(0.0, 0.7, r)) * col.a * amount;
 	} else if (mode == 2) {
 		float t = 0.62 + 0.10 * sin(TIME * 9.0);
 		a = (1.0 - smoothstep(0.05, 0.05 + w, abs(r - t))) * 0.8 + (1.0 - smoothstep(0.10, 0.10 + w, r)) * 0.9;
