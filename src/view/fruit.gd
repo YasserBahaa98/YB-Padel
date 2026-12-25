@@ -2,8 +2,10 @@ class_name Fruit extends Node3D
 ## A fruit athlete. All motion is procedural: planted gait, two-bone reach to the true contact point, springs for
 ## squash, leaves and lean. Model space: faces +Z, right hand on -X.
 
-const SCALE := 1.12
-const GRIP := 0.345            # grip to racket sweet spot
+const SCALE := 1.07
+const SLIM := 0.90             # torso width and depth
+const RACKET := 1.32           # racket scale
+const GRIP := 0.345 * RACKET / SCALE            # grip to racket sweet spot, in body units
 const ARM := 0.50              # comfortable reach; beyond it the body goes along
 const EMOTES: Array[String] = ["", "Vamos!", "Come get it", "Slow clap", "Ha. Ha.", "Hips don't lie", "Boooring", "Kiss goodbye"]
 
@@ -134,7 +136,8 @@ func _build() -> void:
 	_girth = Vector3(_rest["armL"].x + 0.05, _mid.y - 0.42, lips.get_aabb().end.z + 0.03)
 	racket = load("res://assets/models/racket.glb").instantiate()
 	Looks.dress(racket, info)
-	racket.scale = Vector3.ONE * SCALE
+	racket.scale = Vector3.ONE * RACKET
+	_girth *= Vector3(SLIM, 1.0, SLIM)
 	add_child(racket)
 
 func bump(v: float) -> void:
@@ -263,7 +266,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	var run_yaw := clampf(ang * 0.72, -1.05, 1.05) * gw
 	var sw := sin(_phase * TAU)
 	var hip_y := _hip.to(float(S.hip) + run_yaw * (1.0 - float(S.exact)) - sw * 0.16 * gw + float(E.yaw) * ew, 24.0, 0.72, dt)
-	var chest_y := _chest.to(float(S.chest) + run_yaw * 0.28 * (1.0 - float(S.exact)) + sw * 0.20 * gw + float(E.yaw) * 0.4 * ew, 21.0, 0.62, dt)
+	var chest_y := _chest.to(float(S.chest) + _hx.x * 0.25 * alert * (1.0 - float(S.exact)) + run_yaw * 0.28 * (1.0 - float(S.exact)) + sw * 0.20 * gw + float(E.yaw) * 0.4 * ew, 21.0, 0.62, dt)
 
 	# --- weight
 	var cr := lerpf(0.42 * alert + 0.10, 0.30, gw) + float(S.crouch) + _wide * 0.30 + fl * 0.35 + float(E.crouch) * ew
@@ -308,20 +311,22 @@ func drive(d: Dictionary, dt: float) -> void:
 	var lean_b := Basis.from_euler(Vector3(_lx.x, 0, _lz.x))
 	var hipb := Basis.from_euler(Vector3(_lx.x * 0.45, 0, _lz.x * 0.55 + sway)) * Basis(Vector3.UP, hip_y)
 	_g["root"] = Transform3D.IDENTITY
-	_g["hips"] = Transform3D(hipb, Vector3(_root.x.x + sway * 0.4, hy, _root.x.z - 0.03 * _crouch.x))
+	_g["hips"] = Transform3D(hipb.scaled_local(Vector3(SLIM, 1.0, SLIM)), Vector3(_root.x.x + sway * 0.4, hy, _root.x.z - 0.03 * _crouch.x))
 	var sq := _sq.x + sin(_t * 2.3) * 0.010
 	var bb := Basis.from_euler(Vector3(_lx.x + 0.07 * _crouch.x, 0, _lz.x + sway * 0.4)) * Basis(Vector3.UP, lerpf(hip_y, chest_y, 0.72))
 	var body_o: Vector3 = _g["hips"] * _off("body")
-	_g["body"] = Transform3D(bb.scaled_local(Vector3(1.0 + sq * 0.55, 1.0 - sq, 1.0 + sq * 0.55)), body_o)
+	_g["body"] = Transform3D(bb.scaled_local(Vector3((1.0 + sq * 0.55) * SLIM, 1.0 - sq, (1.0 + sq * 0.55) * SLIM)), body_o)
 	var lk: Vector3 = inv * (Vector3(d.look) - (position + Vector3(0, 1.25 + air, 0)))
-	var ly := clampf(atan2(lk.x, maxf(lk.z, 0.05)) - chest_y, -0.85, 0.85)
+	var ly := clampf(wrapf(atan2(lk.x, lk.z) - chest_y, -PI, PI), -1.45, 1.45)          # over the shoulder if it has to be
+	if absf(ly) > 1.0 and ly * _hx.x < 0.0 and absf(_hx.x) > 0.3:                        # right behind: keep looking over the same shoulder
+		ly = 1.45 * signf(_hx.x)
 	var lp := clampf(atan2(lk.y, Vector2(lk.x, lk.z).length()), -0.55, 1.0)
 	if E.has("look") and ew > 0.4:
 		ly = E.look.x; lp = E.look.y
 	_hx.to(ly, 19.0, 0.72, dt)
 	_hy.to(lp, 19.0, 0.72, dt)
 	var tb := bb * Basis.from_euler(Vector3(-_hy.x * 0.34 - _lx.x * 0.45 + _jx.x, _hx.x * 0.46, float(E.tilt) * ew + _jz.x))
-	_g["top"] = Transform3D(tb.scaled_local(Vector3(1.0 + sq * 0.4, 1.0 - sq * 0.9, 1.0 + sq * 0.4)), _g["body"] * _off("top"))
+	_g["top"] = Transform3D(tb.scaled_local(Vector3((1.0 + sq * 0.4) * SLIM, 1.0 - sq * 0.9, (1.0 + sq * 0.4) * SLIM)), _g["body"] * _off("top"))
 	_child("tuft", "top", Basis.from_euler(Vector3(_tufx.x * 0.6, 0, _tufz.x * 0.6)))
 	_child("tuft2", "tuft", Basis.from_euler(Vector3(_tufx.x * 0.95, 0, _tufz.x * 0.95)))
 	_face(d, dt, E, ew, st)
@@ -354,7 +359,7 @@ func drive(d: Dictionary, dt: float) -> void:
 		_twirl = _twirl if _twirl < 1.0 else 0.0
 		rb = rb * Basis(Vector3.BACK, TAU * _ss(_twirl, 0.0, 1.0))
 	_g["handR"] = Transform3D(rb, _g["handR"].origin)
-	racket.transform = Transform3D(rb.scaled(Vector3.ONE * SCALE), _g["handR"].origin * SCALE + rb * Vector3(-0.030, -0.030, 0.0) * SCALE)
+	racket.transform = Transform3D(rb.scaled(Vector3.ONE * RACKET), _g["handR"].origin * SCALE + rb * Vector3(-0.030, -0.030, 0.0) * SCALE)
 	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
 	racket_pos = gt * (racket.position + z * GRIP * SCALE)
 	racket_dir = gt.basis * z

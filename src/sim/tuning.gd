@@ -34,7 +34,8 @@ const SPIN_E := 0.012              # topspin lifts, backspin deadens the floor b
 const SPEED := 5.4
 const SPEED_1V1 := 6.3
 const ACCEL := 38.0
-const CHARGE_SLOW := 0.62
+const CHARGE_SLOW := 0.45          # preparing a shot: get there first, then load
+const BACKPEDAL := 0.68            # away from the net while the ball is still in the air
 const DASH_SPEED := 9.5
 const DASH_T := 11
 const DASH_CD := 75
@@ -51,8 +52,10 @@ const PERFECT := 1                 # |err| in ticks
 const GOOD := 3
 const CHARGE_T := 40               # ticks to full charge
 const TAP := 7                     # shorter than this is a block
-const GLIDE := 4.2                 # m/s of automatic footwork into the ball
-const REACH := 0.95                # leftover distance to the ideal spot that still makes contact
+const GLIDE := 2.4                 # m/s of the last small step into the ball
+const REACH := 0.90                # leftover distance to the ideal spot that still makes contact
+const SET := 0.15                  # leftover distance that still counts as standing right
+const FOOT_OK := 0.65              # footwork needed for a perfect hit or a finisher
 const FWD := 0.42                  # ideal contact: this far in front ...
 const LAT := 0.72                  # ... and this far to the side
 const Y_GROUND := 0.9
@@ -76,7 +79,7 @@ const SHOT := {
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.TOP:      [12.0, 18.0,   8.0,  0.0, 0.60, 4.0, 9.0, 0.0, 0.6],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
-	K.LOB:      [ 6.2,  4.6,   1.0,  0.0, 2.6,  6.5, 9.4, 0.0, 0.5],
+	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.5, 9.4, 0.0, 0.5],
 	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
 	K.VOLLEY:   [14.0, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
@@ -89,7 +92,9 @@ const SHOT := {
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
-const LOB_AIR := [1.65, 2.05]      # longest flight of a lob in seconds, at no/full charge
+const LOB_AIR := [2.15, 1.58]      # flight of a lob in seconds: a bad one hangs there to be smashed, a loaded clean one is gone
+const LOB_TOP := 6.0               # and dips behind them with this much topspin
+const KICK_FROM := 5.2             # m from the net: from further back no smash leaves the court or comes home
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it
 const BRING_BACK := 0.8            # charge a kick smash needs to come back over the net off their glass

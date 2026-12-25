@@ -13,6 +13,8 @@ static var quality := 2
 static var fullscreen := true
 static var vsync := true
 static var show_fps := false
+static var show_ping := true
+static var show_keys := false    # the list of shots and buttons, top right
 static var master := 0.9
 static var music := 0.6
 static var sfx := 1.0
@@ -25,7 +27,7 @@ static var court := 0
 static var view := 0             # camera, MatchView.VIEWS
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()

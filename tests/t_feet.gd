@@ -1,0 +1,157 @@
+extends RefCounted
+## Standing right, the honest ring, and the run around the outside.
+var h
+const S := preload("res://tests/t_shots.gd")
+const B := preload("res://tests/t_balance.gd")
+
+static func still() -> Array:
+	return [Inp.none(), Inp.none(), Inp.none(), Inp.none()]
+
+## Whatever the ring shows at release is what the shot gets, at any depth, off the glass, standing or running.
+func test_ring_and_hit_agree() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var hits := [0, 0]
+	var bad := 0
+	var worst := ""
+	for n in 500:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(4.5, 8.0)), "at": Vector3(rng.randf_range(-1.2, 1.2), 0, rng.randf_range(5.5, 9.2)), "pace": rng.randf_range(10, 18)})
+		var glass := n % 2 == 0
+		var off := rng.randi_range(-4, 4)
+		var mv := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) if n % 4 > 1 else Vector2.ZERO
+		var shown := 99
+		var hold := false
+		for k in 260:
+			var best := m.best_contact(0, 90)
+			var q := m.pl[0]
+			var btn := 0
+			if q.st in [Pl.IDLE, Pl.CHARGE] and shown == 99:
+				if (m.walled or not glass) and best >= 0 and best <= T.LEAD + 14 + off:
+					hold = true
+				if hold:
+					if best >= 0 and best - 1 <= T.LEAD + off and q.st == Pl.CHARGE:
+						shown = best - 1 - T.LEAD
+					else:
+						btn = Inp.TOP
+			m.step([Inp.pack(mv if shown == 99 else Vector2.ZERO, Vector2(0, 0.7), btn), 0, 0, 0].map(func(x: int) -> int: return x if x else Inp.none()))
+			if shown != 99:
+				if q.hit_at > 0:
+					hits[int(glass)] += 1
+					if absi(q.err - shown) > 1:
+						bad += 1
+						worst = "glass %s shown %d got %d" % [glass, shown, q.err]
+				break
+			if m.ph != MatchSim.Ph.RALLY:
+				break
+	print("    %d on the way in, %d off the glass, %d disagree" % [hits[0], hits[1], bad])
+	h.ok(hits[0] > 100 and hits[1] > 60, "enough contacts %s" % [hits])
+	h.ok(bad <= (hits[0] + hits[1]) / 50, "the ring told the truth: %d did not, %s" % [bad, worst])
+
+## The same ball and the same timing, from further and further away.
+func test_bad_feet_bad_shot() -> void:
+	var speed := []
+	var foot := []
+	for off in [0.0, 0.4, 0.8, 1.1, 1.5]:
+		var r := S.scenario({"to": Vector3(0.7, 0, 5.2), "at": Vector3(-off, 0, 8.6), "pace": 12.0, "btn": Inp.FLAT, "hold": 34})
+		speed.append(r.hit.power if r.hit else 0.0)
+		foot.append(r.hit.foot if r.hit else -1.0)
+		h.ok(not r.hit or not r.hit.perfect or off < 0.6, "no perfect from %.1f m off" % off)
+	print("    power %s\n    feet  %s" % [speed, foot])
+	h.ok(foot[0] > 0.9 and speed[0] > 20.0, "standing right is rewarded")
+	h.ok(speed[3] < speed[0] * 0.75, "reaching is weak")
+	h.ok(foot[4] < 0.0, "too far is a miss, nobody is pulled to the ball")
+
+func test_charging_slows() -> void:
+	var gone := []
+	for btn in [0, Inp.FLAT]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 6), "at": Vector3(-3, 0, 6), "pace": 7.0, "clr": 3.0})
+		for k in 40:
+			m.step([Inp.pack(Vector2.RIGHT, Vector2(0, 0.7), btn), Inp.none(), Inp.none(), Inp.none()])
+		gone.append(m.pl[0].p.x + 3.0)
+	h.ok(gone[1] < gone[0] * 0.6, "charging is slower: %s" % [gone])
+
+## Outside, round to their half, never through their doors, and home again through the own one.
+func test_round_the_outside() -> void:
+	var m := MatchSim.new()
+	m.ph = MatchSim.Ph.POINT
+	var q := m.pl[0]
+	q.p = Vector3(4, 0, 1)
+	var walk := func(to: Vector3) -> bool:
+		for k in 500:
+			var d := to - q.p
+			if d.length() < 0.2:
+				return true
+			m.pt = 0
+			m.step([Inp.pack(Vector2(d.x, d.z) * 3.0, Vector2.ZERO, 0), Inp.none(), Inp.none(), Inp.none()])
+			if absf(q.p.x) < T.HALF_W - 0.1 and q.p.z < 0.3 and q.p.z > -T.HALF_L:
+				h.ok(false, "got into their court at %s" % q.p)
+				return false
+		return false
+	h.ok(walk.call(Vector3(6.5, 0, 1)), "out")
+	h.ok(walk.call(Vector3(6.5, 0, -6)), "their half")
+	h.ok(not walk.call(Vector3(2, 0, -1)), "their door is shut")
+	h.ok(walk.call(Vector3(7, 0, -11.5)), "corner")
+	h.ok(walk.call(Vector3(0, 0, -11.5)), "behind their glass")
+	h.ok(walk.call(Vector3(7, 0, -11.5)) and walk.call(Vector3(6.5, 0, 1)) and walk.call(Vector3(3, 0, 1)), "home")
+
+## A ball that left over their side of the fence can be lobbed back in from there.
+func test_save_from_their_half() -> void:
+	for at in [Vector3(8.0, 1.0, -3.5), Vector3(7.2, 1.0, -6.0), Vector3(-9.0, 1.0, -5.0)]:
+		for b in [Inp.LOB, Inp.FLAT]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3.ZERO})
+			m.bounces = 1
+			m.crossed = false
+			m.exited = 1
+			m.ball.p = at + Vector3(0, 0.6, 0.6)
+			m.ball.v = Vector3(0, 0.5, -1.5)
+			m.ball.s = Vector3.ZERO
+			m.pl[0].p = Vector3(at.x - T.LAT, 0, at.z + T.FWD)
+			var hit := false
+			var inside := false
+			for k in 240:
+				var best := m.best_contact(0, 60)
+				m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.7), b if not hit and (best < 0 or best > T.LEAD) else 0), Inp.none(), Inp.none(), Inp.none()])
+				for e in m.events:
+					if e.type == "hit":
+						hit = true
+						h.ok(e.kind == T.K.SAVE, "an exit save")
+					elif e.type == "ball" and hit and e.hit == Ball.FLOOR and not inside:
+						inside = Ball.inside(e.p) and e.p.z < 0.0
+						break
+				m.events.clear()
+				if inside or m.ph != MatchSim.Ph.RALLY:
+					break
+			h.ok(hit and inside and m.bounces == 1, "back in from %s with %d" % [at, b])
+
+## A clean lob is quick and gets behind a net player who reacts at once; a late one hangs and lands short.
+func test_lobs() -> void:
+	var air := []
+	var deep := []
+	for off in [0, -5]:           # clean, then late
+		var r := B.hit(Vector3(0.7, 0.9, 8.0), Inp.LOB, 1.0, off, Vector2(0, 0.9))
+		h.ok(r["in"], "the lob lands in")
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
+		m.bounces = 1
+		m.ball.p = Vector3(0.7, 0.9, 8.0)
+		var q := m.pl[0]
+		q.charge = 1.0; q.err = off; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
+		m._hit(0)
+		m.pl[2].p = Vector3(0, 0, -2.8)
+		var early := 99.0            # height at which the net player can first meet it
+		var t := 0
+		for k in 200:
+			m.step([Inp.none(), Inp.none(), Inp.pack(Vector2(0, -1) if k > 14 else Vector2.ZERO, Vector2.ZERO, 0), Inp.none()])
+			if m.bounces > 0 or m.ph != MatchSim.Ph.RALLY:
+				break
+			t += 1
+			if absf(m.ball.p.z) > 0.5 and absf(m.pl[2].p.z + T.FWD + 0.0 - m.ball.p.z) < 0.9 and m.ball.p.y < 3.0:
+				early = minf(early, absf(m.pl[2].p.z))
+		air.append(t / 60.0)
+		deep.append(early)
+	print("    air %s, met in the air at %s m from the net" % [air, deep])
+	h.ok(air[0] < air[1] - 0.2, "a clean lob is quicker")
+	h.ok(deep[0] > T.KICK_FROM, "a clean lob takes the winning smash away")

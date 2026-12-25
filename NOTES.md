@@ -17,6 +17,8 @@
 - **Timing error becomes direction, depth and net clearance**, never chance.
 - **Bots are basic on purpose.** They do not chase balls outside the cage. They need a moment to read a shot and get sloppier with ball speed and rally length; without that four of them never miss.
 - **What a shot may not do is checked, not hoped for.** `_hit` flies the ball ahead (`Shots.escapes`) and takes pace and spin off anything that would come back over the net or leave the cage, unless it is a finisher (`T.BRING_BACK`). `T.AIR` caps the flight of everything that is not a lob, `T.HOT` is the speed at which a block stops working. `t_balance.gd` holds these rules over thousands of contacts.
+- **The dial and the hit share one calculation.** `best_contact` picks the pass of the ball to play and `_plan` commits to the same one; `t_feet.gd` compares them over hundreds of balls. The dial moves a fixed distance per tick, so its picture is the error you get.
+- **Bodies face the ball up to side-on, never past it.** `MatchView._facing` limits the turn, chest and head do the rest (`Fruit.drive`).
 - **The crowd is silent until something happens.** There is no background loop: `Sfx.crowd` plays applause, a gasp or a roar after points, big smashes and saves.
 - **The tutorial runs on a normal singles match.** `Tutor` keeps the sim in "point over" between balls, launches the feeds itself, and judges the same events the match view gets.
 - **Friends need the same build.** A change to `src/sim` changes the match, so raise `Net.VERSION` with it; other builds are then turned away at the door.

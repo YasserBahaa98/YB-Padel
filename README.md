@@ -10,7 +10,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
 
-New here? **Tutorial** in the main menu teaches every shot on the court, in about four minutes.
+New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again. Settings can show FPS, latency and a small list of the controls while you play.
 
 Empty seats are filled by bots. With more than four people the rest watch from the bench: losers go to the back of the queue, winners stay on. The host sets doubles or singles, games per set and sets to win.
 
@@ -44,7 +44,9 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 
 - **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.15 s later, so let go when the blades close on the small ring and it turns green.
 - **Timing.** The game tells you PERFECT, GOOD, or how many milliseconds EARLY or LATE you were. Early pulls the ball across you, late pushes it wide and lower over the net. More charge makes a bad release cost more.
-- **Feet.** Get there first: stretching weakens the shot even with perfect timing. Standing still as the opponent hits gives you a fast first step.
+- **The dial.** Blades outside the ring: early. On it: now. Inside it: late. A second, faint dial shows the chance after the glass.
+- **Feet.** Nothing pulls you to the ball. Stand one step beside it: from a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and load second. Standing still as the opponent hits gives you a fast first step.
+- **Lobs.** Loaded and on time, a lob is quick and drops behind the net players. A late or stretched one hangs and lands short, ready to be smashed. Winning smashes only work from within 5.2 m of the net.
 - **Tap.** A very short press is a block. It tames normal balls. A hard smash only pops up off it, and a badly timed tap loses the point: load the volley, or step back and use the glass.
 - **A bad contact is a weak ball.** A mistimed drive, topspin or slice floats back short. It never turns into a high lob.
 - **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a loaded and nearly perfect kick smash, or a perfect flat smash from close to the net.
@@ -61,7 +63,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 | Vibora | The same with a full charge: side spin that bites on the glass |
 | Smash | Flat on a high ball: the fastest shot, low off the glass |
 | Kick smash | Topspin on a high ball: slower, jumps much higher. Loaded and on time it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
-| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice |
+| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. The white line shows what is under the ball, the yellow one where it goes, the green circle where to stand |
 
 At 40-40 the next point wins the game. The receivers can change sides with the lob button.
 

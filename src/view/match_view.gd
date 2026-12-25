@@ -32,6 +32,9 @@ var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
 var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
+const SEE := 1.0                               # ticks between drawing the dial and seeing it on a screen
+var _ring_t := 0.0
+var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
 var teach := false                             # in the tutorial the ring shows even when it is switched off
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
@@ -347,10 +350,23 @@ func _walk(i: int, m: MatchSim, now: float) -> Vector3:
 	var u := smoothstep(_from_t, maxf(_from_t + 1.0, float(m.tick - m.pt + T.RESET_T - 4)), now)
 	if absf(a.x) < T.HALF_W:
 		return a.lerp(b, u)
-	var door := Vector3(signf(a.x) * T.HALF_W, 0, clampf(absf(a.z), 0.9, T.DOOR - 0.5) * MatchSim.zs(MatchSim.team(i)))
-	var first := a.distance_to(door)
-	var gone := u * (first + door.distance_to(b))
-	return a.move_toward(door, gone) if gone < first else door.move_toward(b, gone - first)
+	var z := MatchSim.zs(MatchSim.team(i))
+	var sx := signf(a.x)
+	var way: Array[Vector3] = [a]
+	if absf(a.z) > T.HALF_L and absf(a.x) < 5.8:                 # from behind the glass: round the corner first
+		way.append(Vector3(sx * 5.8, 0, a.z))
+	way.append(Vector3(sx * T.HALF_W, 0, clampf(a.z * z, 0.9, T.DOOR - 0.5) * z))
+	way.append(b)
+	var total := 0.0
+	for j in way.size() - 1:
+		total += way[j].distance_to(way[j + 1])
+	var gone := u * total
+	for j in way.size() - 1:
+		var leg := way[j].distance_to(way[j + 1])
+		if gone <= leg:
+			return way[j].move_toward(way[j + 1], gone)
+		gone -= leg
+	return b
 
 func _facing(i: int, tm: int, m: MatchSim, b: Vector3) -> float:
 	var q := m.pl[i]
@@ -361,12 +377,19 @@ func _facing(i: int, tm: int, m: MatchSim, b: Vector3) -> float:
 	if m.ph == MatchSim.Ph.OVER or (m.ph == MatchSim.Ph.POINT and m.pt > 30):
 		var c := cam.global_position - p
 		return atan2(c.x, c.z)
+	# Eyes on the ball, never the back to the net: with the ball behind, stand sideways and look over the shoulder.
 	var to := b - p
 	var want := wrapf(atan2(to.x, to.z) - base, -PI, PI)
-	var lim := 0.35 if q.st in [Pl.SWING, Pl.RECOVER] else (0.9 if absf(p.x) < T.HALF_W else 1.5)
-	if q.st == Pl.CHARGE:
-		lim = 0.55
-	return base + clampf(want, -lim, lim)
+	if absf(want) > 1.9 and want * _turn[i] < 0.0:                   # straight behind: do not spin from one side to the other
+		want = signf(_turn[i]) * PI
+	var lim := 1.6
+	if q.st in [Pl.SWING, Pl.RECOVER]:
+		lim = 0.5
+	elif q.st == Pl.CHARGE and m.ph != MatchSim.Ph.TOSS:             # racket back, shoulder to the net, then it unwinds into the shot
+		var sd := -float(_d[i].side)
+		want = sd * clampf(want * sd, 0.55, 1.35)
+	_turn[i] = clampf(want, -lim, lim)
+	return base + _turn[i]
 
 func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
 	_squash = maxf(0.0, _squash - dt * 9.0)
@@ -407,6 +430,28 @@ func contact_in(m: MatchSim, slot: int) -> int:
 		return best
 	return m.best_contact(slot, 90)
 
+## Where to play a ball that has left the cage: [ticks, place to stand]. The easiest height we can still run to, or the last chance.
+func chase_spot(m: MatchSim, s: int) -> Array:
+	var z := MatchSim.zs(MatchSim.team(s))
+	var q := m.pl[s]
+	var out := [-1, Vector3.ZERO]
+	var bc := 99.0
+	for k in range(4, 190):
+		if m.path_bounces(k) > 1:
+			break
+		var c := m.path_at(k)
+		if c.y > 1.9 or c.y < 0.3 or absf(c.x) < T.HALF_W + 0.5 and absf(c.z) < T.HALF_L + 0.5:
+			continue
+		var st := Vector3(c.x - T.LAT * z, 0, c.z + T.FWD * z)
+		if absf(st.x) < T.HALF_W + T.P_RADIUS and absf(st.z) < T.HALF_L + T.P_RADIUS:      # that side is the fence: take it on the other hand
+			st.x = c.x + T.LAT * z
+		var miss := maxf(0.0, st.distance_to(q.p) - T.SPEED * T.ADRENALINE * k * T.DT)
+		var cost := absf(c.y - T.Y_GROUND) + miss * 4.0
+		if cost < bc:
+			bc = cost
+			out = [k, st]
+	return out
+
 func ball_after(m: MatchSim, k: int) -> Vector3:
 	if m.ph == MatchSim.Ph.TOSS:
 		_tip.copy_from(m.ball)
@@ -438,6 +483,10 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var ring := fx.ring.visible
 	var ring_at := fx.ring.position
 	fx.ring.visible = false
+	fx.ring2.visible = false
+	fx.drop.visible = false
+	fx.way.visible = false
+	fx.stand.visible = false
 	fx.reticle.visible = false
 	fx.arrow.visible = false
 	if s < 0:
@@ -448,14 +497,23 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	if q.st == Pl.SWING and q.hit_at > 0:
 		fx.ring.visible = true
 		fx.ring.position = Vector3(q.hx, q.hy, q.hz)
-		rm.set_shader_parameter("t", 0.0 if absi(q.err) <= T.PERFECT else (0.16 if q.err > 0 else -0.2))
-		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 6.0, 0.0, 1.0))
+		_ring_t = move_toward(_ring_t, float(q.err), dt * 60.0) if absf(_ring_t - q.err) < 3.0 else float(q.err)      # frozen where you let go
+		rm.set_shader_parameter("t", _ring_t)
+		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 3.0, 0.0, 1.0))
 	elif q.st in [Pl.IDLE, Pl.CHARGE] and (Opt.ring or teach):
 		var k := contact_in(m, s)
+		var k2 := m.best_contact(s, 90, true)
+		if k2 >= 0 and m.bounces > 0:                 # it will come back off the glass: show that chance before the first is gone
+			fx.ring2.visible = true
+			fx.ring2.position = ball_after(m, k2)
+			var r2 := fx.ring2.material_override as ShaderMaterial
+			r2.set_shader_parameter("t", k2 - T.LEAD - roll.alpha - SEE)
+			r2.set_shader_parameter("amount", 0.45)
 		if k >= 0:
 			fx.ring.visible = true
 			fx.ring.position = ball_after(m, k)
-			rm.set_shader_parameter("t", (k - T.LEAD - roll.alpha) / 38.0)
+			_ring_t = k - T.LEAD - roll.alpha - SEE
+			rm.set_shader_parameter("t", _ring_t)
 			rm.set_shader_parameter("amount", 1.0 if q.st == Pl.CHARGE else 0.55)
 	if ring and fx.ring.visible:                   # another meeting point became the better one: glide there
 		fx.ring.position = ring_at.lerp(fx.ring.position, 1.0 - exp(-dt * 22.0))
@@ -477,8 +535,23 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		rc.set_shader_parameter("charge", c)
 		rc.set_shader_parameter("col", UI.CREAM.lerp(UI.CORAL, c * c))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
+	# out of the cage there are no lines or walls to judge a ball by: show what is under it, where it goes and where to wait
+	if mine and m.exited > 0:
+		var g := Vector3(b.x, 0.03, b.z)
+		fx.dots(fx.drop, g, b, 0.075, UI.CREAM, 0.0)
+		var at := chase_spot(m, s)
+		if at[0] >= 0:
+			var c := m.path_at(at[0])
+			fx.dots(fx.way, g, Vector3(c.x, 0.03, c.z), 0.13, UI.LEMON, 2.0)
+			var st: Vector3 = at[1]
+			fx.stand.visible = true
+			fx.stand.position = Vector3(st.x, 0.02, st.z)
+			fx.stand.scale = Vector3.ONE * 1.25 * (1.0 + 0.06 * sin(_t * 9.0))
+			var sm := fx.stand.material_override as ShaderMaterial
+			sm.set_shader_parameter("col", UI.MINT)
+			sm.set_shader_parameter("amount", 1.0)
 	# out of the side door, now
-	if mine and m.exited == 1:
+	if mine and m.exited == 1 and absf(m.pl[s].p.x) < T.HALF_W:
 		var sx := signf(m.ball.p.x)
 		fx.arrow.visible = true
 		fx.arrow.position = Vector3(sx * 4.6, 0.03, 0)
@@ -501,6 +574,10 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 	var p := Vector3(clampf(me.x * 0.30 + b.x * 0.10, -2.0, 2.0) * v[5] + signf(me.x) * out * 0.8, v[1] + out * 0.25, v[2] * side)
 	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) * v[5] + signf(me.x) * out * 0.8, 0.6 + clampf(b.y - 3.6, 0.0, 5.0) * v[6], v[3] * side)
 	var fov: float = v[4] + (6.0 if m.exited > 0 and m.ph == MatchSim.Ph.RALLY else 0.0)
+	if s >= 0 and out > 0.0:                       # chasing it round to their half: come along
+		var past := clampf(-me.z * side, 0.0, 10.0)
+		p += Vector3(signf(me.x) * past * 0.55, 0.0, -side * past * 0.9)
+		t += Vector3(signf(me.x) * past * 0.25, 0.0, -side * past * 0.5)
 	if m.ph == MatchSim.Ph.OVER:
 		var a := sin(m.pt * 0.006) * 0.55
 		var w := maxi(m.winner, 0)
@@ -576,6 +653,9 @@ func _event(e: Dictionary) -> void:
 			else:
 				called.emit("BYE BYE", "Over the back wall", UI.LEMON)
 		"point": _on_point(e)
+		"swing":
+			if e.slot == roll.seat and not e.ok and m.playable(e.slot):
+				popped.emit("OUT OF REACH", roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
 		"fault": called.emit("FAULT", "Second serve", UI.DIM)
 		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
 		"dash":
@@ -674,10 +754,14 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	if mine:
 		var c := UI.MINT if e.perfect else (UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL)
 		var tx := "PERFECT" if e.perfect else ("GOOD" if absi(e.err) <= T.GOOD else ("EARLY" if e.err > 0 else "LATE"))
+		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
+			c = UI.CORAL if e.foot < 0.35 else UI.LEMON
+			if absi(e.err) <= T.GOOD:
+				tx = "ON TIME"
 		if not e.perfect and absi(e.err) > T.PERFECT:
 			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
-		if e.foot < 0.45 and k != T.K.SERVE:
-			tx += "  · stretched"
+		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
+			tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
 		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
 			tx += "  · too hot for a tap"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
@@ -827,7 +911,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; fx.ring.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.drop.visible = false; fx.way.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

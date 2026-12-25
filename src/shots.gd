@@ -1283,7 +1283,7 @@ func ring() -> void:
 	var mat := app.view.fx.ring.material_override as ShaderMaterial
 	var ims: Array[Image] = []
 	Net.roll.paused = true
-	for v: float in [0.8, 0.5, 0.25, 0.1, 0.0, -0.2]:
+	for v: float in [15.0, 9.0, 4.0, 0.0, -4.0, -8.0]:
 		await _frames(2)
 		await RenderingServer.frame_pre_draw        # after the match view has set its own
 		mat.set_shader_parameter("t", v)
@@ -1316,6 +1316,25 @@ func tutorial() -> void:
 	app.menu.show_page("main")
 	await _frames(20)
 	await _click("Tutorial")
+	await _frames(20)
+	await snap("lessons")
+	await _click("7 ")
+	var one: Tutor = app.find_children("*", "Tutor", true, false)[0]
+	_want(one.at == 6 and one.single, "a single lesson can be picked")
+	one.n = 9
+	one._passed = true
+	one._phase("after")
+	await _till(func() -> bool: return app.menu.page == "lessons", 300)
+	await _frames(20)
+	await snap("lessons_again")
+	await _click("Again")
+	_want(app.menu.page == "" and one.at == 6 and one.n == 0, "and played again")
+	app.menu.show_page("lessons")
+	app.menu.lesson = -1
+	app.menu.show_page("lessons")
+	await _frames(5)
+	await _click("Start from")
+	await _frames(5)
 	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
 	var m := t.m
 	var st := {"run": []}
@@ -1366,6 +1385,10 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	var btn: int = {"flat": Inp.FLAT, "top": Inp.TOP, "slice": Inp.SLICE, "lob": Inp.LOB}[l.key]
 	if T.K.DROP in l.kind:
 		btn |= Inp.TOUCH
+	if l.has("foot"):
+		var to := t.spot - q.p
+		if t.phase == "live" and t.hit.is_empty():
+			return Inp.pack(Vector2(to.x, to.z) * 3.0 if to.length() > 0.12 else Vector2.ZERO, aim, btn if q.st == Pl.CHARGE and m.best_contact(0, 90) > T.LEAD or (q.st == Pl.IDLE and to.length() < 0.15 and m.best_contact(0, 90) > T.LEAD) else 0)
 	if l.has("serve"):
 		var up: int = app.view.contact_in(m, 0)
 		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or (m.ph == MatchSim.Ph.TOSS and (up < 0 or up > T.LEAD)) else 0)
@@ -1382,3 +1405,67 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0)
 	var on := best > T.LEAD if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
 	return Inp.pack(mv, aim, btn if on else btn & Inp.DASH)
+
+## A ball that passes, comes back off the glass and is played: the body turns side-on and the eyes stay on it.
+func turn() -> void:
+	_game()
+	var m := _scene({"btn": Inp.FLAT, "to": Vector3(1.0, 0, 6.4), "at": Vector3(0.1, 0, 7.4), "pace": 13.0, "hold": 26, "wait": "wall"})
+	app.hud.hush = true
+	var c := Camera3D.new()
+	add_child(c)
+	c.fov = 34
+	c.position = Vector3(-2.2, 2.3, 1.6)
+	c.look_at(Vector3(0.4, 1.0, 8.0))
+	var ims: Array[Image] = []
+	await _till(func() -> bool: return m.ball.p.z > 3.5)
+	for i in 12:
+		for k in 8:
+			c.make_current()
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.resize(960, 540)
+		ims.append(im.get_region(Rect2i(240, 60, 480, 440)))
+	var o := Image.create(480 * 4, 440 * 3, false, ims[0].get_format())
+	for i in 12:
+		o.blit_rect(ims[i], Rect2i(0, 0, 480, 440), Vector2i(i % 4 * 480, i / 4 * 440))
+	o.save_png("res://shots/turn.png")
+	c.queue_free()
+	app.hud.hush = false
+
+## Chasing a ball that left the cage round to their half and lobbing it back in.
+func chase() -> void:
+	_game()
+	var o := SAVE.duplicate(true)
+	o.merge({"btn": Inp.LOB, "at": Vector3(6.6, 0, -1.0), "run": [Vector3(6.6, 0, -2.6)], "hold": 6, "aim": Vector2(-0.2, 0.8)}, true)
+	var m := _scene(o)
+	m.bounces = 1
+	m.exited = 1
+	m.ball.p = Vector3(5.4, 3.4, 0.5)
+	m.ball.v = Vector3(1.6, 4.0, -3.2)
+	m.ball.s = Vector3.ZERO
+	m.ball.kick = 0.0
+	await _frames(45)
+	await snap("chase_run")
+	for k in 200:
+		await get_tree().process_frame
+		if k % 6 == 0 and m.ph == MatchSim.Ph.RALLY:
+			print("%d ball %.1v me %.1v st %d best %d hit_at %d q %.2f b%d x%d" % [k, m.ball.p, m.pl[0].p, m.pl[0].st, m.best_contact(0, 90), m.pl[0].hit_at, m.pl[0].last_q, m.bounces, m.exited])
+		if m.last_slot == 0:
+			break
+	await _frames(35)
+	await snap("chase_hit")
+
+## The controls window and the counters.
+func keys() -> void:
+	Opt.show_keys = true
+	Opt.show_fps = true
+	_game()
+	app.menu.show_page("")
+	Net.solo(true)
+	Net.start_match()
+	await _frames(200)
+	await snap("keys")
+	app.view.controls.pad = true
+	await _frames(5)
+	await snap("keys_pad")

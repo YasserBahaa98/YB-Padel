@@ -15,6 +15,10 @@ var trail_pow := 0.0
 var shadow: MeshInstance3D
 var land: MeshInstance3D
 var ring: MeshInstance3D
+var drop: MeshInstance3D               # outside the cage: from the ball down to the ground,
+var way: MeshInstance3D                # along the ground to where it comes down,
+var stand: MeshInstance3D              # and where to stand for it
+var ring2: MeshInstance3D              # the later chance, off the glass
 var reticle: MeshInstance3D
 var arrow: MeshInstance3D
 
@@ -52,6 +56,17 @@ func _ready() -> void:
 	ring = _quad(1.0, "ring")              # its shader sizes it on the screen
 	ring.extra_cull_margin = 2.0
 	(ring.material_override as ShaderMaterial).render_priority = 5
+	ring2 = _quad(1.0, "ring")
+	ring2.extra_cull_margin = 2.0
+	(ring2.material_override as ShaderMaterial).render_priority = 4
+	ring2.visible = false
+	drop = _quad(1.0, "dots")
+	way = _quad(1.0, "dots")
+	stand = _quad(1.0, "land")
+	for x: MeshInstance3D in [drop, way]:
+		x.extra_cull_margin = 4.0
+	for x: MeshInstance3D in [drop, way, stand]:
+		x.visible = false
 
 func _quad(size: float, mode: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -59,7 +74,7 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	var flat := mode not in ["ring", "wave", "halo"]
+	var flat := mode not in ["ring", "wave", "halo", "dots"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
 		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow"].find(mode))
@@ -202,9 +217,26 @@ func mark(at: Vector3, strong: float) -> void:
 	m.set_meta("life", 5.0)
 	(m.material_override as ShaderMaterial).set_shader_parameter("col", Color(0.92, 0.85, 0.62, 0.55) if Opt.court == 0 else Color(0.85, 0.92, 1.0, 0.20))      # pressed pile, no sand
 
+## A dashed strip from a to b, turned to the camera.
+func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, flow: float) -> void:
+	var y := b - a
+	var l := y.length()
+	m.visible = l > 0.25
+	if not m.visible:
+		return
+	y /= l
+	var to := get_viewport().get_camera_3d().global_position - (a + b) * 0.5
+	var x := y.cross(to).normalized()
+	m.global_transform = Transform3D(Basis(x * wide, y * l, x.cross(y)), (a + b) * 0.5)
+	var s := m.material_override as ShaderMaterial
+	s.set_shader_parameter("len", l)
+	s.set_shader_parameter("flow", flow)
+	s.set_shader_parameter("col", col)
+
 ## One of everything, so that its shader is compiled before the first rally. The ring ignores scale, so it is made clear.
 func warm_up() -> void:
 	(ring.material_override as ShaderMaterial).set_shader_parameter("amount", 0.0)
+	dots(drop, global_position, global_position + Vector3.UP, 0.1, Color.WHITE, 0.0)
 	for n: String in _pools:
 		burst(n, global_position)
 	for i in 3:

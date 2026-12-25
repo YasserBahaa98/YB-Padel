@@ -29,6 +29,8 @@ var _say_t := [0.0, 0.0, 0.0, 0.0]
 var _impact: ColorRect
 var _hint: Label
 var _net: Label
+var _keys: PanelContainer
+var _keys_l: Array[Label] = []   # buttons, shots
 var _toast: Label
 var _toast_t := 0.0
 var _board: Control
@@ -83,6 +85,18 @@ func _ready() -> void:
 	_net.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_shade(_net)
 	add_child(_net)
+	_keys = UI.panel(0.72, 14)
+	_keys.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	_keys.grow_horizontal = GROW_DIRECTION_BEGIN
+	_keys.mouse_filter = MOUSE_FILTER_IGNORE
+	_keys.visible = false
+	var kb := UI.hbox(18)
+	_keys.add_child(kb)
+	for i in 2:
+		var l := UI.label("", 21, UI.LEMON if i == 0 else UI.CREAM, 600, 88)
+		kb.add_child(l)
+		_keys_l.append(l)
+	add_child(_keys)
 	_rally = UI.label("", 24, UI.CREAM, 700, 85)
 	_rally.position = Vector2(36, 164)
 	_shade(_rally)
@@ -226,7 +240,7 @@ func _process(dt: float) -> void:
 			mt.set_shader_parameter("centre", (_to_ui(view.ball.global_position) / size).clamp(Vector2(0.2, 0.2), Vector2(0.8, 0.8)))
 	# connection
 	var parts := []
-	match Net.conn_kind():
+	match Net.conn_kind() if Opt.show_ping else "":
 		"direct", "relay": parts.append("%s  %d ms" % ["Direct" if Net.conn_kind() == "direct" else "Relay", roundi(r.rtt)])
 		"host":
 			for id: int in Net.players:
@@ -238,6 +252,12 @@ func _process(dt: float) -> void:
 	if Opt.show_fps:
 		parts.append("%d fps" % Engine.get_frames_per_second())
 	_net.text = "\n".join(parts)
+	_keys.visible = Opt.show_keys and r.seat >= 0 and _rep < 0.01
+	if _keys.visible:
+		for i in 2:
+			_keys_l[i].text = "\n".join(SHOTS.map(func(x: Array) -> String: return x[2] if i == 1 else x[int(view.controls.pad)]))
+		_keys.offset_right = -24
+		_keys.offset_top = 22.0 + (_net.get_minimum_size().y + 12.0 if _net.text != "" else 0.0)
 	_rally.text = "Rally %d" % m.rally if m.rally >= 6 and m.ph == MatchSim.Ph.RALLY else ""
 	_toast_t -= dt
 	_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1)
@@ -259,10 +279,13 @@ func _hint_text(m: MatchSim, s: int) -> String:
 		return "Golden point: %s to change the receiving side" % ("Y" if pad else "Space")
 	if m.ph == MatchSim.Ph.RALLY and m.exited == 1 and MatchSim.team(s) != m.last_team:
 		return "It's outside! Run through the side door and hit it back"
-	if _hint_t > 0.0 and m.games[0] + m.games[1] == 0 and m.sets[0] + m.sets[1] == 0:
+	if _hint_t > 0.0 and not Opt.show_keys and m.games[0] + m.games[1] == 0 and m.sets[0] + m.sets[1] == 0:
 		return "X flat   A topspin   B slice   Y lob   LB touch   RB dash   R3 camera     let go when the ring closes" if pad \
 			else "WASD move   mouse aim   LMB flat   RMB slice   E topspin   Space lob   Q touch   Shift dash   C camera     let go when the ring closes"
 	return ""
+
+const SHOTS := [["Left click", "X", "Flat, high ball: smash"], ["Right click", "B", "Slice, high ball: bandeja"], ["   held long", "   held long", "Vibora"], ["E", "A", "Topspin, high ball: kick smash"], ["Space", "Y", "Lob"], ["Q + E", "LB + A", "Chiquita, to their feet"],
+	["Q + right click", "LB + B", "Drop shot"], ["Tap at the net", "Tap at the net", "Block"], ["Shift", "RB", "Dash"], ["C", "R3", "Camera"]]
 
 const PT := ["0", "15", "30", "40"]
 

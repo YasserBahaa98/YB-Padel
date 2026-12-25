@@ -126,67 +126,99 @@ function pluck(f, d, br = .5, damp = .996) { const N = Math.round(SR / f), l = n
 const st = (n) => 146.83 * 2 ** (n / 12);
 const arp = (ns, dt, d) => { const b = buf(ns.length * dt + d); ns.forEach((n, i) => { add(b, pluck(st(n), d, .5, .997), i * dt, 1); add(b, pluck(st(n + 12), d * .7, .4, .995), i * dt + .008, .4); }); return room(b, .3, .4); };
 save('point_win', arp([12, 16, 19], .075, .5), .6); save('point_lose', arp([7, 3, 0], .11, .5), .5); save('game_win', arp([7, 12, 16, 19, 24], .08, .8), .7); save('match_win', arp([0, 7, 12, 16, 12, 19, 24, 28, 31], .11, 1.4), .8);
-// ---------------------------------------------------------------- music: 128 bpm, A minor, straight for the final
-const BPM = 128, S16 = 60 / BPM / 4, BARS = 40, N = Math.round(BARS * 16 * S16 * SR), D = N / SR;
+// ---------------------------------------------------------------- music: match-day anthem, 116 bpm, D. A band in a stadium: stomps,
+// claps, drumline, two guitars, bass guitar and a brass section. No synth leads.
+const BPM = 116, S16 = 60 / BPM / 4, BARS = 40, N = Math.round(BARS * 16 * S16 * SR), D = N / SR;
 const bus = () => [new Float32Array(N), new Float32Array(N)];
-const dry = bus(), pump = bus(), send = bus();                     // drums; everything the kick ducks; what goes to the hall
+const dry = bus(), band = bus(), send = bus();                     // drums; the instruments; what the stadium throws back
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const at = (bar, s16) => (bar * 16 + s16) * S16;
 const mono = (B, b, t, g, pan = 0) => { add(B[0], b, t, g * Math.min(1, 1 - pan), true); add(B[1], b, t, g * Math.min(1, 1 + pan), true); };
 const duo = (B, p, t, g) => { add(B[0], p[0], t, g, true); add(B[1], p[1], t, g, true); };
 const blep = (t, dt) => t < dt ? (t /= dt, t + t - t * t - 1) : t > 1 - dt ? (t = (t - 1) / dt, t * t + t + t + 1) : 0;
-function saws(ms, d, o) {                                            // detuned saws, wide, through a closing filter
-  const L = buf(d + .02), R = buf(d + .02), n = o.n || 5;
-  for (const m of ms) for (let k = 0; k < n; k++) {
-    const x = n > 1 ? k / (n - 1) * 2 - 1 : 0, inc = hz(m) * 2 ** (x * (o.det ?? .13) / 12) / SR, a = .5 - .42 * x, b = .5 + .42 * x; let p = rnd();
-    for (let i = 0; i < L.length; i++) { p += inc; if (p >= 1) p -= 1; let y = p * 2 - 1 - blep(p, inc); if (o.sq) { const q = (p + .5) % 1; y = (y - (q * 2 - 1 - blep(q, inc))) * .7; } L[i] += y * a; R[i] += y * b; }
-  }
-  const env = (i) => { const t = i / SR; return Math.min(1, t / (o.att || .003)) * Math.min(1, Math.max(0, d - t) / (o.rel || .02)) * ((o.sus ?? 1) + (1 - (o.sus ?? 1)) * Math.exp(-t / (o.dec || .1))); };
-  return [L, R].map((b) => { const y = biquad(b, 'lp', o.cut, o.q || .8); for (let i = 0; i < y.length; i++) y[i] *= env(i) / ms.length / Math.sqrt(n); return y; });
-}
 const memo = {}, once = (k, f) => memo[k] ||= f();
-const kick = sat(mixb(.32, [tone(.32, (t) => 47 + 165 * Math.exp(-t * 34), .13, 1.4)], [biquad(noise(.02, .003), 'hp', 2500), 0, .5]), 2.0);
-const snare = room(sat(mixb(.24, [tone(.2, (t) => 185 + 90 * Math.exp(-t * 60), .05, .9)], [biquad(noise(.24, .055), 'bp', 2600, .5), 0, 1.7], [biquad(noise(.24, .035), 'hp', 6000), 0, .5]), 1.5), .25);
-const snap_ = room(mixb(.2, [biquad(noise(.03, .006), 'bp', 1500, .8), 0, 1.2], [biquad(noise(.03, .006), 'bp', 1500, .8), .011, 1.2], [biquad(noise(.18, .045), 'bp', 1700, .7), .022, 1.6]), .4);
-const hat = biquad(noise(.05, .011), 'hp', 8000), open = biquad(noise(.22, .07), 'hp', 7000), crash = biquad(noise(2.2, .55), 'hp', 4500), tom = (f) => sat(tone(.28, (t) => f * (1 + .6 * Math.exp(-t * 30)), .09, 1.2), 1.5);
-// Am F C G; the last time round F G Am C
-const CH = { Am: [57, 60, 64, 69], F: [53, 60, 65, 69], C: [55, 60, 64, 72], G: [55, 59, 62, 67] }, ROOT = { Am: 33, F: 29, C: 36, G: 31 };
-const chord = (b) => (b >= 32 ? ['F', 'G', 'Am', 'C'] : ['Am', 'F', 'C', 'G'])[b % 4];
-const HOOK = [[[0, 76], [3, 76], [6, 74], [8, 72], [11, 74], [14, 76]], [[0, 72], [3, 72], [6, 74], [8, 72], [11, 69], [14, 67]], [[0, 79], [3, 79], [6, 76], [8, 74], [11, 76], [14, 72]], [[0, 74], [3, 74], [6, 76], [8, 74], [10, 71], [12, 71], [13, 72], [14, 74]]];
-const HOOK2 = [[[0, 81], [3, 79], [6, 76], [8, 77], [11, 76], [14, 72]], [[0, 79], [3, 79], [6, 81], [8, 79], [11, 74], [14, 71]], [[0, 84], [3, 83], [6, 81], [8, 79], [11, 76], [14, 79]], [[0, 76], [2, 79], [4, 84], [8, 83], [10, 79], [12, 76], [14, 79]]];
+const hum = () => rnd() * .010;                                    // nobody plays like a machine
+const kick = sat(mixb(.30, [tone(.30, (t) => 52 + 110 * Math.exp(-t * 40), .10, 1.3)], [biquad(noise(.02, .004), 'bp', 3200, .8), 0, .6], [biquad(noise(.10, .02), 'lp', 400), 0, .5]), 1.6);
+const snares = [0, 1, 2].map((v) => room(sat(mixb(.26, [tone(.2, (t) => 196 + v * 3 + 60 * Math.exp(-t * 60), .06, .9)], [tone(.12, 331, .03, .35)], [biquad(noise(.26, .075), 'bp', 3100, .4), 0, 1.6]), 1.3), .45, .35, 5000));
+const field = [0, 1, 2].map((v) => room(mixb(.10, [tone(.08, 290 + v * 8, .016, .7)], [biquad(noise(.10, .024), 'bp', 4300, .5), 0, 1.5]), .35, .3, 6000));      // tight marching snare
+const hat = biquad(noise(.06, .014), 'hp', 7600), open = biquad(noise(.30, .10), 'hp', 6600), crash = biquad(noise(2.6, .70), 'hp', 3800), ride = mixb(.5, [biquad(noise(.5, .13), 'hp', 6500), 0, .5], [tone(.5, 3170, .10, .16)], [tone(.5, 4630, .08, .11)]);
+const tom = (f) => room(sat(mixb(.42, [tone(.42, (t) => f * (1 + .45 * Math.exp(-t * 28)), .13, 1.2)], [biquad(noise(.03, .006), 'bp', 2400, .8), 0, .4]), 1.3), .3);
+const stomp = room(mixb(.4, [tone(.4, (t) => 62 + 50 * Math.exp(-t * 30), .11, 1.3)], [biquad(noise(.12, .03), 'lp', 700), 0, 1.6], [biquad(noise(.12, .03), 'lp', 520), .016, 1.2]), .7, .35, 900);
+const hands = () => { const L = buf(.4), R = buf(.4); for (let i = 0; i < 26; i++) { const c = clap1(), p = rnd(), t = .004 + rnd() * .030; add(L, c, t, (1 - p) * .3); add(R, c, t, p * .3); } return [room(L, .6, .35), room(R, .6, .35)]; };
+const handsv = [hands(), hands(), hands()];
+const timp = (m) => room(tone(1.2, (t) => hz(m) * (1 + .06 * Math.exp(-t * 20)), .38, 1).map((x, i) => x + Math.sin(i / SR * TAU * hz(m) * 1.5) * .35 * Math.exp(-i / SR / .22)), .5);
+function string(f, d, pick, damp) {                                   // plucked steel string
+  const P = SR / f, n = Math.ceil(P - .5), fr = n - (P - .5), l = new Float32Array(n + 2), b = buf(d); let z = 0, k = 0, y0 = 0;
+  for (let i = 0; i < n; i++) l[i] = nz();
+  const src = l.slice(); const c = Math.max(1, Math.floor(n * pick)); for (let i = 0; i < n; i++) l[i] = src[i] - src[(i + c) % n];
+  for (let i = 0; i < b.length; i++) { const a = l[k], c2 = l[(k + 1) % n], v = a * (1 - fr) + c2 * fr; b[i] = a; z = (v + y0) * .5 * damp; y0 = v; l[k] = z; k = (k + 1) % n; }
+  return b;
+}
+function guitar(root, d, mute) {                                      // root, fifth and octave through one hot amp
+  const mk = () => { const x = buf(d + .03); for (const [n, g] of [[0, 1], [7, .8], [12, .7]]) add(x, string(hz(root + n) * (1 + (rnd() - .5) * .003), d, .13, mute ? .955 : .9965), rnd() * .006, g);
+    let y = biquad(x, 'hp', 110); y = y.map((v) => Math.tanh(v * (mute ? 5 : 7) + .15) - .148); y = biquad(biquad(y, "lp", 4600, .8), 'hp', 95); const m = biquad(y, 'bp', 1500, .7);
+    for (let i = 0; i < y.length; i++) y[i] = (y[i] + m[i] * .6) * Math.min(1, i / 60) * Math.min(1, (y.length - i) / (mute ? 500 : 1400)) * (mute ? Math.exp(-i / SR / .075) : 1); return y; };
+  return [mk(), mk()];                                                // two takes, left and right
+}
+const bassg = (m, d) => { const x = string(hz(m), d, .22, .991), lo = tone(d, hz(m), .5, .55); let y = x.map((v, i) => Math.tanh((v * .9 + lo[i]) * 1.8)); y = biquad(y, 'lp', 1500, .7); for (let i = 0; i < y.length; i++) y[i] *= Math.min(1, (y.length - i) / 700); return y; };
+function brass(ms, d, o = {}) {                                       // several players: a scoop into the note, bright only while they blow hard, late vibrato
+  const L = buf(d + .12), R = buf(d + .12), hard = o.hard ?? 1;
+  for (const m of ms) for (let k = 0; k < 3; k++) {
+    const det = (rnd() - .5) * .10, late = rnd() * .014, pan = .5 + (k - 1) * .28 + (rnd() - .5) * .1, vr = 5 + rnd() * .7, vp = rnd() * TAU, x = new Float32Array(L.length); let p = rnd();
+    for (let i = 0; i < x.length; i++) { const t = i / SR - late; if (t < 0) continue; const inc = hz(m + det - .55 * Math.exp(-t * 38) + .11 * Math.min(1, Math.max(0, t - .22) * 5) * Math.sin(TAU * vr * t + vp)) / SR; p += inc; if (p >= 1) p -= 1; x[i] = p * 2 - 1 - blep(p, inc) + nz() * .05 * Math.exp(-t * 30); }
+    const blow = (t) => Math.min(1, Math.max(0, t - late) / .035) * (.62 + .38 * Math.exp(-Math.max(0, t - .05) * 5)) * Math.min(1, Math.max(0, d + .08 - t) / .08);
+    let y = biquad(x, 'lp', (t) => 350 + hz(m) * 1.2 + 2900 * hard * blow(t) ** 1.6, .75); const f1 = biquad(y, 'bp', 1250, 1.1);
+    for (let i = 0; i < y.length; i++) { const e = blow(i / SR), v = Math.tanh((y[i] + f1[i] * .5) * 1.1) * e; L[i] += v * (1 - pan); R[i] += v * pan; }
+  }
+  return [L, R].map((b) => b.map((v) => v / Math.sqrt(ms.length)));
+}
+// roots of the power chords and the tune: [16th, note, length]
+const RT = { D: 38, F: 41, C: 36, G: 43, Bb: 34, A: 33 };
+const A_ = ['D', 'F', 'C', 'G', 'D', 'F', 'C', 'G'], B_ = ['Bb', 'C', 'D', 'D', 'Bb', 'C', 'F', 'A'];
+const TA = [[[0, 74, 3], [3, 74, 1], [4, 74, 2], [6, 69, 2], [8, 74, 4], [12, 76, 4]], [[0, 77, 6], [6, 76, 2], [8, 74, 4], [12, 72, 4]], [[0, 76, 3], [3, 76, 1], [4, 76, 2], [6, 72, 2], [8, 76, 4], [12, 79, 4]], [[0, 74, 10], [12, 71, 2], [14, 72, 2]],
+  [[0, 74, 3], [3, 74, 1], [4, 74, 2], [6, 69, 2], [8, 74, 4], [12, 76, 4]], [[0, 77, 3], [3, 77, 1], [4, 79, 4], [8, 81, 8]], [[0, 79, 4], [4, 76, 4], [8, 72, 4], [12, 76, 4]], [[0, 74, 13]]];
+const TB = [[[0, 74, 6], [6, 77, 2], [8, 82, 8]], [[0, 79, 3], [3, 79, 1], [4, 79, 4], [8, 76, 8]], [[0, 81, 6], [6, 79, 2], [8, 78, 4], [12, 76, 4]], [[0, 74, 14]], [[0, 74, 6], [6, 77, 2], [8, 82, 8]], [[0, 84, 4], [4, 82, 4], [8, 79, 4], [12, 76, 4]], [[0, 81, 6], [6, 84, 2], [8, 81, 8]], [[0, 76, 4], [4, 76, 4], [8, 73, 4], [12, 76, 4]]];
 for (let b = 0; b < BARS; b++) {
-  const intro = b < 8, drop1 = b >= 8 && b < 16, brk = b >= 16 && b < 24, drop2 = b >= 24, rise = b >= 20 && b < 24, c = chord(b), hot = drop1 || drop2, last = b % 8 === 7;
-  // drums
-  if (!brk) for (let q = 0; q < 4; q++) { if (!(last && q === 3)) mono(dry, kick, at(b, q * 4), .85); if (q % 2) { mono(dry, snare, at(b, q * 4), hot ? .42 : .22); mono(dry, snap_, at(b, q * 4), .60); } mono(dry, open, at(b, q * 4 + 2), hot ? .40 : .28, .15); }
-  if (!brk || rise) for (let i = 0; i < 16; i++) if (hot || i % 2 === 0 || b >= 4) mono(dry, hat, at(b, i) + (i % 2 ? .006 : 0), [.34, .15, .25, .18][i % 4], i % 2 ? .45 : -.35);
-  if (b === 0 || b === 8 || b === 24 || b === 32) { mono(dry, crash, at(b, 0), .50); }
-  if (last && !brk) [[12, 210], [13, 180], [14, 150], [15, 118]].forEach(([p, f]) => mono(dry, tom(f), at(b, p), .55, (p - 13.5) * .3));
-  if (rise) { const step = b < 22 ? 4 : b < 23 ? 2 : 1; for (let i = 0; i < (b === 23 ? 14 : 16); i += step) mono(dry, snare, at(b, i), .10 + .30 * ((b - 20) * 16 + i) / 64); }
-  // bass: driving off-beats with an octave jump
-  if (!brk) for (const [p, up, l] of hot ? [[2, 0, 1.6], [3, 12, .8], [6, 0, 1.6], [7, 12, .8], [10, 0, 1.6], [11, 12, .8], [14, 0, 1], [15, 12, .9]] : [[2, 0, 1.7], [6, 0, 1.7], [10, 0, 1.7], [14, 12, 1.5]]) {
-    const m = ROOT[c] + up + 12, d = l * S16;
-    duo(pump, once('b' + m + l + hot, () => saws([m], d, { n: 3, det: .10, cut: (t) => (hot ? 420 : 260) + (hot ? 1900 : 900) * Math.exp(-t * 16), q: 1.5, rel: .012 })), at(b, p), .50);
-    mono(pump, once('s' + m + l, () => tone(d, hz(Math.min(m, ROOT[c] + 12)), 1, 1).map((x, i, a) => x * Math.min(1, (a.length - i) / 500))), at(b, p), .26);
+  const k8 = b % 8, intro = b < 8, brk = b >= 16 && b < 24, fin = b >= 32, full = !intro && !brk, last = k8 === 7, c = (fin ? B_ : A_)[k8], root = RT[c];
+  // stomp stomp clap, all the way through the stands
+  if (!full || fin) for (const h of [0, 8]) { mono(dry, stomp, at(b, h) + hum(), full ? .5 : .66); mono(dry, stomp, at(b, h + 2) + hum(), full ? .4 : .56); duo(dry, handsv[(b + h) % 3], at(b, h + 4) + hum(), full ? 1.2 : 2.3); }
+  // the kit
+  if (full) {
+    for (const p of last ? [0, 3, 8] : [0, 3, 8, 10, b % 2 ? 14 : 11]) mono(dry, kick, at(b, p) + hum() * .4, .95);
+    for (const p of last ? [4] : [4, 12]) mono(dry, snares[(b + p) % 3], at(b, p) + hum() * .5, .82);
+    if (!last) for (const p of [7, 9]) mono(dry, snares[p % 3], at(b, p) + hum(), .10);
+    for (let i = 0; i < 16; i += 2) mono(dry, fin ? ride : hat, at(b, i) + hum() * .6, (i % 4 ? .42 : .68) * (fin ? .9 : 1), .35);
+    mono(dry, open, at(b, 14), .38, .35);
+    if (k8 === 0 || k8 === 4) mono(dry, crash, at(b, 0), .60, k8 ? -.4 : .4);
+    if (last) [[8, 196], [9, 196], [10, 165], [11, 165], [12, 131], [13, 131], [14, 98], [15, 98]].forEach(([p, f], j) => mono(dry, once('t' + f, () => tom(f)), at(b, p) + hum() * .6, .62 + j * .03, (j - 3.5) * .12));
   }
-  // chords: stabs in the drops, a long opening pad in the break
-  if (hot) for (const [p, l] of [[0, 2.4], [3, 2.4], [6, 1.6], [8, 2.4], [11, 2.4], [14, 1.6]]) { const s = once('c' + c + l, () => saws([...CH[c], CH[c][3] + 12 > 81 ? CH[c][1] + 12 : CH[c][3] + 12], l * S16, { n: 7, det: .20, cut: (t) => 1500 + 5200 * Math.exp(-t * 9), sus: .55, dec: .12, rel: .03 })); duo(pump, s, at(b, p), 1.25); duo(send, s, at(b, p), .30); }
-  if (brk) { const s = saws(CH[c].concat(CH[c][1] + 12), 16 * S16, { n: 7, det: .22, att: .05, rel: .12, cut: (t) => 500 + 380 * (b - 16) + (rise ? 260 * t : 0) }); duo(pump, s, at(b, 0), .62); duo(send, s, at(b, 0), .30); }
-  // plucked sixteenths keep it running
-  if (!drop1) for (let i = 0; i < 16; i++) { const m = [...CH[c], ...CH[c].map((x) => x + 12)][[0, 2, 4, 6, 3, 5, 7, 5, 2, 4, 6, 7, 5, 3, 6, 4][i]] + 12, k = drop2 ? .17 : .34, open_ = Math.min(1, (b % 24 % 16 + i / 16) / 8); const s = once('p' + m + (intro || brk ? Math.floor(open_ * 6) : 9), () => saws([m], .16, { n: 3, det: .12, cut: (t) => (900 + 4600 * (intro || brk ? open_ : .6)) * Math.exp(-t * 14) + 300, sus: 0, dec: .06, q: 1.4 })); const w = i % 2 ? .75 : -.75; mono(pump, s[0], at(b, i), k * 1.6, w * .7); mono(send, s[1], at(b, i), k * .55, -w * .7); }
-  // the tune
-  if (hot || (brk && b >= 18)) {
-    const line = (b >= 32 ? HOOK2 : HOOK)[b % 4], g = brk ? .42 : .74;
-    line.forEach(([p, m], k) => { const l = Math.min(2.6, (line[k + 1]?.[0] ?? 16) - p) * S16, s = once('l' + m + l.toFixed(3) + brk, () => saws(drop2 ? [m, m + 12] : [m], l, { n: 5, det: .11, sq: 1, cut: (t) => brk ? 1800 : 3200 + 4200 * Math.exp(-t * 12), sus: .7, dec: .1, rel: .03 })); duo(pump, s, at(b, p), g); duo(send, s, at(b, p), g * .55); mono(pump, s[0], at(b, p + 3), g * .24, -.8); mono(pump, s[1], at(b, p + 6), g * .13, .8); });
-  }
+  // the drumline: joins half way through the intro, takes over in the break, rolls into every new part
+  if (brk || (intro && b >= 4)) { const acc = b % 2 ? [0, 3, 6, 10, 12, 14] : [0, 3, 6, 8, 11, 14]; for (let i = 0; i < 16; i++) { const a = acc.includes(i); mono(dry, field[i % 3], at(b, i) + hum() * .5, (a ? .95 : .26) * (brk ? 1 : .75), i % 2 ? .28 : -.28); } }
+  if (b === 7 || b === 23) for (let i = 0; i < 32; i++) mono(dry, field[i % 3], at(b, i / 2), .10 + .42 * (i / 32) ** 1.5, (i % 2 - .5) * .5);
+  if (k8 === 0 && !full) mono(dry, timp(38), at(b, 0), .8);
+  if (brk && b % 2) { mono(dry, once('T45', () => timp(45)), at(b, 12), .55); mono(dry, once('T38', () => timp(38)), at(b, 14), .6); }
+  // guitars: muted chugs build it up, open chords carry the tune
+  if (intro && b >= 2 || brk && b >= 20) for (let i = 0; i < 16; i += 2) { const up = [0, 0, 0, 3, 0, 0, 5, 3][i / 2] * (b % 2); duo(band, guitar(38 + up, .20, true), at(b, i) + hum() * .4, .34 + .02 * k8); }
+  if (full) for (const [p, l] of last ? [[0, 6], [6, 2], [8, 8]] : [[0, 3], [3, 3], [6, 2], [8, 3], [11, 3], [14, 2]]) { const g = guitar(root < 36 ? root + 12 : root, l * S16 * .96, false); duo(band, g, at(b, p) + hum() * .3, .34); duo(send, g, at(b, p), .05); }
+  // bass guitar
+  if (full || b >= 4) for (let i = 0; i < 16; i += 2) { const m = (full ? root : 38) + ([0, 0, 12, 0, 0, 7, 12, 10][i / 2] * (i > 8 && b % 2 ? 1 : i === 4 ? 1 : 0)); mono(band, once('B' + m, () => bassg(m, 2 * S16 * .97)), at(b, i) + hum() * .3, .62); }
+  // brass: the tune with an octave below, answers in the break, short punches under the finale
+  if (full) for (const [p, m, l] of (fin ? TB : TA)[k8]) { const s = brass(b >= 24 ? [m, m - 12, m - (fin ? 5 : 12)] : [m, m - 12], l * S16 * .92, { hard: b >= 24 ? 1.15 : .95 }); duo(band, s, at(b, p), .50); duo(send, s, at(b, p), .34); }
+  if (brk && b >= 18 && b % 2 === 1) for (const [p, m, l] of [[0, 62, 1.6], [3, 62, 1.6], [6, 65, 1.6], [8, b % 4 === 3 ? 67 : 60, 5]]) { const s = brass([m, m - 12, m + 7], l * S16, { hard: .8 }); duo(band, s, at(b, p), .42); duo(send, s, at(b, p), .30); }
+  if (b === 7 || b === 23) { const s = brass([57, 64, 69], 16 * S16, { hard: 1 }); for (const x of s) for (let i = 0; i < x.length; i++) x[i] *= (i / x.length) ** 1.5; duo(band, s, at(b, 0), .5); duo(send, s, at(b, 0), .3); }
 }
-{ // riser into the drop, and a downward one out of it
-  const up = biquad(noise(4 * 16 * S16, 1e9), 'bp', (t) => 400 + 6500 * (t / (4 * 16 * S16)) ** 2, .9); for (let i = 0; i < up.length; i++) up[i] *= (i / up.length) ** 2; mono(dry, up, at(20, 0), .5);
-  const dn = biquad(noise(2.4, .8), 'bp', (t) => 200 + 5000 * Math.exp(-t * 2.2), .8); for (const b of [16, 0]) mono(dry, dn, at(b, 0), .45);
-}
-for (let i = 0; i < N; i++) { const t = i / SR, bar = t / (16 * S16), q = t % (4 * S16), on = !(bar >= 16 && bar < 24); const g = on ? 1 - .72 * Math.exp(-q / .085) : 1; for (const k of [0, 1]) { pump[k][i] *= g; send[k][i] *= g; } }
+for (const k of [0, 1]) for (let i = 0; i < N; i++) send[k][i] += dry[k][i] * .10;
 const twice = (b) => { const x = new Float32Array(N * 2); x.set(b); x.set(b, N); return x; };      // the hall's tail runs over the loop point
-const mix = [0, 1].map((k) => { const r = reverb(biquad(twice(send[k]), 'hp', 300), .84, .3, k * 23).subarray(N); const x = new Float32Array(N); for (let i = 0; i < N; i++) x[i] = dry[k][i] * .8 + pump[k][i] * .8 + r[i] * 1.5; return x; });
+const mix = [0, 1].map((k) => { const r = reverb(biquad(twice(send[k]), 'hp', 250), .84, .45, k * 23).subarray(N); const x = new Float32Array(N); for (let i = 0; i < N; i++) x[i] = dry[k][i] * .95 + band[k][i] * .9 + r[i] * 1.3; return x; });
 const rms = Math.sqrt(mix[0].reduce((a, x) => a + x * x, 0) / N);
 for (const m of mix) for (let i = 0; i < N; i++) m[i] = Math.tanh(m[i] / rms * .24);
+if (process.argv[2] === 'stems') for (const [n, B] of Object.entries({ dry, band, send })) console.log(n, Math.sqrt(B[0].reduce((a, x) => a + x * x, 0) / N).toFixed(3));
 saveOgg('music', mix[0], mix[1], .85);
 console.log('sounds:', fs.readdirSync(OUT).filter((f) => /wav|ogg/.test(f) && !/import/.test(f)).length, 'music', D.toFixed(1), 's');
+if (process.argv[2] === 'stems') {                                    // are the strings in tune? cents off, by counting the wave against itself
+  for (const m of [33, 38, 43, 45, 50]) {
+    const x = string(hz(m), 1.2, .13, .9965); let best = 0, bp = 0; const P0 = SR / hz(m);
+    for (let p = P0 * .97; p < P0 * 1.03; p += P0 * .0003) { let c = 0; const L = p * 8; for (let i = 9000; i < 30000; i++) { const j = i + L, k = Math.floor(j), f = j - k; c += x[i] * (x[k] * (1 - f) + x[k + 1] * f); } if (c > best) { best = c; bp = p; } }
+    console.log('string', m, (1200 * Math.log2(P0 / bp)).toFixed(1), 'cents');
+  }
+}

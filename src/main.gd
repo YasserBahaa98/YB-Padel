@@ -2,6 +2,7 @@ extends Node3D
 ## Entry point and glue: arena, match view, HUD, menus.
 ## Command line (after --): autotest ... | shot <name> ... | bench [quality] | play (straight into a bot match)
 
+var _tutor: Tutor
 var arena: Arena
 var view: MatchView
 var hud: Hud
@@ -53,13 +54,22 @@ func build() -> void:
 		arena.set_quality(Opt.quality)
 		if _warm != Opt.quality and view.roll == null:
 			_warm_up())
-	menu.tutorial.connect(func() -> void:
+	menu.tutorial.connect(func(i: int) -> void:
+		menu.show_page("")
+		if is_instance_valid(_tutor) and _tutor.roll == Net.roll:
+			_tutor.pick(i)
+			return
 		Net.solo(true)
 		Net.start_match()
-		var t := Tutor.new(view, hud)
-		layer.add_child(t)
-		layer.move_child(t, hud.get_index() + 1)      # under the menus
-		t.done.connect(func() -> void:
+		_tutor = Tutor.new(view, hud, i)
+		layer.add_child(_tutor)
+		layer.move_child(_tutor, hud.get_index() + 1)      # under the menus
+		menu.teaching = true
+		_tutor.tree_exited.connect(func() -> void: menu.teaching = false)
+		_tutor.passed.connect(func(l: int) -> void:
+			menu.lesson = l
+			menu.show_page("lessons"))
+		_tutor.done.connect(func() -> void:
 			Net.leave()
 			menu.show_page("main")))
 	Net.local_input = view.controls.sample

@@ -3,17 +3,19 @@ class_name Menu extends Control
 
 signal quit_game
 signal options_changed
-signal tutorial
+signal tutorial(lesson: int)      # -1: all of them in order
+var teaching := false             # a tutorial is running behind the menu
+var lesson := -1                  # the one just played, for "again" and "next"
 
 const HOW := [
-	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go exactly when the blades close on the small ring and it turns green."],
+	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go when the blades meet the ring and it turns green. Blades outside is early, blades inside is late."],
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
-	["Feet", "Be there first. Stretching for a ball weakens it even with perfect timing. Standing still as the opponent hits gives you a quick first step."],
+	["Feet", "Stand one step beside the ball. From a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading slows you down: arrive first, load second."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
 	["Attack", "At the net, anything high is an overhead. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
-	["Defend", "Lob to win the net back. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
-	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice."],
+	["Defend", "Lob to win the net back: loaded and on time it is quick, late it hangs there to be smashed. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
+	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. Wait in the green circle. Their half is fine too, just not their court."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
 const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Topspin / kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with topspin or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
@@ -88,7 +90,7 @@ func _tag(c: Control) -> String:
 
 func show_page(p: String) -> void:
 	var had := page
-	if p in ["settings", "how"] and had not in ["settings", "how"]:
+	if p in ["settings", "how", "lessons"] and had not in ["settings", "how", "lessons"]:
 		_prev = had
 	page = p
 	_live.clear()
@@ -115,7 +117,7 @@ func show_page(p: String) -> void:
 func back() -> void:
 	Sfx.ui("ui_back")
 	match page:
-		"settings", "how": show_page(_prev if _prev != "" else "main")
+		"settings", "how", "lessons": show_page(_prev if _prev != "" else "main")
 		"join", "wait":
 			Net.leave()
 			show_page("main")
@@ -180,7 +182,8 @@ func _main() -> void:
 	v.add_child(UI.btn("Warm up, singles", func() -> void: _solo(true), UI.LEMON))
 	v.add_child(UI.btn("Tutorial", func() -> void:
 		_save_name()
-		tutorial.emit(), UI.LEMON))
+		lesson = -1
+		show_page("lessons"), UI.LEMON))
 	v.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON))
 	v.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON))
 	v.add_child(UI.btn("Leave", func() -> void: quit_game.emit(), UI.CORAL))
@@ -387,6 +390,8 @@ func _pause() -> void:
 	_gap(v)
 	var r := UI.btn("Back to it", back, UI.MINT)
 	v.add_child(r)
+	if teaching:
+		v.add_child(UI.btn("Choose a lesson", show_page.bind("lessons"), UI.LEMON))
 	v.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON))
 	v.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON))
 	if Net.mode == "host":
@@ -408,7 +413,9 @@ func _settings() -> void:
 	v.add_child(UI.pick("Graphics", Opt.QUALITY, Opt.quality, func(i: int) -> void: _opt("quality", i)))
 	v.add_child(UI.pick("Window", ["Windowed", "Fullscreen"], int(Opt.fullscreen), func(i: int) -> void: _opt("fullscreen", i == 1)))
 	v.add_child(UI.pick("V-sync", ["Off", "On"], int(Opt.vsync), func(i: int) -> void: _opt("vsync", i == 1)))
-	v.add_child(UI.pick("Frame counter", ["Off", "On"], int(Opt.show_fps), func(i: int) -> void: _opt("show_fps", i == 1)))
+	v.add_child(UI.pick("Show FPS", ["Off", "On"], int(Opt.show_fps), func(i: int) -> void: _opt("show_fps", i == 1)))
+	v.add_child(UI.pick("Show latency (online)", ["Off", "On"], int(Opt.show_ping), func(i: int) -> void: _opt("show_ping", i == 1)))
+	v.add_child(UI.pick("Show controls in play", ["Off", "On"], int(Opt.show_keys), func(i: int) -> void: _opt("show_keys", i == 1)))
 	v.add_child(UI.pick("Time of day", Opt.TIMES, Opt.time, func(i: int) -> void: _opt("time", i)))
 	v.add_child(UI.pick("Court", Opt.COURTS, Opt.court, func(i: int) -> void: _opt("court", i)))
 	v.add_child(UI.pick("Camera", MatchView.VIEWS.map(func(x: Array) -> String: return x[0]), Opt.view, func(i: int) -> void: _opt("view", i)))
@@ -423,6 +430,42 @@ func _settings() -> void:
 	var b := UI.btn("Back", back, UI.CORAL)
 	v.add_child(b)
 	_focus(b)
+
+## Every tutorial lesson, playable on its own and as often as you like.
+func _lessons() -> void:
+	var p := UI.panel(0.93, 34)
+	p.set_anchors_and_offsets_preset(PRESET_CENTER)
+	p.grow_horizontal = GROW_DIRECTION_BOTH
+	p.grow_vertical = GROW_DIRECTION_BOTH
+	_root.add_child(p)
+	var v := UI.vbox(18)
+	p.add_child(v)
+	_title(v, "TUTORIAL", 58)
+	var top := UI.hbox(16)
+	v.add_child(top)
+	var first: Button
+	if lesson >= 0:
+		first = UI.btn("Again: " + str(Tutor.LESSONS[lesson].t).capitalize(), tutorial.emit.bind(lesson), UI.MINT)
+		top.add_child(first)
+		if lesson + 1 < Tutor.LESSONS.size():
+			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize(), tutorial.emit.bind(lesson + 1), UI.MINT))
+	else:
+		first = UI.btn("Start from the beginning", tutorial.emit.bind(-1), UI.MINT)
+		top.add_child(first)
+	v.add_child(UI.label("Or pick one and play it as often as you like:", 24, UI.DIM, 500, 90))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 12)
+	v.add_child(g)
+	for i in Tutor.LESSONS.size():
+		var b := UI.btn("%d   %s" % [i + 1, str(Tutor.LESSONS[i].t).capitalize()], tutorial.emit.bind(i), UI.LEMON, 28)
+		b.custom_minimum_size.x = 400
+		g.add_child(b)
+	var out := UI.btn("Back", back, UI.CORAL)
+	out.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	v.add_child(out)
+	_focus(first)
 
 func _how() -> void:
 	var p := UI.panel(0.93, 34)
