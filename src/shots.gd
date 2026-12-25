@@ -1668,3 +1668,49 @@ func keys() -> void:
 	app.view.controls.pad = true
 	await _frames(5)
 	await snap("keys_pad")
+
+## Asking for a seat and giving one: what the bench, the court and the host see.
+func seats() -> void:
+	_game()
+	var folk := {0: {"name": "Yasser", "char": 0, "ping": 0, "kind": "host"}, 1: {"name": "Omar", "char": 1, "ping": 22, "kind": "direct"}, 2: {"name": "Karim", "char": 4, "ping": 74, "kind": "direct"},
+		3: {"name": "Hana", "char": 7, "ping": 81, "kind": "relay"}, 4: {"name": "Tarek", "char": 5, "ping": 25, "kind": "direct"}, 5: {"name": "Lina", "char": 6, "ping": 31, "kind": "direct"}}
+	Net.players = folk
+	Net.my_id = 0
+	Net.seats = [0, 1, 2, 3]
+	Net.queue = [4, 5]
+	Net.mode = "host"
+	Net.set_process(false)
+	app.menu.show_page("lobby")
+	await _frames(40)
+	app.menu._place(0, 0)
+	await _frames(20)
+	await snap("seats_lobby")
+	app.menu._place(-1, 4)
+	_want(Net.seats == [4, 1, 2, 3] and Net.queue == [0, 5], "two clicks swap bench and seat: %s" % [Net.seats])
+	Net.move(0, 0)
+	Net.start_match()
+	Net.set_process(true)
+	await _frames(20)
+	Net.raise_hand(true, 4)
+	await _frames(20)
+	await snap("seats_asked")
+	app.menu.show_page("pause")
+	await _frames(20)
+	await snap("seats_pause")
+	app.menu.show_page("")
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_H
+	e.pressed = true
+	Input.parse_input_event(e)
+	await _frames(4)
+	_want(Net.swaps == {0: 4} or Net.seats[0] == 4, "H gives the seat away: %s %s" % [Net.swaps, Net.seats])
+	await _frames(100)
+	_want(Net.seats[0] == 4 and Net.roll.seat == -1 and app.view._seat == -1, "and it happens before the serve")
+	await snap("seats_out")
+	Net.raise_hand(true)
+	Net.give_seat(2, 0, 2)
+	Net.roll.sim.ph = MatchSim.Ph.RESET
+	Net.roll.sim.pt = 0
+	await _frames(60)
+	_want(Net.roll.seat == 2 and app.view.side == -1.0 and app.view.controls.side == -1.0, "back in on the other side, seen from there")
+	await snap("seats_in")

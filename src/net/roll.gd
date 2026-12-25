@@ -53,6 +53,17 @@ func set_bot(slot: int, on: bool) -> void:
 	_last[slot] = Inp.none()         # whoever sits down next does not inherit held buttons
 	_margin_acc.erase(slot)
 	_newest.erase(slot)
+	for t: int in _inp[slot].keys():
+		if t > sim.tick:
+			_inp[slot].erase(t)
+
+## Take another seat, or the bench, in a running match. A client starts over from the next snapshot, with the lead its new role needs.
+func sit(s: int) -> void:
+	if s == seat:
+		return
+	seat = s
+	_pend.clear()
+	_snap_tick = -1
 
 func _input_for(slot: int, tick: int) -> int:
 	if _bots[slot] and is_host:

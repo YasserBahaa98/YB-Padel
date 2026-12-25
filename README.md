@@ -12,7 +12,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again. Settings can show FPS, latency and a small list of the controls while you play.
 
-Empty seats are filled by bots. With more than four people the rest watch from the bench: losers go to the back of the queue, winners stay on. The host sets doubles or singles, games per set and sets to win.
+Empty seats are filled by bots. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles or singles, games per set and sets to win.
 
 Send the zip privately. It contains the group key for our rooms, so never attach it to this public repository.
 

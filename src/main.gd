@@ -149,6 +149,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if view.roll != null and menu.page == "" and (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C or pad == JOY_BUTTON_RIGHT_STICK):
 		view.next_view()
 		hud.toast("Camera: " + MatchView.VIEWS[Opt.view][0])
+	elif view.roll != null and Net.mode != "solo" and menu.page == "" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H:
+		Net.hand_key()
 	elif e is InputEventKey and e.is_action_pressed("ui_cancel") or pad == JOY_BUTTON_START or (pad == JOY_BUTTON_B and menu.page != ""):   # B is a slice during play
 		if Net.roll and menu.page == "":
 			var picked: bool = menu.teaching and _tutor.single

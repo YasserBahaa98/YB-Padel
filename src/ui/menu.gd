@@ -20,7 +20,7 @@ const HOW := [
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
 const TRAILS := [["White", "plain", "A normal ball"], ["Red", "dies", "Slice, bandeja, drop: falls straight off the glass"], ["Purple", "vibora", "Vibora: jumps off the glass, sideways"], ["Blue", "lob", "Lob: high bounce, stays near the glass"], ["Orange", "smash", "Smash, rulo: fast and low"], ["Green", "kick", "Kick smash: jumps high"]]
-const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
+const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
 
 var page := ""
 var _root: Control
@@ -42,6 +42,9 @@ func _ready() -> void:
 	Net.changed.connect(func() -> void:
 		if Net.mode in ["host", "client"] and Net.roll == null and page in ["main", "join", "wait", "lobby"]:
 			_on_net())
+	Net.changed.connect(func() -> void:
+		if page == "pause" and _asked != str([Net.seats, Net.hands, Net.swaps]):
+			show_page("pause"))
 	Net.closed.connect(func(why: String) -> void:
 		note(why)
 		show_page("main"))
@@ -61,7 +64,7 @@ var _live: Array[Callable] = []  # text that changes (names, pings) without rebu
 ## The room talks every two seconds; only a real change rebuilds the page, and focus and half-typed names survive it.
 func _on_net() -> void:
 	var p := "wait" if Net.status != "" else "lobby"
-	var key := str([Net.status, Net.code, Net.players.keys(), Net.seats, Net.queue, Net.cfg, Net.conn_kind()])
+	var key := str([Net.status, Net.code, Net.players.keys(), Net.seats, Net.queue, Net.cfg, Net.conn_kind(), _pick])
 	if p == page and key == _key:
 		for c in _live:
 			c.call()
@@ -291,7 +294,30 @@ func _wait() -> void:
 
 # ------------------------------------------------------------------ lobby
 
+var _pick := -1                   # host: the player who goes to the next place clicked
+
+## Host: the first click picks a player, the second says where they go.
+func _place(slot: int, id: int) -> void:
+	if _pick < 0:
+		if id >= 0:
+			_pick = id
+		else:
+			Net.take_seat(slot)
+	elif slot >= 0:
+		var p := _pick
+		_pick = -1
+		if p != id:
+			Net.move(p, slot)
+	else:
+		var from: int = Net.seats.find(_pick)
+		_pick = -1 if from >= 0 or _pick == id else id
+		if from >= 0:
+			Net.move(id, from)
+	_on_net()
+
 func _lobby() -> void:
+	if not Net.players.has(_pick):
+		_pick = -1
 	_shade(1000)
 	var host := Net.mode == "host"
 	var v := _column(700, 90, 50)
@@ -331,13 +357,15 @@ func _lobby() -> void:
 			var txt := "Bot  (take seat)"
 			if id >= 0 and Net.players.has(id):
 				txt = _who(id)
-			var b := UI.btn(txt, func() -> void: Net.take_seat(s), UI.TEAM[t], 26)
+			var b := UI.btn(txt, func() -> void: _place(s, id) if host else Net.take_seat(s), UI.TEAM[t], 26)
+			if id >= 0 and id == _pick:
+				b.add_theme_color_override("font_color", UI.LEMON)
 			if id >= 0:
 				_live.append(func() -> void: if Net.players.has(id): b.text = _who(id))
-			b.disabled = id >= 0
-			if id >= 0:
+			b.disabled = id >= 0 and not host
+			if b.disabled:
 				b.add_theme_color_override("font_disabled_color", UI.LEMON if id == Net.my_id else UI.CREAM)
-			b.focus_mode = FOCUS_NONE if id >= 0 else FOCUS_ALL
+			b.focus_mode = FOCUS_NONE if b.disabled else FOCUS_ALL
 			b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tv.add_child(b)
 	var bench := UI.hbox(12)
@@ -350,10 +378,30 @@ func _lobby() -> void:
 		_live.append(func() -> void: bl.text = names.call())
 	bl.size_flags_horizontal = SIZE_EXPAND_FILL
 	bl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	bench.add_child(bl)
-	if not Net.queue.has(Net.my_id):
+	if host and ql:
+		bl.free()
+		_live.pop_back()
+		var row := HFlowContainer.new()
+		row.size_flags_horizontal = SIZE_EXPAND_FILL
+		bench.add_child(row)
+		for id: int in Net.queue:
+			var b := UI.btn(Net.players[id].name, _place.bind(-1, id), UI.MINT, 24)
+			if id == _pick:
+				b.add_theme_color_override("font_color", UI.LEMON)
+			row.add_child(b)
+	else:
+		bench.add_child(bl)
+	if _pick >= 0 and Net.seats.has(_pick):
+		var p := _pick
+		bench.add_child(UI.btn("To the bench", func() -> void:
+			_pick = -1
+			Net.move(p, -1), UI.LEMON, 24))
+	elif not Net.queue.has(Net.my_id):
 		bench.add_child(UI.btn("Sit out", func() -> void: Net.take_seat(-1), UI.LEMON, 24))
-	v.add_child(UI.label("Losers go to the back of the bench, winners stay on.", 22, UI.DIM, 500, 90))
+	var help := "Everyone keeps their seat after a match. The host decides who plays."
+	if host:
+		help = "Now click where %s should go." % Net.players[_pick].name if _pick >= 0 else "Click a player, then the seat they should have. Nobody moves by themselves."
+	v.add_child(UI.label(help, 22, UI.LEMON if _pick >= 0 else UI.DIM, 500, 90))
 	if host:
 		v.add_child(UI.pick("Format", ["Doubles", "Singles"], 1 if Net.cfg.duel else 0, func(i: int) -> void: Net.set_cfg("duel", i == 1)))
 		v.add_child(UI.pick("Games per set", ["2", "3", "4", "6"], [2, 3, 4, 6].find(Net.cfg.games), func(i: int) -> void: Net.set_cfg("games", [2, 3, 4, 6][i])))
@@ -389,6 +437,36 @@ func _who(id: int) -> String:
 
 # ------------------------------------------------------------------ pause, settings, how-to
 
+var _asked := ""                  # who wanted which seat when the pause page was built
+
+func _seat_btns(v: Control) -> void:
+	_asked = str([Net.seats, Net.hands, Net.swaps])
+	if Net.mode == "solo":
+		return
+	var mine := Net.seats.find(Net.my_id)
+	if mine < 0:
+		var up := Net.hands.has(Net.my_id)
+		v.add_child(UI.btn("Take my hand down" if up else "Ask for a seat", func() -> void:
+			Net.raise_hand(not up)
+			back(), UI.MINT))
+	elif Net.swaps.has(mine):
+		v.add_child(UI.btn("Keep my seat", func() -> void:
+			Net.give_seat(mine, -1)
+			back(), UI.MINT))
+	var bots: Array = Net.bot_slots().filter(func(s: int) -> bool: return not Net.swaps.has(s)) if Net.mode == "host" else []
+	for id: int in Net.hands:
+		if Net.swaps.values().has(id) or not Net.players.has(id):
+			continue
+		var who: String = Net.players[id].name
+		if bots:
+			v.add_child(UI.btn("%s in, a bot out" % who, func() -> void:
+				Net.give_seat(bots[0], id)
+				back(), UI.MINT))
+		if mine >= 0 and not Net.swaps.has(mine):
+			v.add_child(UI.btn("Give my seat to %s" % who, func() -> void:
+				Net.give_seat(mine, id)
+				back(), UI.MINT))
+
 func _pause() -> void:
 	_shade()
 	var v := _column()
@@ -398,6 +476,7 @@ func _pause() -> void:
 	_gap(v)
 	var r := UI.btn("Back to it", back, UI.MINT)
 	v.add_child(r)
+	_seat_btns(v)
 	if teaching:
 		v.add_child(UI.btn("Choose a lesson", show_page.bind("lessons"), UI.LEMON))
 	v.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON))

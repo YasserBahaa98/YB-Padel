@@ -28,6 +28,7 @@ var _says: Array[PanelContainer] = [null, null, null, null]
 var _say_t := [0.0, 0.0, 0.0, 0.0]
 var _impact: ColorRect
 var _hint: Label
+var _ask: Label                  # who wants a seat
 var _net: Label
 var _keys: PanelContainer
 var _keys_l: Array[Label] = []   # the buttons
@@ -113,6 +114,14 @@ func _ready() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_shade(_hint)
 	add_child(_hint)
+	_ask = UI.label("", 32, UI.LEMON, 700, 90)
+	_ask.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_ask.grow_horizontal = GROW_DIRECTION_BOTH
+	_ask.grow_vertical = GROW_DIRECTION_BEGIN
+	_ask.offset_bottom = -62
+	_ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shade(_ask)
+	add_child(_ask)
 	_toast = UI.label("", 24, UI.LEMON, 600, 90)
 	_toast.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_toast.grow_vertical = GROW_DIRECTION_BEGIN
@@ -271,16 +280,36 @@ func _process(dt: float) -> void:
 	_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1)
 	_hint_t -= dt
 	_hint.text = _hint_text(m, r.seat)
+	_ask.text = _seat_text(r.seat)
+	_ask.modulate.a = 1.0 - _rep
 	_hint.modulate.a = 1.0 - _rep
 	for t in 2:
 		_names[t] = view.team_name(t)
+
+## Spectators asking for a seat, and those on court giving one.
+func _seat_text(s: int) -> String:
+	var pad := view.controls.pad
+	if Net.mode == "solo":
+		return ""
+	if s < 0:
+		if Net.swaps.values().has(Net.my_id):
+			return "You're in after this point"
+		if Net.hands.has(Net.my_id):
+			return "Your hand is up, waiting for someone to say yes"
+		return "Spectating  ·  %s to ask for a seat" % ("Start" if pad else "H")
+	if Net.swaps.has(s) and Net.players.has(Net.swaps[s]):
+		return "%s takes your seat after this point  ·  %s to keep it" % [Net.players[Net.swaps[s]].name, "Start" if pad else "H"]
+	var o := Net.offer()
+	if o.is_empty():
+		return ""
+	return "%s wants to play  ·  %s to %s" % [Net.players[o.to].name, "Start" if pad else "H", "give them your seat" if o.slot == s else "swap them in for a bot"]
 
 func _hint_text(m: MatchSim, s: int) -> String:
 	var pad := view.controls.pad
 	if lesson:
 		return ""
 	if s < 0:
-		return "Spectating" + ("  ·  you're up next" if Net.queue.find(Net.my_id) == 0 else "")
+		return ""
 	if m.ph == MatchSim.Ph.SERVE and m.server() == s:
 		return "%s  hold to toss, let go when the ring closes" % ("X / A / B" if pad else "Left / Right mouse or E")
 	if m.ph == MatchSim.Ph.SERVE and m.golden() and MatchSim.team(s) != m.srv_team:

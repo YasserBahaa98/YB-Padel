@@ -27,6 +27,7 @@ var fx: Fx
 var cam: Camera3D
 var controls: Controls
 var roll: Roll
+var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
 var fruits: Array[Fruit] = [null, null, null, null]
 var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
@@ -116,16 +117,22 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ who is playing
 
+## Look from the end we play on.
+func _face() -> void:
+	_seat = roll.seat
+	side = MatchSim.zs(MatchSim.team(_seat)) if _seat >= 0 else 1.0
+	controls.side = side
+	if not in_replay:
+		arena.hide_back(int(side))
+
 func begin(r: Roll) -> void:
 	roll = r
-	side = MatchSim.zs(MatchSim.team(r.seat)) if r.seat >= 0 else 1.0
-	controls.side = side
-	arena.hide_back(int(side))
+	in_replay = false
+	_face()
 	arena.set_time("night" if Opt.time == 2 or (Opt.time == 0 and Net.gen % 2 == 0) else "sunset")
 	_rec.clear()
 	_rec_ev.clear()
 	_last_tick = -1
-	in_replay = false
 	_stop = 0.0
 	_off = Vector3.ZERO
 	_from_t = -1.0
@@ -170,6 +177,9 @@ static func cast(seats: Array, players: Dictionary, my_id: int, duel: bool) -> A
 func roster() -> void:
 	if roll == null:
 		return
+	if roll.seat != _seat:
+		_face()
+		_cut = true
 	var w := cast(Net.seats, Net.players, Net.my_id, roll.sim.duel)
 	for i in 4:
 		if w[i].is_empty():

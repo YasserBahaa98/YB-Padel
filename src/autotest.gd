@@ -29,6 +29,7 @@ func _ready() -> void:
 	if role == "host":
 		Net.cfg.games = int(o.get("games", "2"))
 		Net.host()
+		Net.cfg.duel = o.has("swap")
 
 func _process(d: float) -> void:
 	t += d
@@ -50,6 +51,8 @@ func _process(d: float) -> void:
 			print("host start, seats ", Net.seats)
 			Net.start_match()
 			Net.roll.sim.replays = false
+	if Net.roll and o.has("swap") and not done:
+		_swaps()
 	if Net.roll and not done:
 		if Engine.get_process_frames() % 60 == 0 and Net.roll.rtt > 0:
 			rtts.append(Net.roll.rtt)
@@ -67,6 +70,32 @@ func _process(d: float) -> void:
 		print("%s at %d s: tick %d ph %d pt %d games %s pts %s rally %d hits %s" % [role, t, m.tick, m.ph, m.pt, m.games, m.pts, m.rally, m.pl.map(func(p: Pl) -> int: return p.hits)])
 	if t > float(o.get("max", "1800")):
 		_finish("TIMEOUT ph %s" % (Net.roll.sim.ph if Net.roll else -1))
+
+## swap: singles for three. The one on the bench asks, a guest gives up a seat, then the host does, then the last one.
+var _from := []
+func _swaps() -> void:
+	if _from.is_empty():
+		_from = Net.seats.duplicate()
+	if Net.seats != _from:
+		print(role, " seats ", Net.seats, " bench ", Net.queue, " at tick ", Net.roll.sim.tick)
+		_from = Net.seats.duplicate()
+		_n += 1
+	if Net.queue.has(Net.my_id) and not _asked and Net.roll.sim.ph == MatchSim.Ph.RALLY:
+		_asked = true
+		Net.hand_key()
+	elif Net.seats.has(Net.my_id) and not _gave and not Net.offer().is_empty() and Net.roll.sim.ph == MatchSim.Ph.RALLY and _n == (1 if role == "host" else 2 if _asked else 0):
+		_gave = true
+		Net.hand_key()
+	var m := Net.roll.sim
+	if _n == 3 and _hit0 < 0:
+		_hit0 = m.pl.reduce(func(a: int, p: Pl) -> int: return a + p.hits, 0)
+	elif _n == 3 and m.pl.reduce(func(a: int, p: Pl) -> int: return a + p.hits, 0) >= _hit0 + 12 and m.ph == MatchSim.Ph.SERVE:
+		_finish("sets seats %s bench %s | mine %d, games %s pts %s rtt %d" % [Net.seats, Net.queue, Net.roll.seat, m.games, m.pts, Net.roll.rtt])
+
+var _hit0 := -1
+var _n := 0
+var _asked := false
+var _gave := false
 
 func _finish(s: String) -> void:
 	if done:

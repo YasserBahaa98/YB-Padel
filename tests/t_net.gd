@@ -88,15 +88,6 @@ func test_wire_roundtrip() -> void:
 	h.ok(Roll._same(a, Wire.get_floats(p, MatchSim.SIZE)), "state survives, %d bytes" % b.size())
 	print("    snapshot %d bytes" % b.size())
 
-func test_winners_stay() -> void:
-	var N := load("res://src/net/net.gd")
-	h.ok(N.rotate([10, 11, 12, 13], [14, 15], 0, false) == [[10, 11, 14, 15], [12, 13]], "six players: losers sit")
-	h.ok(N.rotate([10, 11, 12, 13], [14], 1, false) == [[14, 11, 12, 13], [10]], "five players: one loser sits")
-	h.ok(N.rotate([10, -1, 12, -1], [], 0, false) == [[10, -1, 12, -1], []], "nobody waiting: rematch")
-	h.ok(N.rotate([10, 11, 12, -1], [14], 0, false) == [[10, 11, 12, 14], []], "waiting player replaces a bot first")
-	h.ok(N.rotate([10, -1, 12, -1], [14], 0, true) == [[10, -1, 14, -1], [12]], "1v1")
-	h.ok(N.rotate([10, -1, 12, 13], [14], 0, false) == [[10, 14, 12, 13], []], "nobody sits out while a bot plays, even a winning one")
-
 func _pair(seat: int) -> Array:
 	var out := []
 	for host: bool in [true, false]:

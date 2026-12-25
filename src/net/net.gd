@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 7
+const VERSION := 8
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -19,12 +19,13 @@ var my_id := 0
 var me := {"name": "Player", "char": 0}
 var players := {}                 # id -> {name, char, ping, kind}
 var seats := [0, -1, -1, -1]      # slot -> player id, -1 = bot
-var queue: Array = []             # waiting / spectating ids, next first
+var queue: Array = []             # spectating ids
+var hands: Array = []             # spectators who asked for a seat, first come first
+var swaps := {}                   # slot -> spectator who takes it before the next serve
 var cfg := {"duel": false, "games": 3, "sets": 1}
 var roll: Roll
 var gen := 0
 var status := ""
-var winners_stay := true
 
 # test hooks
 var force_relay := false
@@ -113,6 +114,8 @@ func leave(reason := "") -> void:
 	roll = null
 	players = {}
 	queue = []
+	hands = []
+	swaps = {}
 	status = ""
 	if was != "off" and reason != "":
 		closed.emit(reason)
@@ -123,6 +126,8 @@ func _me_entry() -> Dictionary:
 func _reset_seats() -> void:
 	seats = [0, -1, -1, -1]
 	queue = []
+	hands = []
+	swaps = {}
 
 func _connect() -> void:
 	if not can_online():
@@ -274,6 +279,7 @@ func _drop(id: int, tell := true) -> void:
 		_gone[players[id].token] = {"slot": seats.find(id), "gen": gen}
 		players.erase(id)
 	queue.erase(id)
+	_lower(id)
 	var s := seats.find(id)
 	if s >= 0:
 		seats[s] = -1
@@ -379,6 +385,12 @@ func _msg(id: int, d: Dictionary) -> void:
 			"seat":
 				if players.has(id):
 					take_seat(int(d.get("slot", -1)), id)
+			"hand":
+				if players.has(id):
+					raise_hand(bool(d.get("up", false)), id)
+			"give":
+				if players.has(id):
+					give_seat(int(d.get("slot", -1)), int(d.get("to", -1)), id)
 			"me":
 				if players.has(id):
 					players[id].name = _clean(d.get("name", ""))
@@ -397,10 +409,14 @@ func _msg(id: int, d: Dictionary) -> void:
 					players[int(k)] = d.players[k]
 				seats = d.seats.map(func(x: float) -> int: return int(x))
 				queue = d.queue.map(func(x: float) -> int: return int(x))
+				hands = d.hands.map(func(x: float) -> int: return int(x))
+				swaps = {}
+				for k in d.swaps:
+					swaps[int(k)] = int(d.swaps[k])
 				cfg = {"duel": bool(d.cfg.duel), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
 				my_id = int(d.get("you", my_id))      # the host's word: a re-made socket may carry another number
 				if roll:
-					roll.seat = seats.find(my_id)
+					roll.sit(seats.find(my_id))
 				changed.emit()
 			"start":
 				gen = int(d.gen)
@@ -461,7 +477,7 @@ func _share() -> void:
 		for id in players:
 			pub[id] = {"name": players[id].name, "char": players[id].char, "ping": players[id].ping, "kind": players[id].kind}
 		for id in _peers:
-			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "cfg": cfg})
+			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "hands": hands, "swaps": swaps, "cfg": cfg})
 	changed.emit()
 
 func set_me(name_: String, ch: int) -> void:
@@ -505,6 +521,96 @@ func take_seat(slot: int, id := my_id) -> void:
 		queue.append(id)
 	_share()
 
+## Host, between matches: put anyone in any seat (or -1, the bench). Whoever sat there takes the place they came from.
+func move(id: int, slot: int) -> void:
+	if mode != "host" or roll or not players.has(id) or slot > 3 or (cfg.duel and slot & 1 and slot >= 0):
+		return
+	if slot < 0:
+		take_seat(-1, id)
+		return
+	var from := seats.find(id)
+	var other: int = seats[slot]
+	if from >= 0:
+		seats[from] = other
+	elif other >= 0:
+		queue[queue.find(id)] = other
+	else:
+		queue.erase(id)
+	seats[slot] = id
+	_share()
+
+# ------------------------------------------------------------------ changing players during a match
+
+## A spectator asks for a seat, or takes the hand down again.
+func raise_hand(up: bool, id := my_id) -> void:
+	if mode == "client":
+		_send_json(0, {"t": "hand", "up": up})
+		return
+	if roll == null or up == hands.has(id) or not queue.has(id):
+		return
+	if up:
+		hands.append(id)
+	else:
+		_lower(id)
+	_share()
+
+func _lower(id: int) -> void:
+	hands.erase(id)
+	for s in swaps.keys():
+		if swaps[s] == id:
+			swaps.erase(s)
+
+## Someone on court hands over their seat, the host also a bot's. `to` -1 takes it back. It happens before the next serve.
+func give_seat(slot: int, to: int, by := my_id) -> void:
+	if mode == "client":
+		_send_json(0, {"t": "give", "slot": slot, "to": to})
+		return
+	if roll == null or slot < 0 or slot > 3 or not (seats[slot] == by or by == 0 and bot_slots().has(slot)):
+		return
+	swaps.erase(slot)
+	if hands.has(to) and not swaps.values().has(to):
+		swaps[slot] = to
+	_share()
+
+func bot_slots() -> Array:
+	return range(4).filter(func(s: int) -> bool: return seats[s] == -1 and not (cfg.duel and s & 1))
+
+## Who the hand key says yes to, and which seat they get: {to, slot}, empty if there is nobody. The host offers a bot's seat first.
+func offer() -> Dictionary:
+	var to := hands.filter(func(id: int) -> bool: return not swaps.values().has(id) and players.has(id))
+	var slot := seats.find(my_id)
+	if my_id == 0:
+		for s: int in bot_slots():
+			if not swaps.has(s):
+				slot = s
+				break
+	return {} if to.is_empty() or slot < 0 or swaps.has(slot) else {"to": to[0], "slot": slot}
+
+func hand_key() -> void:
+	var mine := seats.find(my_id)
+	if mine < 0:
+		raise_hand(not hands.has(my_id))
+	elif swaps.has(mine):
+		give_seat(mine, -1)
+	elif not offer().is_empty():
+		give_seat(offer().slot, offer().to)
+
+func _swap() -> void:
+	if swaps.is_empty():
+		return
+	for s: int in swaps:
+		var id: int = swaps[s]
+		var out: int = seats[s]
+		seats[s] = id
+		queue.erase(id)
+		hands.erase(id)
+		if out >= 0:
+			queue.append(out)
+		roll.set_bot(s, false)
+	swaps = {}
+	roll.sit(seats.find(my_id))
+	_share()
+
 # ------------------------------------------------------------------ matches
 
 func start_match() -> void:
@@ -527,34 +633,13 @@ func _make_roll() -> void:
 func end_match() -> void:
 	if mode == "client" or roll == null:
 		return
-	if roll.sim.ph == MatchSim.Ph.OVER and winners_stay:
-		var r := rotate(seats, queue, roll.sim.winner, cfg.duel)
-		seats = r[0]
-		queue = r[1]
+	_swap()                        # agreed, but the match ended first
+	hands = []
 	roll = null
 	for id in _peers:
 		_send_json(id, {"t": "end"})
 	_share()
 	ended.emit()
-
-## Winners stay on: waiting players take the bots' seats, then the losing side's; losers go to the back of the queue.
-static func rotate(seats_: Array, queue_: Array, win_team: int, duel: bool) -> Array:
-	var s := seats_.duplicate()
-	var q := queue_.duplicate()
-	if q.is_empty() or win_team < 0:
-		return [s, q]
-	var lose := (1 - win_team) * 2
-	var slots := [lose, win_team * 2] if duel else [lose, lose + 1, win_team * 2, win_team * 2 + 1]
-	slots = slots.filter(func(a: int) -> bool: return s[a] == -1) + slots.filter(func(a: int) -> bool: return s[a] != -1 and a >> 1 != win_team)
-	var out := []
-	for slot in slots:
-		if q.is_empty():
-			break
-		if s[slot] != -1:
-			out.append(s[slot])
-		s[slot] = q.pop_front()
-	q.append_array(out)
-	return [s, q]
 
 func _process(delta: float) -> void:
 	if mode == "off":
@@ -577,6 +662,8 @@ func _process(delta: float) -> void:
 	if n == 0:
 		return
 	_tick += n
+	if mode == "host" and roll.sim.ph == MatchSim.Ph.RESET:      # the point is final and its replay is over
+		_swap()
 	if mode == "host":
 		for id in _peers:
 			var p: Dictionary = _peers[id]
