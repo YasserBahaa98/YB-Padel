@@ -2,6 +2,7 @@ class_name MatchView extends Node3D
 ## Shows a running match: players, ball, camera, effects, sound cues and slow-motion replays.
 ## It only reads the simulation; everything here may differ between machines without affecting play.
 
+signal happened(e: Dictionary)                # every match event, for the tutorial
 signal said(slot: int, text: String)          # emote line, for the HUD
 signal called(text: String, sub: String, col: Color)
 signal popped(text: String, at: Vector3, col: Color, size: int)
@@ -31,6 +32,7 @@ var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
 var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
+var teach := false                             # in the tutorial the ring shows even when it is switched off
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -448,7 +450,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		fx.ring.position = Vector3(q.hx, q.hy, q.hz)
 		rm.set_shader_parameter("t", 0.0 if absi(q.err) <= T.PERFECT else (0.16 if q.err > 0 else -0.2))
 		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 6.0, 0.0, 1.0))
-	elif q.st in [Pl.IDLE, Pl.CHARGE] and Opt.ring:
+	elif q.st in [Pl.IDLE, Pl.CHARGE] and (Opt.ring or teach):
 		var k := contact_in(m, s)
 		if k >= 0:
 			fx.ring.visible = true
@@ -560,6 +562,7 @@ func _event(e: Dictionary) -> void:
 	_rec_ev.append(e)
 	if _rec_ev.size() > 60:
 		_rec_ev.pop_front()
+	happened.emit(e)
 	var m := roll.sim
 	match e.type:
 		"hit": _on_hit(e, false)
@@ -675,6 +678,8 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
 		if e.foot < 0.45 and k != T.K.SERVE:
 			tx += "  · stretched"
+		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
+			tx += "  · too hot for a tap"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
 		popped.emit(tx, beside, c, 40 if e.perfect else 32)
 		popped.emit(T.K_NAME[k] + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)

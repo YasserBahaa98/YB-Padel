@@ -1187,8 +1187,11 @@ func clip() -> void:
 	Net.local_input = bot.bind(0)
 	Net.solo(false)
 	Net.start_match()
-	say.call("SERVE AND RALLY", "Hold a shot button to toss, let go to hit")
-	await _frames(60 * 14)
+	for i in MatchView.VIEWS.size():
+		Opt.view = i
+		say.call("CAMERA: " + str(MatchView.VIEWS[i][0]).to_upper(), "C switches between four views")
+		await _frames(60 * 6)
+	Opt.view = 0
 
 	var K := T.K
 	for e: Array in [
@@ -1204,6 +1207,7 @@ func clip() -> void:
 			["BLOCK", "A quick tap", ground, {"btn": Inp.FLAT, "hold": 3}, K.BLOCK],
 			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.TOP],
 			["BAJADA", "Attack a high ball coming off the glass", ground, {"wait": "wall", "btn": Inp.FLAT, "to": Vector3(0.6, 0, 7.6), "at": Vector3(0, 0, 7.6), "pace": 15.0, "top": 6.0, "hold": 20}, K.BAJADA],
+			["BLOCKING A SMASH", "The same tap against a hard smash only pops it up", ground, {"btn": Inp.FLAT, "hold": 3, "from": Vector3(0.4, 2.6, -4), "to": Vector3(0.75, 0, 6.4), "at": Vector3(0, 0, 2.6), "pace": 34.0, "clr": 0.1, "fk": T.K.SMASH}, K.BLOCK],
 			["", "", 2, 2],
 			["VOLLEY", "Any shot at the net, before the bounce", ground, {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 6), "at": Vector3(0, 0, 2.6), "hold": 20, "pace": 15.0}, K.VOLLEY],
 			["BANDEJA", "Right mouse on a high ball, short hold", over, {"btn": Inp.SLICE, "hold": 12}, K.BANDEJA],
@@ -1305,3 +1309,76 @@ func views() -> void:
 		await _till(func() -> bool: return m.walled and m.bounces == 1 and m.ball.p.z > 9.8)
 		await snap("view%d" % i)
 	Opt.view = 0
+
+## Plays the whole tutorial through the menu button, as a decent pupil, and photographs every lesson.
+func tutorial() -> void:
+	_game()
+	app.menu.show_page("main")
+	await _frames(20)
+	await _click("Tutorial")
+	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
+	var m := t.m
+	var st := {"run": []}
+	app.view.controls.aim = Vector2(0, 0.7)
+	Net.local_input = func() -> int:
+		if t.phase in ["home", "off"]:
+			return t._input_now() if t.phase != "off" else Inp.none()
+		return _pupil(t, m, st)
+	var last := -1
+	var took := 0
+	for k in 60 * 240:
+		await get_tree().process_frame
+		took += 1
+		if t.at != last:
+			if last >= 0:
+				print("  lesson %d %s: %.1f s" % [last + 1, Tutor.LESSONS[last].t, took / 60.0])
+			last = t.at
+			took = 0
+			st.run = [Vector3(4.5, 0, 1.0), Vector3(5.6, 0, 1.0), Vector3(7.6, 0, 5.0)]
+			if t.phase == "off":
+				break
+		if t.phase == "live" and m.pl[0].st == Pl.CHARGE and m.pl[0].t == 12 or (Tutor.LESSONS[t.at].has("run") and took == 60):
+			await snap("tutor_%02d" % (t.at + 1))
+		if Tutor.LESSONS[t.at].has("cam") and t.phase == "live" and took > 50:
+			app.view.next_view()
+		if t.phase == "home":
+			st.run = [Vector3(4.5, 0, 1.0), Vector3(5.6, 0, 1.0), Vector3(7.6, 0, 5.0)]
+	Opt.view = 0
+	_want(t.phase == "off", "the whole tutorial can be passed; stuck at %d: %s" % [t.at + 1, t._say.text])
+	await _frames(60)
+	await snap("tutor_done")
+	await _till(func() -> bool: return Net.roll == null, 600)
+	await _frames(5)
+	_want(app.menu.page == "main" and not app.hud.lesson, "back at the title page")
+
+func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
+	var l: Dictionary = Tutor.LESSONS[t.at]
+	var q := m.pl[0]
+	if l.has("run"):
+		var d: Vector3 = l.run[mini(t._run, 2)] - q.p
+		return Inp.pack(Vector2(d.x, d.z) * 3.0, Vector2(0, 0.7), Inp.DASH if t._run == 2 and d.length() < 4.0 and m.tick % 8 == 0 else 0)
+	if not l.has("kind"):
+		return Inp.none()
+	var aim := Vector2(0, 0.6)
+	if l.has("zone"):
+		var z: Vector3 = l.zone[mini(t.n, 1)]
+		aim = Vector2(z.x / (T.HALF_W * 0.93), 0.7)
+	var btn: int = {"flat": Inp.FLAT, "top": Inp.TOP, "slice": Inp.SLICE, "lob": Inp.LOB}[l.key]
+	if T.K.DROP in l.kind:
+		btn |= Inp.TOUCH
+	if l.has("serve"):
+		var up: int = app.view.contact_in(m, 0)
+		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or (m.ph == MatchSim.Ph.TOSS and (up < 0 or up > T.LEAD)) else 0)
+	var mv := Vector2.ZERO
+	var hold := 3 if T.K.BLOCK in l.kind and l.t == "BLOCK" else 34
+	if T.K.SAVE in l.kind:
+		var d: Vector3 = st.run[0] - q.p
+		mv = Vector2(d.x, d.z) * 4.0
+		if d.length() < 0.25 and st.run.size() > 1:
+			st.run.pop_front()
+		elif d.length() > 2.0 and q.dash_cd == 0:
+			btn |= Inp.DASH
+	var best := m.best_contact(0, 90)
+	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0)
+	var on := best > T.LEAD if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
+	return Inp.pack(mv, aim, btn if on else btn & Inp.DASH)

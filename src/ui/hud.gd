@@ -119,6 +119,7 @@ func _big(size_: int, y: float) -> Label:
 	return l
 
 var hush := false            # a menu is open on top
+var lesson := false          # the tutorial has its own panel in the scoreboard's place
 
 func bind(v: MatchView) -> void:
 	view = v
@@ -246,6 +247,8 @@ func _process(dt: float) -> void:
 
 func _hint_text(m: MatchSim, s: int) -> String:
 	var pad := view.controls.pad
+	if lesson:
+		return ""
 	if s < 0:
 		return "Spectating" + ("  ·  you're up next" if Net.queue.find(Net.my_id) == 0 else "")
 	if m.ph == MatchSim.Ph.SERVE and m.server() == s:
@@ -264,7 +267,7 @@ const PT := ["0", "15", "30", "40"]
 func _draw_board() -> void:
 	if view == null or view.roll == null:
 		return
-	if _rep < 0.5:
+	if _rep < 0.5 and not lesson:
 		_draw_score()
 	if _rep > 0.0:
 		var h := 92.0 * _rep

@@ -53,6 +53,15 @@ func build() -> void:
 		arena.set_quality(Opt.quality)
 		if _warm != Opt.quality and view.roll == null:
 			_warm_up())
+	menu.tutorial.connect(func() -> void:
+		Net.solo(true)
+		Net.start_match()
+		var t := Tutor.new(view, hud)
+		layer.add_child(t)
+		layer.move_child(t, hud.get_index() + 1)      # under the menus
+		t.done.connect(func() -> void:
+			Net.leave()
+			menu.show_page("main")))
 	Net.local_input = view.controls.sample
 	Net.started.connect(_started)
 	Net.ended.connect(_ended)

@@ -3,18 +3,20 @@ class_name Menu extends Control
 
 signal quit_game
 signal options_changed
+signal tutorial
 
 const HOW := [
 	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go exactly when the outer ring closes on the inner one."],
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Be there first. Stretching for a ball weakens it even with perfect timing. Standing still as the opponent hits gives you a quick first step."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "At the net, anything high is an overhead. Flat smashes hard, topspin kicks up off the glass and out (x3 over the side, x4 over the back), slice is a bandeja or, charged, a vibora."],
+	["Attack", "At the net, anything high is an overhead. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
+	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
 	["Defend", "Lob to win the net back. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Topspin / kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with topspin or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
+const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Topspin / kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with topspin or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
 
 var page := ""
 var _root: Control
@@ -176,6 +178,9 @@ func _main() -> void:
 		show_page("join"), UI.MINT))
 	v.add_child(UI.btn("Warm up, doubles", func() -> void: _solo(false), UI.LEMON))
 	v.add_child(UI.btn("Warm up, singles", func() -> void: _solo(true), UI.LEMON))
+	v.add_child(UI.btn("Tutorial", func() -> void:
+		_save_name()
+		tutorial.emit(), UI.LEMON))
 	v.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON))
 	v.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON))
 	v.add_child(UI.btn("Leave", func() -> void: quit_game.emit(), UI.CORAL))
@@ -406,6 +411,7 @@ func _settings() -> void:
 	v.add_child(UI.pick("Frame counter", ["Off", "On"], int(Opt.show_fps), func(i: int) -> void: _opt("show_fps", i == 1)))
 	v.add_child(UI.pick("Time of day", Opt.TIMES, Opt.time, func(i: int) -> void: _opt("time", i)))
 	v.add_child(UI.pick("Court", Opt.COURTS, Opt.court, func(i: int) -> void: _opt("court", i)))
+	v.add_child(UI.pick("Camera", MatchView.VIEWS.map(func(x: Array) -> String: return x[0]), Opt.view, func(i: int) -> void: _opt("view", i)))
 	v.add_child(UI.pick("Faces", Opt.FACES, Opt.face, func(i: int) -> void: _opt("face", i)))
 	v.add_child(UI.pick("Timing ring", ["Off (show-off)", "On"], int(Opt.ring), func(i: int) -> void: _opt("ring", i == 1)))
 	v.add_child(UI.slider("Screen shake", Opt.shake, func(x: float) -> void: _opt("shake", x)))

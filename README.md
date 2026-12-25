@@ -10,6 +10,8 @@ Windows only, Godot 4.7. No accounts and no paid services.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
 
+New here? **Tutorial** in the main menu teaches every shot on the court, in about four minutes.
+
 Empty seats are filled by bots. With more than four people the rest watch from the bench: losers go to the back of the queue, winners stay on. The host sets doubles or singles, games per set and sets to win.
 
 Send the zip privately. It contains the group key for our rooms, so never attach it to this public repository.
@@ -26,23 +28,26 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Lob | Space | Y |
 | Touch: with topspin or slice | Q or Ctrl | LB or LT |
 | Dash | Shift | RB or RT |
+| Camera: Club, TV, Balcony, Courtside | C | Right stick click |
 | Emotes | 1 to 7 | D-pad (four of them) |
 | Menu | Esc | Start |
 | Back, in menus | Esc | B |
 
-Settings has the graphics presets, volumes, time of day, and two looks that only change your own screen:
+Settings has the graphics presets, time of day, camera, separate volumes for music, game effects and crowd, and two looks that only change your own screen:
 
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
-- **Faces**: Full, Simple (two dots and a line) or None. The crowd only ever has simple faces, or none.
+- **Faces**: Simple (two dots and a line), With cheeks (the same, rosy, and it laughs with an open mouth) or None. The crowd is always simple, or none.
 
 ## How it works
 
 Nothing is random. The same timing, feet and aim always give the same shot.
 
-- **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.15 s later, so let go when the outer ring closes on the inner one.
+- **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.15 s later, so let go when the blades close on the small ring and it turns green.
 - **Timing.** The game tells you PERFECT, GOOD, or how many milliseconds EARLY or LATE you were. Early pulls the ball across you, late pushes it wide and lower over the net. More charge makes a bad release cost more.
 - **Feet.** Get there first: stretching weakens the shot even with perfect timing. Standing still as the opponent hits gives you a fast first step.
-- **Tap.** A very short press is a block. It is safe and soft, and good against smashes.
+- **Tap.** A very short press is a block. It tames normal balls. A hard smash only pops up off it, and a badly timed tap loses the point: load the volley, or step back and use the glass.
+- **A bad contact is a weak ball.** A mistimed drive, topspin or slice floats back short. It never turns into a high lob.
+- **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a loaded and nearly perfect kick smash, or a perfect flat smash from close to the net.
 
 | Shot | How |
 |---|---|
@@ -54,8 +59,8 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 | Bajada | Hit a high ball coming off your back glass |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
 | Vibora | The same with a full charge: side spin that bites on the glass |
-| Smash | Flat on a high ball. Fully charged, perfect and aimed short and straight, it bounces out over the back wall (x4) |
-| Kick smash | Topspin on a high ball, aimed short and wide: out over the side (x3) |
+| Smash | Flat on a high ball: the fastest shot, low off the glass |
+| Kick smash | Topspin on a high ball: slower, jumps much higher. Loaded and on time it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
 | Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice |
 
 At 40-40 the next point wins the game. The receivers can change sides with the lob button.
@@ -86,7 +91,8 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 "Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
 "Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
 "Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events
-"Godot.exe" --fixed-fps 60 -- shot faces faces_simple faces_none watch sizes presets      faces, motion, window shapes, presets
+"Godot.exe" --fixed-fps 60 -- shot faces faces_cheeks faces_none watch sizes presets views ring      faces, motion, window shapes, presets, cameras, timing dial
+"Godot.exe" --fixed-fps 60 -- shot tutorial      plays the whole tutorial
 ```
 
 Online play needs `secret.cfg` (git-ignored) next to `project.godot`:

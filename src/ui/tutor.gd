@@ -1,0 +1,400 @@
+class_name Tutor extends Control
+## The tutorial: a coach feeds balls on a real court and every lesson checks what was really played.
+
+signal done
+
+const KEY := {"move": ["W A S D", "Left stick"], "aim": ["mouse", "right stick"], "flat": ["Left click", "X"], "slice": ["Right click", "B"], "top": ["E", "A"],
+	"lob": ["Space", "Y"], "touch": ["Q", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"]}
+
+const DEEP := {"at": Vector3(0, 0, 8.4), "from": Vector3(0, 1, -7), "to": Vector3(0.75, 0, 5.2), "pace": 11.0, "clr": 0.6}
+const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, 6.4), "pace": 13.0, "clr": 0.35}
+const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 4.7), "pace": 6.0, "clr": 3.0}
+
+## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. n: how often.
+const LESSONS := [
+	{"t": "FEET FIRST", "s": "Run to each marker with {move}. The last one is far: tap {dash} while running to dash.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
+	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are four views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
+	{"t": "THE RING", "s": "Hold {flat} when the ball comes over. The blades close on the small ring: let go when it turns green.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
+	{"t": "POWER", "s": "The longer you hold, the harder it goes. Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
+	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
+	{"t": "TOPSPIN", "s": "Hold {top}. It clears the net higher and dips: the safe way to swing hard.", "feed": DEEP, "kind": [T.K.TOP], "key": "top", "good": true, "n": 1},
+	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it stays down after the bounce.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
+	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The ring waits for you.",
+		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
+	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob} and send it over their heads. Then take the net yourself.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
+	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
+	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
+	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
+	{"t": "KICK SMASH", "s": "Now with {top}. Loaded and nearly perfect, it jumps off the glass and leaves the court, or comes back to your side. Nothing else does.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
+	{"t": "SOFT HANDS", "s": "Hold {touch} together with {slice}: a drop shot that dies behind the net. With {top} instead it is a chiquita, low at their feet.", "feed": DEEP, "kind": [T.K.DROP, T.K.CHIQUITA], "key": "slice", "n": 2},
+	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage. Follow the arrow, run out of the side door, and bring it back before it bounces twice.",
+		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "kind": [T.K.SAVE], "key": "flat", "n": 1},
+	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go as the ring closes. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
+]
+
+const NICE := ["Clean.", "That's the one.", "Look at you.", "The coach nodded. He never nods.", "Again. Same thing. Lovely.", "Textbook. Tear out the page."]
+
+var view: MatchView
+var hud: Hud
+var roll: Roll
+var m: MatchSim
+var at := -1                     # lesson
+var n := 0                       # good ones so far
+var phase := "home"              # home, feed, live, after, off
+var hit := {}                    # what the pupil did with this ball
+var _t := 0                      # tick of the last phase change
+var _passed := false
+var _landed := false
+var _run := 0
+var _misses := 0
+var _view0 := 0
+var _mark: MeshInstance3D
+var _head: Label
+var _title: Label
+var _text: RichTextLabel
+var _dots: Label
+var _say: Label
+var _foot: Label
+var _panel: PanelContainer
+
+func _init(v: MatchView, h: Hud) -> void:
+	view = v
+	hud = h
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_panel = UI.panel(0.88, 24)
+	_panel.position = Vector2(32, 28)
+	_panel.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_panel)
+	var box := UI.vbox(6)
+	box.custom_minimum_size.x = 500
+	_panel.add_child(box)
+	_head = UI.label("", 21, UI.MINT, 700, 90)
+	_title = UI.label("", 46, UI.CREAM, 800, 78)
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.fit_content = true
+	_text.scroll_active = false
+	_text.mouse_filter = MOUSE_FILTER_IGNORE
+	_text.custom_minimum_size.x = 500
+	_text.add_theme_font_override("normal_font", UI.font(500, 92))
+	_text.add_theme_font_override("bold_font", UI.font(800, 88))
+	_text.add_theme_font_size_override("normal_font_size", 25)
+	_text.add_theme_font_size_override("bold_font_size", 25)
+	_text.add_theme_color_override("default_color", UI.CREAM)
+	_dots = UI.label("", 30, UI.LEMON, 700)
+	_say = UI.label("", 25, UI.LEMON, 700, 88)
+	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_say.custom_minimum_size = Vector2(500, 64)
+	_foot = UI.label("", 20, UI.DIM, 500, 90)
+	for c: Control in [_head, _title, _text, _dots, _say, _foot]:
+		box.add_child(c)
+	roll = Net.roll
+	m = roll.sim
+	m.replays = false
+	roll._bots = [false, false, false, false]
+	Net.local_input = _input_now
+	hud.lesson = true
+	view.teach = true
+	view.happened.connect(_on)
+	view.who[2].name = "Coach"
+	view.tags[2].text = "Coach"
+	_mark = view.fx._quad(1.0, "land")
+	_mark.visible = false
+	_go(0)
+
+func _exit_tree() -> void:
+	hud.lesson = false
+	view.teach = false
+	Net.local_input = view.controls.sample
+	if is_instance_valid(_mark):
+		_mark.queue_free()
+
+func _key(k: String) -> String:
+	return KEY[k][int(view.controls.pad)]
+
+func _go(i: int) -> void:
+	if i >= LESSONS.size():
+		_finish()
+		return
+	at = maxi(i, 0)
+	n = 0
+	_run = 0
+	_misses = 0
+	_view0 = Opt.view
+	_say.text = ""
+	_phase("home" if LESSONS[at].has("kind") else "live")
+
+func _phase(p: String) -> void:
+	phase = p
+	_t = m.tick
+
+func _finish() -> void:
+	at = LESSONS.size()
+	_phase("off")
+	_mark.visible = false
+	_panel.visible = false
+	hud.call_out("GRADUATED", "The rest is sweat. Go and ruin a friendship.", UI.LEMON)
+	Sfx.ui("match_win", -4.0)
+	Sfx.crowd("roar", 0.0)
+	view.arena.cheer(1.0)
+	view.fx.burst("confetti", Vector3(0, 6, 5), Vector3.DOWN)
+	get_tree().create_timer(4.0).timeout.connect(func() -> void: if is_inside_tree(): done.emit())
+
+## While the coach waits, the pupil jogs back to the mark on their own.
+func _input_now() -> int:
+	if phase == "home" and not LESSONS[at].has("run"):
+		var d := _home() - m.pl[0].p
+		return Inp.pack(Vector2(d.x, d.z) * 3.0 if d.length() > 0.12 else Vector2.ZERO, view.controls.aim, 0)
+	return view.controls.sample()
+
+func _home() -> Vector3:
+	var l: Dictionary = LESSONS[at]
+	return l.feed.at if l.has("feed") else l.at
+
+func _process(_dt: float) -> void:
+	if Net.roll != roll:             # left through the menu
+		queue_free()
+		return
+	visible = not roll.paused
+	if phase == "off":
+		_hold()
+		return
+	var l: Dictionary = LESSONS[at]
+	var since := m.tick - _t
+	_draw_text(l)
+	_mark.visible = false
+	match phase:
+		"home":
+			_hold()
+			var q := m.pl[0]
+			if since > 100 or absf(q.p.x) > T.HALF_W and since > 20:
+				_put(0, _home())
+			if q.p.distance_to(_home()) < 0.35 and since > 30:
+				if l.has("feed"):
+					_wind_up(l.feed)
+				elif l.has("serve"):
+					_serve()
+				else:
+					_phase("live")
+		"feed":
+			_hold()
+			if m.tick >= m.pl[2].hit_at:
+				_feed(l.feed)
+		"live":
+			if l.has("run"):
+				_hold()
+				var to: Vector3 = l.run[_run]
+				_marker(to, 1.5)
+				if m.pl[0].p.distance_to(to) < 0.8 and (_run < 2 or m.pl[0].dash_cd > 0):
+					_run += 1
+					Sfx.ui("perfect", -10.0, 0.9 + 0.12 * _run)
+					if _run == l.run.size():
+						_pass()
+				elif _run == 2 and m.pl[0].p.distance_to(to) < 0.8:
+					_say.text = "You walked. Step away and come back with %s." % _key("dash")
+			elif l.has("cam"):
+				_hold()
+				if Opt.view != _view0:
+					_pass()
+			elif l.has("serve"):
+				m.pt = mini(m.pt, 60 if m.ph == MatchSim.Ph.SERVE else 100)
+				m.faults = 0
+			if l.has("zone"):
+				_marker(l.zone[mini(n, l.zone.size() - 1)], 3.4)
+		"after":
+			_hold()
+			if since > (95 if _passed and n >= int(l.get("n", 1)) else 55):
+				if _passed and n >= int(l.get("n", 1)):
+					_go(at + 1)
+				else:
+					_phase("home")
+
+## Between balls the match stands in "point over", which lets people run but not swing, and never moves on.
+func _hold() -> void:
+	if m.ph != MatchSim.Ph.POINT:
+		m.ph = MatchSim.Ph.POINT
+		m.pt = 0
+		m.winner = -1
+		m.ball.v = Vector3.ZERO
+		m.ball.p = Vector3(0, 0.1, -45)        # out of sight
+	m.pt = mini(m.pt, 60)
+
+func _put(i: int, p: Vector3) -> void:
+	m.pl[i].p = p
+	m.pl[i].v = Vector3.ZERO
+	roll.prev_pl[i] = p
+
+func _marker(p: Vector3, size_: float) -> void:
+	_mark.visible = true
+	_mark.position = Vector3(p.x, 0.016, p.z)
+	_mark.scale = Vector3.ONE * size_ * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.006))
+	var mt := _mark.material_override as ShaderMaterial
+	mt.set_shader_parameter("col", UI.MINT)
+	mt.set_shader_parameter("amount", 1.0)
+
+func _wind_up(f: Dictionary) -> void:
+	var q := m.pl[2]
+	var b: Vector3 = f.from
+	_put(2, Vector3(b.x + T.LAT, 0, b.z - T.FWD))
+	q.over = b.y > T.OVER_MIN
+	q.side = 1
+	q.charge = 0.4
+	q.b = Inp.FLAT
+	q.hx = b.x; q.hy = b.y; q.hz = b.z
+	q.st = Pl.SWING
+	q.t = 0
+	q.hit_at = m.tick + T.LEAD
+	_phase("feed")
+
+func _feed(f: Dictionary) -> void:
+	hit = {}
+	_landed = false
+	_passed = false
+	m.ph = MatchSim.Ph.RALLY
+	m.pt = 0
+	m.last_team = 1
+	m.last_slot = 2
+	m.last_kind = f.get("k", T.K.FLAT)
+	m.rally = 2
+	m.bounces = 0
+	m.exited = 0
+	m.walled = false
+	m.crossed = false
+	m.cord = false
+	m.is_serve = false
+	m.must_bounce = false
+	m.winner = -1
+	m.hot = 0
+	m.traj += 1
+	m.ball.p = f.from
+	var r := Shots.solve(f.from, f.to, f.get("top", 0.0), 0.0, f.pace, f.clr)
+	m.ball.v = r[0]
+	m.ball.s = r[1]
+	m.ball.kick = f.get("kick", 0.0)
+	roll.prev_ball = m.ball.p
+	roll.events.append({"type": "hit", "tick": m.tick, "slot": 2, "kind": m.last_kind, "err": 0, "perfect": false, "power": f.pace, "charge": 0.4, "q": 1.0, "foot": 1.0,
+		"heat": 0.0, "p": f.from, "wall": false, "over": m.pl[2].over, "side": 1})
+	_phase("live")
+
+func _serve() -> void:
+	hit = {}
+	_landed = false
+	_passed = false
+	m.srv_team = 0
+	m.faults = 0
+	m.is_serve = false
+	m.winner = -1
+	_put(2, Vector3(-2.9, 0, -8.2))
+	m.ph = MatchSim.Ph.SERVE
+	m.pt = 0
+	_phase("live")
+
+# ------------------------------------------------------------------ what the pupil did
+
+func _on(e: Dictionary) -> void:
+	if phase != "live":
+		return
+	var l: Dictionary = LESSONS[at]
+	if not l.has("kind"):
+		return
+	match e.type:
+		"hit":
+			if e.slot == 0:
+				hit = e
+				var bad := _fault_in(l, e)
+				if bad != "":
+					_miss(bad)
+		"ball":
+			if e.hit == Ball.FLOOR and not hit.is_empty() and not _landed and phase == "live":
+				_landed = true
+				_judge(l, e.p)
+		"fault":
+			_miss("Fault. Into the box diagonally across, and over the net first.")
+		"point":
+			if hit.is_empty():
+				_miss("Missed it. Stand one step to the side of the ball, then press %s." % _key(l.key))
+			elif not _landed:
+				_miss("Out. " + _why_out())
+
+func _fault_in(l: Dictionary, e: Dictionary) -> String:
+	if e.kind not in l.kind:
+		if T.K.VOLLEY in l.kind and e.kind == T.K.BLOCK:
+			return "That was a tap. Hold it a little before the ball arrives."
+		if T.K.BLOCK in l.kind and e.kind == T.K.VOLLEY:
+			return "That was a volley. Only a short tap for this one."
+		if e.kind == T.K.BLOCK:
+			return "That was only a tap. Hold %s earlier." % _key(l.key)
+		var also := "%s + " % _key("touch") if T.K.DROP in l.kind else ""
+		return "That was a %s. Try it with %s%s." % [T.K_NAME[e.kind].to_lower(), also, _key(l.key)]
+	if l.get("wall", false) and not e.wall:
+		return "Too soon. Let it reach the glass first."
+	if l.get("good", false) and absi(e.err) > T.GOOD:
+		return "%s by %d ms. Let go %s." % ["Early" if e.err > 0 else "Late", roundi(absi(e.err) * 16.67), "a touch later" if e.err > 0 else "a touch sooner"]
+	if e.charge < float(l.get("charge", 0.0)):
+		return "On time, but only %d%% loaded. Press earlier and keep holding." % roundi(e.charge * 100.0)
+	return ""
+
+func _why_out() -> String:
+	return "Aim shorter." if absi(hit.err) <= T.GOOD else ("You let go early." if hit.err > 0 else "You let go late.")
+
+func _judge(l: Dictionary, p: Vector3) -> void:
+	if p.z > 0.0:
+		_miss("Into the net. " + ("Aim a little deeper." if absi(hit.err) <= T.GOOD else _why_out()))
+	elif not Ball.inside(p):
+		_miss("Out. " + _why_out())
+	elif l.has("zone") and Vector2(p.x - l.zone[n].x, p.z - l.zone[n].z).length() > 1.9:
+		_miss("In, but %s. Point at the green circle before you let go." % ("too short" if p.z > l.zone[n].z + 1.2 else ("too deep" if p.z < l.zone[n].z - 1.2 else "the wrong side")))
+	else:
+		_pass()
+
+func _pass() -> void:
+	_passed = true
+	n += 1
+	_misses = 0
+	_say.add_theme_color_override("font_color", UI.MINT)
+	_say.text = "Perfect." if hit.get("perfect", false) and LESSONS[at].has("feed") else NICE[(at + n) % NICE.size()]
+	Sfx.ui("point_win", -6.0)
+	_phase("after") if not LESSONS[at].has("kind") else _later()
+
+func _miss(why: String) -> void:
+	_passed = false
+	_misses += 1
+	_say.add_theme_color_override("font_color", UI.CORAL)
+	_say.text = why + ("  %s skips this one." % _key("skip") if _misses >= 4 else "")
+	_later()
+
+## Let the ball finish its flight before the next one: smashes are fun to watch.
+func _later() -> void:
+	phase = "watch"
+	var at0 := at
+	get_tree().create_timer(1.1, false).timeout.connect(func() -> void:
+		if phase == "watch" and at == at0:
+			_phase("after"))
+
+func _draw_text(l: Dictionary) -> void:
+	_head.text = "TUTORIAL   %d / %d" % [at + 1, LESSONS.size()]
+	_title.text = l.t
+	var s: String = l.s
+	for k: String in KEY:
+		s = s.replace("{%s}" % k, "[b][color=#ffd43d]%s[/color][/b]" % _key(k))
+	if _text.text != s:
+		_text.text = s
+	var need: int = l.run.size() if l.has("run") else int(l.get("n", 1))
+	var have := _run if l.has("run") else n
+	_dots.text = "●".repeat(have) + "○".repeat(maxi(0, need - have))
+	_foot.text = "%s next lesson%s     %s menu" % [_key("skip"), "" if view.controls.pad else "     P previous", "Start" if view.controls.pad else "Esc"]
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not visible or phase == "off":
+		return
+	var pad: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK
+	if pad or e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_N:
+		Sfx.ui("ui_move")
+		_go(at + 1)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_P:
+		Sfx.ui("ui_back")
+		_go(at - 1)
