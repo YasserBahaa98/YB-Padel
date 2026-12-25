@@ -1619,13 +1619,13 @@ func trails() -> void:
 		_game()
 		var m := _scene({"btn": 0, "to": Vector3(0.7, 0, 5.2), "from": Vector3(-1, 1, -7), "at": Vector3(1.6, 0, 8.6), "pace": 14.0})
 		await _frames(3)
-		app.view.fx.trail_col = MatchView.TRAIL.values()[i]
+		app.view.fx.trail_col = MatchView.TRAIL.values()[i / 2]
 		app.view.fx.trail_pow = 0.35
 		await _till(func() -> bool: return m.ball.p.z > 1.0, 200)
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
 		im.convert(Image.FORMAT_RGB8)
-		o.blit_rect(im, Rect2i(660, 330, 600, 380), Vector2i(i % 3 * 600, i / 3 * 380))
+		o.blit_rect(im, Rect2i(660, 330, 600, 380), Vector2i(i / 2 * 600, i % 2 * 380))
 	o.save_png("res://shots/trails.png")
 
 ## Outside on their half, close to the net: the aim reaches the net, and a perfect flat goes into it.

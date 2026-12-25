@@ -8,8 +8,8 @@ signal called(text: String, sub: String, col: Color)
 signal popped(text: String, at: Vector3, col: Color, size: int)
 
 const BALL_R := 0.075                          # drawn larger than the real thing so it reads at speed
-## What the ball will do, told by the colour of its trail. The controls list and the help page use the same colours.
-const TRAIL := {"plain": Color(1.0, 0.98, 0.9), "dies": Color(1.0, 0.13, 0.12), "vibora": Color(0.72, 0.28, 1.0), "lob": Color(0.25, 0.75, 1.0), "smash": Color(1.0, 0.55, 0.0), "kick": Color(0.2, 1.0, 0.3)}
+## How hard the ball was hit, told by the colour of its trail. The controls list and the help page use the same colours.
+const TRAIL := {"soft": Color(1.0, 0.13, 0.12), "plain": Color(1.0, 0.98, 0.9), "power": Color(0.2, 1.0, 0.3)}
 const REC := 420                               # ticks kept for replays
 
 const TALK := {
@@ -671,11 +671,8 @@ func _place(dt: float) -> void:
 # ------------------------------------------------------------------ events -> feel
 
 static func family(k: int, b := 0) -> String:
-	if k == T.K.KICK: return "kick"                                  # jumps high and comes back
-	if k in [T.K.SMASH, T.K.BAJADA, T.K.RULO]: return "smash"        # fast and low
-	if k == T.K.VIBORA: return "vibora"                              # skids sideways, strong off the glass
-	if k == T.K.LOB or k == T.K.SAVE and b & Inp.LOB: return "lob"
-	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP] or k == T.K.SAVE and b & Inp.SLICE: return "dies"      # drops straight off the glass
+	if k in [T.K.SMASH, T.K.KICK, T.K.VIBORA, T.K.RULO, T.K.BAJADA]: return "power"
+	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP, T.K.CHIQUITA] or k == T.K.SAVE and b & (Inp.SLICE | Inp.LOB) == Inp.SLICE: return "soft"
 	return "plain"
 
 func _event(e: Dictionary) -> void:
