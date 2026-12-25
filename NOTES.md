@@ -30,7 +30,7 @@
 
 ## Measured (RTX 4060, 1080p)
 
-- High 187 fps, Medium 274, Low 520 average.
+- Exported build, average fps: High 244 (1 % low 222, worst frame of a whole match 5.8 ms), Medium 322, Low 687. Video memory 527, 408 and 236 MB. The first start on a new PC holds the title page for about 2 s.
 - 100 bot matches: 2690 points, average rally 17.5, none stuck.
 - Host and two clients through the live Worker at 60 ms each way and 2 % loss: same score on all three, direct and relay.
 
