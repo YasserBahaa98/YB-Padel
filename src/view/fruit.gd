@@ -81,12 +81,11 @@ var _jx := Sp.new()                  # the top half wobbles after the bottom hal
 var _jz := Sp.new()
 var _hx := Sp.new()                  # head
 var _hy := Sp.new()
-var _brow := Sp.new()
 var _vprev := Vector3.ZERO
 var _phase := 0.0
 var _blink := 0.0
-var _mouth := Vector4(0.6, 0.0, 0.46, 0.0)
-var _eye := Vector3(0.0, 0.0, 1.0)   # upper lid, grin, pupil size
+var _mouth := Vector3(0.6, 0.0, 0.44)
+var _lid := 0.0
 var _air := 0.0
 var _hop := -1.0                     # seconds into a split-step hop
 var _wide := 0.0                     # feet spread after landing
@@ -325,7 +324,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	_g["top"] = Transform3D(tb.scaled_local(Vector3(1.0 + sq * 0.4, 1.0 - sq * 0.9, 1.0 + sq * 0.4)), _g["body"] * _off("top"))
 	_child("tuft", "top", Basis.from_euler(Vector3(_tufx.x * 0.6, 0, _tufz.x * 0.6)))
 	_child("tuft2", "tuft", Basis.from_euler(Vector3(_tufx.x * 0.95, 0, _tufz.x * 0.95)))
-	_face(d, dt, mood, E, ew, st, ch)
+	_face(d, dt, E, ew, st)
 
 	_legs(d, dt, S, E, ew, gw, duty, tc, speed, dirv, hip_y, hipb, air, st, over)
 
@@ -666,7 +665,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 ## Emotes the player triggers, plus how each fruit takes winning and losing. d.style picks the variant.
 func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 	var e := {"w": 0.0, "r": Vector3(-0.2, 1, 0.4), "rd": Vector3.UP, "l": Vector3(0.2, 1, 0.4), "sway": 0.0, "yaw": 0.0, "pitch": 0.0, "tilt": 0.0, "crouch": 0.0, "air": 0.0,
-		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "face": "smile", "open": 0.25, "brow": 0.35}
+		"fl": Vector3.ZERO, "fr": Vector3.ZERO, "face": "smile", "open": 0.25}
 	var s := sin(_t * 10.0)
 	if id == 0:
 		if mood == 0:
@@ -682,7 +681,7 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 				1:      # low fist pumps, roaring
 					var p := pow(absf(sin(_t * 6.0)), 0.6)
 					e.l = Vector3(0.24, 0.78 + 0.34 * p, 0.42); e.r = Vector3(-0.44, 0.84, 0.04); e.rd = Vector3(-0.35, -0.5, 0.45)
-					e.crouch = 0.75 - 0.25 * p; e.pitch = 0.22 - 0.25 * p; e.fl = Vector3(0.08, 0, 0.08); e.fr = Vector3(-0.08, 0, -0.06); e.face = "shout"; e.brow = -0.7; e.look = Vector2(0, 0.1)
+					e.crouch = 0.75 - 0.25 * p; e.pitch = 0.22 - 0.25 * p; e.fl = Vector3(0.08, 0, 0.08); e.fr = Vector3(-0.08, 0, -0.06); e.face = "shout"; e.look = Vector2(0, 0.1)
 				2:      # racket guitar solo
 					var p := sin(_t * 17.0)
 					e.r = Vector3(-0.18, 0.66 + 0.06 * p, 0.42); e.rd = Vector3(0.90, 0.26, 0.20); e.l = Vector3(0.42, 0.88 + 0.03 * sin(_t * 9.0), 0.36)
@@ -692,7 +691,7 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 					e.l = Vector3(0.62, 1.10 + 0.14 * p, 0.12); e.r = Vector3(-0.62, 1.10 + 0.14 * p, 0.12); e.rd = Vector3(-0.8, 0.5, 0.1)
 					e.yaw = 0.35 * sin(_t * 1.6); e.pitch = -0.20; e.sway = 0.08 * p; e.look = Vector2(0, 0.5); e.open = -0.35
 		else:
-			e.face = "frown"; e.open = -0.25; e.brow = 0.6
+			e.face = "frown"; e.open = -0.25
 			match v:
 				0:      # deflated
 					e.r = Vector3(-0.36, 0.58, 0.10); e.rd = Vector3(-0.1, -0.9, 0.4); e.l = Vector3(0.38, 0.56, 0.06)
@@ -703,10 +702,10 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 				2:      # blames the strings
 					var p := absf(sin(_t * 6.0))
 					e.r = Vector3(-0.10, 0.86, 0.46); e.rd = Vector3(0.12, 1.0, 0.10); e.l = Vector3(0.08, 1.14 + 0.05 * p, 0.58)
-					e.look = Vector2(-0.05, -0.18); e.tilt = -0.14; e.brow = -0.6; e.open = 0.2
+					e.look = Vector2(-0.05, -0.18); e.tilt = -0.14; e.open = 0.2
 				3:      # hands on hips, foot tapping
 					e.l = Vector3(0.36, 0.72, 0.04); e.r = Vector3(-0.36, 0.72, 0.04); e.rd = Vector3(-0.5, -0.8, -0.2)
-					e.fr = Vector3(-0.05, maxf(0.0, sin(_t * 13.0)) * 0.05, 0.12); e.look = Vector2(0.5 * sin(_t * 1.3), 0.05); e.tilt = 0.08; e.brow = -0.8; e.open = -0.1
+					e.fr = Vector3(-0.05, maxf(0.0, sin(_t * 13.0)) * 0.05, 0.12); e.look = Vector2(0.5 * sin(_t * 1.3), 0.05); e.tilt = 0.08; e.open = -0.1
 		return e
 	var u := 130.0 - tleft
 	e.w = smoothstep(0.0, 10.0, u) * smoothstep(0.0, 12.0, tleft)
@@ -714,7 +713,7 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 		1:      # Vamos: knee up, fist pump
 			var p := absf(sin(_t * 8.0))
 			e.l = Vector3(0.26, 0.92 + 0.30 * p, 0.42); e.r = Vector3(-0.44, 0.85, 0.05); e.rd = Vector3(-0.3, -0.6, 0.4)
-			e.pitch = 0.20 - 0.26 * p; e.face = "shout"; e.fl = Vector3(0, 0.16 * p, 0.10); e.look = Vector2(0, 0.25); e.crouch = 0.4 * (1.0 - p); e.brow = -0.5
+			e.pitch = 0.20 - 0.26 * p; e.face = "shout"; e.fl = Vector3(0, 0.16 * p, 0.10); e.look = Vector2(0, 0.25); e.crouch = 0.4 * (1.0 - p)
 		2:      # Come get it: beckon with the free hand
 			e.l = Vector3(0.20, 1.02 + 0.10 * maxf(0, s), 0.52 - 0.14 * maxf(0, s)); e.r = Vector3(-0.42, 1.12, -0.12); e.rd = Vector3(-0.3, 0.6, -0.8)
 			e.tilt = 0.18; e.sway = 0.07; e.look = Vector2(0, 0.1); e.pitch = -0.10; e.fr = Vector3(-0.06, 0, -0.10); e.open = -0.3
@@ -739,55 +738,44 @@ func _attitude(id: int, tleft: float, mood: int, d: Dictionary) -> Dictionary:
 			e.rd = Vector3(-0.4, 0.4, -0.6); e.pitch = 0.80 * b; e.fr = Vector3(0, 0, -0.22) * b; e.crouch = 0.3 * b
 	return e
 
-## Mouth drawings: curve (+ smile), open, width, tongue tip.
+## Mouth drawings: curve (+ smile), how far a face with cheeks opens it, width.
 const MOUTH := {
-	"rest": Vector4(0.60, 0.0, 0.46, 0.0), "live": Vector4(0.34, 0.0, 0.40, 0.0), "charge": Vector4(0.22, 0.0, 0.36, 1.0), "run": Vector4(0.25, 0.30, 0.24, 0.0),
-	"hit": Vector4(0.40, 0.75, 0.38, 0.0), "smile": Vector4(0.55, 0.78, 0.56, 0.0), "shout": Vector4(0.45, 1.0, 0.46, 0.0), "frown": Vector4(-0.70, 0.0, 0.36, 0.0), "gasp": Vector4(0.0, 0.55, 0.20, 0.0)}
+	"rest": Vector3(0.69, 0.0, 0.44), "live": Vector3(0.39, 0.0, 0.40), "charge": Vector3(0.25, 0.0, 0.36), "run": Vector3(0.29, 0.0, 0.24),
+	"hit": Vector3(0.24, 0.45, 0.38), "smile": Vector3(0.30, 0.65, 0.44), "shout": Vector3(0.24, 0.80, 0.44), "frown": Vector3(-0.80, 0.0, 0.36), "gasp": Vector3(0.0, 0.40, 0.20)}
 
-func _face(d: Dictionary, dt: float, mood: int, E: Dictionary, ew: float, st: int, ch: float) -> void:
+func _face(d: Dictionary, dt: float, E: Dictionary, ew: float, st: int) -> void:
 	_blink -= dt
 	if _blink < -0.14:
 		_blink = 1.6 + fposmod(_t * 7.31, 3.2)
 	var m := "rest"
-	var brow := 0.15                                     # + raised and friendly, - angry
 	var top := (float(info.lids) - 0.26) * 0.7           # how sleepy this fruit looks at rest
-	var joy := 0.0
-	var pup := 1.0
 	if ew > 0.3:
 		m = E.face
-		brow = E.brow
 		top = maxf(0.0, -float(E.open)) * 0.6
-		joy = 0.75 if m == "smile" else (0.35 if m == "shout" and brow > 0.0 else 0.0)
 	elif _flinch > 0.0:
-		m = "gasp"; brow = 1.0; top = 0.0; pup = 0.72
+		m = "gasp"; top = 0.0
 	elif st == Pl.CHARGE:
-		m = "charge"; brow = -0.5; top = 0.12
+		m = "charge"; top = 0.12
 	elif st == Pl.SWING or (st == Pl.RECOVER and float(d.t) < 7.0):
-		m = "hit"; brow = -0.45; top = 0.06
+		m = "hit"; top = 0.06
 	elif vel.length() > 4.5:
-		m = "run"; brow = 0.3; top = 0.0
+		m = "run"; top = 0.0
 	elif d.live:
-		m = "live"; brow = 0.0; top *= 0.6
+		m = "live"; top *= 0.6
 	if _face_opt != Opt.face:
 		_face_opt = Opt.face
-		Looks.face(self, _own, _face_opt)
-	var shape: Vector4 = MOUTH[m]
-	_mouth = _mouth.lerp(Vector4(shape.x * 1.15, 0.0, minf(shape.z, 0.44), 0.0) if Opt.face == 1 else shape, _k(20.0, dt))
-	_eye = _eye.lerp(Vector3(top, joy, pup), _k(18.0, dt))
-	_brow.to(brow, 24.0, 0.6, dt)
-	for n: String in ["L", "R"]:
-		var sd := 1.0 if n == "L" else -1.0
-		_child("brow" + n, "top", Basis(Vector3.BACK, -sd * _brow.x * 0.34))
-		_g["brow" + n].origin += _g["top"].basis * Vector3(0, _brow.x * 0.022, 0)
+		Looks.face(self, _face_opt)
+		mouth_mat.set_shader_parameter("cheeks", float(_face_opt == 1))
+	var shape: Vector3 = MOUTH[m]
+	if Opt.face != 1:               # shut, a grin needs the deeper curve
+		shape = Vector3(shape.x * (2.1 if shape.y > 0.0 else 1.0), 0.0, shape.z)
+	_mouth = _mouth.lerp(shape, _k(20.0, dt))
+	_lid = lerpf(_lid, top, _k(18.0, dt))
 	mouth_mat.set_shader_parameter("curve", _mouth.x)
 	mouth_mat.set_shader_parameter("open", _mouth.y)
 	mouth_mat.set_shader_parameter("wide", _mouth.z)
-	mouth_mat.set_shader_parameter("tongue", _mouth.w)
 	eye_mat.set_shader_parameter("look", Vector2(clampf(_hx.x * 1.2, -1, 1), clampf(_hy.x * 1.1, -0.9, 0.9)))
-	eye_mat.set_shader_parameter("top", _eye.x)
-	eye_mat.set_shader_parameter("joy", _eye.y)
-	eye_mat.set_shader_parameter("pupil", _eye.z)
-	eye_mat.set_shader_parameter("slant", clampf(-_brow.x, -0.6, 1.0))
+	eye_mat.set_shader_parameter("top", _lid)
 	eye_mat.set_shader_parameter("blink", sin(clampf(-_blink / 0.14, 0, 1) * PI) if _blink < 0.0 and _flinch <= 0.0 else 0.0)
 
 ## A neutral pose dictionary for menus and tests.

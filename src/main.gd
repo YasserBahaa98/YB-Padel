@@ -122,7 +122,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if menu == null:
 		return
 	var pad: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
-	if e is InputEventKey and e.is_action_pressed("ui_cancel") or pad == JOY_BUTTON_START or (pad == JOY_BUTTON_B and menu.page != ""):   # B is a slice during play
+	if view.roll != null and menu.page == "" and (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C or pad == JOY_BUTTON_RIGHT_STICK):
+		view.next_view()
+		hud.toast("Camera: " + MatchView.VIEWS[Opt.view][0])
+	elif e is InputEventKey and e.is_action_pressed("ui_cancel") or pad == JOY_BUTTON_START or (pad == JOY_BUTTON_B and menu.page != ""):   # B is a slice during play
 		if Net.roll and menu.page == "":
 			menu.show_page("pause")
 		elif menu.page != "main" and menu.page != "card":

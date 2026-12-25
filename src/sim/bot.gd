@@ -29,6 +29,9 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if m.ph != MatchSim.Ph.RALLY or m.last_team == tm or (m.must_bounce and i != m.receiver()):
 		return Inp.pack(_to(q.p, home), aim, 0)
 
+	if m.pt < 16 + int(12.0 * (1.0 - skill)) and q.st == Pl.IDLE:      # it takes a moment to read a shot, as it does for people
+		return Inp.pack(_to(q.p, home), aim, 0)
+
 	# find the first ball we can reach
 	var pick := -1
 	var stand := home
@@ -80,13 +83,15 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if r2 > 0.9:
 			kind |= Inp.TOUCH
 	var slack := (stand - q.p).length() < 1.2
-	var off := roundi((_h(m.traj, i + 31) - 0.5) * 2.0 * (1.0 - skill) * 16.0)
+	# the faster it comes and the longer the rally, the worse they time it: otherwise four of them never miss
+	var strain := clampf((m.ball.v.length() - 10.0) / 14.0, 0.0, 1.6) + m.rally / 10.0
+	var off := roundi((_h(m.traj, i + 31) - 0.5) * 2.0 * (1.0 - skill) * 14.0 * (1.0 + strain))
 	var best := m.best_contact(i, 60)
 	if best < 0:
 		best = pick
 	if q.st == Pl.CHARGE:
 		btn = kind if best > T.LEAD + off else 0
-	elif slack and best <= T.LEAD + 8 + int(r2 * 24.0):
+	elif slack and best <= T.LEAD + (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0):
 		btn = kind
 	return Inp.pack(_to(q.p, go), aim, btn)
 

@@ -49,7 +49,8 @@ func _ready() -> void:
 	reticle = _quad(1.3, "reticle")
 	arrow = _quad(2.2, "arrow")
 	arrow.visible = false
-	ring = _quad(1.9, "ring")
+	ring = _quad(1.0, "ring")              # its shader sizes it on the screen
+	ring.extra_cull_margin = 2.0
 	(ring.material_override as ShaderMaterial).render_priority = 5
 
 func _quad(size: float, mode: String) -> MeshInstance3D:

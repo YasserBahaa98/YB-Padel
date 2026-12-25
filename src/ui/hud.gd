@@ -255,8 +255,8 @@ func _hint_text(m: MatchSim, s: int) -> String:
 	if m.ph == MatchSim.Ph.RALLY and m.exited == 1 and MatchSim.team(s) != m.last_team:
 		return "It's outside! Run through the side door and hit it back"
 	if _hint_t > 0.0 and m.games[0] + m.games[1] == 0 and m.sets[0] + m.sets[1] == 0:
-		return "X flat   A topspin   B slice   Y lob   LB touch   RB dash     hold to charge, let go when the ring closes" if pad \
-			else "WASD move   mouse aim   LMB flat   RMB slice   E topspin   Space lob   Q touch   Shift dash     hold, then let go when the ring closes"
+		return "X flat   A topspin   B slice   Y lob   LB touch   RB dash   R3 camera     let go when the ring closes" if pad \
+			else "WASD move   mouse aim   LMB flat   RMB slice   E topspin   Space lob   Q touch   Shift dash   C camera     let go when the ring closes"
 	return ""
 
 const PT := ["0", "15", "30", "40"]

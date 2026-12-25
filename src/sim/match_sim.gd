@@ -338,7 +338,7 @@ func _judge(e: int) -> void:
 				return
 			if on_r and bounces == 0 and crossed:
 				_end(r, Why.OUT)
-			elif not on_r and not crossed and e == Ball.MESH:
+			elif bounces == 0 and not on_r and not crossed and e == Ball.MESH:      # a smash that came back over the net may touch our fence
 				_end(r, Why.MESH)
 			else:
 				walled = true
@@ -665,10 +665,20 @@ func _hit(i: int) -> void:
 	var sgn := signf(q.err)
 	var good := clampf(1.0 - late * 0.7 - (1.0 - q.last_q) * 0.35, 0.2, 1.0)
 	var perfect := absi(q.err) <= T.PERFECT and q.last_q > 0.6
+	# a hard ball met on the run: a block only pops it up, and off the beat it sprays. A real volley holds better.
+	var heat := 0.0
+	if k == T.K.BLOCK or k == T.K.VOLLEY:
+		heat = smoothstep(T.HOT[0], T.HOT[1], in_speed) * (1.0 if k == T.K.BLOCK else 0.7 - 0.4 * c)
+		sev = minf(sev + heat * 0.55 * maxf(0.0, absf(q.err) - T.PERFECT), 2.0)
+	# a mistimed ground shot floats back short and soft; only a charged one still flies out or finds the net
+	var weak := 0.0
+	if not q.over and k in [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY]:
+		weak = late * (1.0 - 0.6 * c)
 
 	# target
 	var tx := q.ax * T.HALF_W * 0.93
 	var dep := clampf(q.az * T.HALF_L, d[5], d[6])
+	dep = maxf(dep * (1.0 - 0.35 * maxf(weak, heat)), 3.2) if maxf(weak, heat) > 0.0 else dep
 	if serving:
 		var bx := -serve_x()
 		tx = bx * clampf((q.ax * bx) * 5.0, 0.35, 4.75)
@@ -682,20 +692,37 @@ func _hit(i: int) -> void:
 	var clr: float = d[4]
 	if sgn < 0:
 		clr -= sev * T.ERR_NET
+	clr += weak * 0.7 + (heat * 1.5 if sgn >= 0 or perfect else 0.0)      # late against a rocket it drops into the net
 
 	var pace := lerpf(d[0], d[1], c) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
+	pace *= 1.0 - 0.3 * weak - 0.35 * heat
+	if k == T.K.LOB:
+		pace = maxf(pace, flat.length() / lerpf(T.LOB_AIR[0], T.LOB_AIR[1], c))
 	var top: float = d[2]
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
 	if serving:
 		if q.b & Inp.TOP: top = 6.0
 		elif q.b & Inp.FLAT: top = 0.0
 		else: top = -7.0
-	var r := Shots.solve(ball.p, tgt, top, side, pace, clr)
+	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else 99.0
+	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	ball.v = r[0]
 	ball.s = r[1]
-	ball.kick = float(d[7]) * (0.35 + 0.65 * c) * good if k == T.K.SMASH or k == T.K.KICK else 0.0
+	ball.kick = float(d[7]) * (0.35 + 0.65 * c) * good
+	# back over the net off their glass, or out over the walls, is a finisher: a loaded, well-timed kick smash, or a perfect flat one from up close
+	var may := k == T.K.KICK and absi(q.err) <= T.PERFECT + 1 and c >= T.BRING_BACK or k == T.K.SMASH and perfect and ball.p.z * z < 5.0
+	if not may and not serving:
+		for n in 8:
+			if not Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
+				break
+			pace *= 0.9
+			top *= 0.85
+			ball.kick = ball.kick * 0.8 if ball.kick > 0.0 else -0.5
+			r = Shots.solve(ball.p, tgt, top, side, pace, clr, air)
+			ball.v = r[0]
+			ball.s = r[1]
 
 	q.last_k = k
 	q.hits += 1
@@ -721,7 +748,7 @@ func _hit(i: int) -> void:
 	for j in 4:                      # split-step: set feet get a flying start
 		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
 			pl[j].split = T.SPLIT_T
-	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": c, "q": good, "foot": q.last_q,
+	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": c, "q": good, "foot": q.last_q, "heat": heat,
 		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side})
 
 # ------------------------------------------------------------------ look-ahead (bots, timing ring, landing marker)

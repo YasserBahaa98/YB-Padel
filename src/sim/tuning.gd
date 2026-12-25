@@ -74,20 +74,25 @@ const K_NAME: Array[String] = ["SERVE", "DRIVE", "TOPSPIN", "SLICE", "LOB", "BLO
 const SHOT := {
 	K.SERVE:    [13.0, 19.0,  -3.0,  2.0, 0.22, 4.2, 6.6, 0.0, 0.7],
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
-	K.TOP:      [13.0, 21.0,  12.0,  0.0, 0.45, 4.0, 9.4, 0.0, 0.8],
-	K.SLICE:    [11.0, 16.0, -11.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
+	K.TOP:      [12.0, 18.0,   8.0,  0.0, 0.60, 4.0, 9.0, 0.0, 0.6],
+	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
 	K.LOB:      [ 6.2,  4.6,   1.0,  0.0, 2.6,  6.5, 9.4, 0.0, 0.5],
-	K.BLOCK:    [12.0, 12.0,  -4.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
-	K.VOLLEY:   [14.0, 24.0,  -6.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
+	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
+	K.VOLLEY:   [14.0, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
-	K.SMASH:    [21.0, 38.0,   1.0,  0.0, 0.12, 2.6, 9.4, 0.50, 1.0],
-	K.KICK:     [18.0, 30.0,  11.0,  4.0, 0.14, 2.6, 9.0, 0.40, 1.0],
-	K.BANDEJA:  [13.0, 17.0,  -9.0,  2.0, 0.25, 5.0, 9.5, 0.0, 0.35],
-	K.VIBORA:   [16.0, 23.0,  -6.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
+	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
+	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.0, 0.62, 1.0],
+	K.BANDEJA:  [12.0, 15.0,  -1.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
+	K.VIBORA:   [16.0, 22.0,  -4.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
 	K.SAVE:     [11.0, 15.0,   2.0,  0.0, 0.5,  4.0, 9.0, 0.0, 0.5],
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
+
+const LOB_AIR := [1.65, 2.05]      # longest flight of a lob in seconds, at no/full charge
+const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
+const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it
+const BRING_BACK := 0.8            # charge a kick smash needs to come back over the net off their glass
 
 # --- match flow (ticks) ---
 const RESET_T := 80

@@ -220,7 +220,7 @@ func rally() -> void:
 	await _till(func() -> bool: return Net.roll.sim.ph == MatchSim.Ph.POINT and Net.roll.sim.pt == 30, 6000)
 	await snap("rally_point")
 
-const X4 := {"btn": Inp.FLAT, "to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.28), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
+const X4 := {"btn": Inp.TOP, "to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.28), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
 const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "fk": T.K.KICK, "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4,
 	"at": Vector3(3.2, 0, 5.5), "run": [Vector3(4.4, 0, 1.4), Vector3(5.6, 0, 1.4), Vector3(7.6, 0, 5.0)], "hold": 30, "aim": Vector2(0, 0.6), "opp": Vector3(-2.0, 0, -3), "opp2": Vector3(2.4, 0, -3)}
 
@@ -802,9 +802,9 @@ func ready() -> void:
 	sheet.save_png("res://shots/ready.png")
 	print("SHOT ready")
 
-func faces_simple() -> void:
+func faces_cheeks() -> void:
 	Opt.face = 1
-	await faces("_simple")
+	await faces("_cheeks")
 	Opt.face = 0
 
 func faces_none() -> void:
@@ -812,7 +812,7 @@ func faces_none() -> void:
 	await faces("_none")
 	Opt.face = 0
 
-## The setting changed in the middle of a rally: full, simple, none, and back.
+## The setting changed in the middle of a rally: cheeks, none, simple, and cheeks again.
 func faces_live() -> void:
 	_game()
 	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
@@ -909,7 +909,7 @@ func courts() -> void:
 	sheet.save_png("res://shots/courts.png")
 	print("SHOT courts")
 
-## The crowd up close with each Faces setting: simple, simple, none.
+## The crowd up close with each Faces setting: the same twice, then none.
 func crowd() -> void:
 	_game()
 	var cam := Camera3D.new()
@@ -1210,7 +1210,7 @@ func clip() -> void:
 			["VIBORA", "Right mouse on a high ball, full hold", over, {"btn": Inp.SLICE, "hold": 40}, K.VIBORA],
 			["SMASH", "Left mouse on a high ball", over, {"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, K.SMASH],
 			["", "", 3, 2],
-			["SMASH x4", "Perfect, full power, aimed short: out over the back wall", X4, {}, K.SMASH, 2],
+			["KICK SMASH x4", "Loaded and on time: off the glass and out over the back wall", X4, {}, K.KICK, 2],
 			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4), "opp": Vector3(-4, 0, -1), "opp2": Vector3(-3.4, 0, -4)}, K.KICK, 1],
 			["", "", 0, 1],
 			["EXIT SAVE", "Dash out of the side door and bring it back", SAVE, {}, K.SAVE, 1]]:
@@ -1270,3 +1270,38 @@ func clip() -> void:
 	await _frames(60 * 14)
 	Opt.court = 0
 	print("CLIP done")
+
+## The timing dial from far to late, over the bright court and the dark glass.
+func ring() -> void:
+	_game()
+	var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
+	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE)
+	var mat := app.view.fx.ring.material_override as ShaderMaterial
+	var ims: Array[Image] = []
+	Net.roll.paused = true
+	for v: float in [0.8, 0.5, 0.25, 0.1, 0.0, -0.2]:
+		await _frames(2)
+		await RenderingServer.frame_pre_draw        # after the match view has set its own
+		mat.set_shader_parameter("t", v)
+		await RenderingServer.frame_post_draw
+		ims.append(get_viewport().get_texture().get_image())
+	var at := Vector2i(app.view.cam.unproject_position(app.view.fx.ring.position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x)
+	var s := 200
+	var o := Image.create(s * 6, s, false, ims[0].get_format())
+	for i in 6:
+		o.blit_rect(ims[i], Rect2i(at - Vector2i(s, s) / 2, Vector2i(s, s)), Vector2i(i * s, 0))
+	o.resize(s * 12, s * 2, Image.INTERPOLATE_NEAREST)
+	o.save_png("res://shots/ring_strip.png")
+	ims[2].save_png("res://shots/ring_full.png")
+
+## Every camera with the ball on our own back glass, the hardest spot to see.
+func views() -> void:
+	for i in MatchView.VIEWS.size():
+		for c in get_children():
+			c.free()
+		_game()
+		Opt.view = i
+		var m := _scene({"btn": Inp.FLAT, "to": Vector3(1.6, 0, 7.8), "at": Vector3(0.4, 0, 9.2), "pace": 14.0, "hold": 20, "wait": "wall"})
+		await _till(func() -> bool: return m.walled and m.bounces == 1 and m.ball.p.z > 9.8)
+		await snap("view%d" % i)
+	Opt.view = 0

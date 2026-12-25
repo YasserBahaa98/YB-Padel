@@ -5,7 +5,7 @@ render_mode alpha_to_coverage;
 uniform float curve = 0.5;                           // + smile, - frown
 uniform float open = 0.0;
 uniform float wide = 0.5;
-uniform float tongue = 0.0;                          // tip out of the corner, for concentration
+uniform float cheeks = 0.0;                          // two rosy spots beside it
 
 float line(vec2 p, float y, float slope, float over) {
 	return length(vec2(over, (p.y - y) / sqrt(1.0 + slope * slope)));
@@ -31,13 +31,9 @@ void fragment() {
 	float ink_a = 1.0 - smoothstep(line_w - aa, line_w + aa, d);
 	c = mix(c, ink, ink_a);
 	float alpha = max(ink_a, in_mouth);
-	// tongue tip hanging over the line
-	vec2 tp = p - vec2(wide * 0.45, mid - 0.09);
-	float td = length(tp / vec2(0.115, 0.15)) - 1.0;
-	float tip = (1.0 - smoothstep(-aa * 6.0, aa * 6.0, td)) * step(p.y, mid + 0.02) * tongue;
-	float tip_in = (1.0 - smoothstep(-aa * 6.0, aa * 6.0, td + 0.36)) * tongue;
-	c = mix(c, mix(ink, vec3(0.90, 0.24, 0.27), tip_in), tip * (1.0 - ink_a));
-	alpha = max(alpha, tip);
+	float ck = (1.0 - smoothstep(1.0 - aa * 5.0, 1.0 + aa * 5.0, length((vec2(abs(p.x), p.y) - vec2(0.80, 0.42)) / vec2(0.17, 0.12)))) * cheeks;
+	c = mix(vec3(0.93, 0.20, 0.22), c, step(0.01, alpha));
+	alpha = max(alpha, ck);
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
 	EMISSION = c * 0.10;

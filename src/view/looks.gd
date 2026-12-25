@@ -2,14 +2,14 @@ class_name Looks
 ## Characters' identities and the materials that replace the glTF placeholders.
 
 const CHARS: Array[Dictionary] = [
-	{"id": "mango", "name": "Don Mango", "tag": "Ripe, rich and never in a hurry.", "accent": Color(0.08, 0.42, 0.28), "iris": Color(0.34, 0.18, 0.05), "racket": [Color(0.05, 0.10, 0.08), Color(1.0, 0.70, 0.15)], "lids": 0.42, "voice": 0.82},
-	{"id": "melon", "name": "Big Melo", "tag": "Ninety percent water. Ten percent grudge.", "accent": Color(0.86, 0.10, 0.14), "iris": Color(0.10, 0.26, 0.10), "racket": [Color(0.75, 0.06, 0.10), Color(0.08, 0.30, 0.12)], "lids": 0.30, "voice": 0.62},
-	{"id": "pine", "name": "Colada", "tag": "Shows up late. Still tanned.", "accent": Color(0.95, 0.25, 0.55), "iris": Color(0.10, 0.30, 0.45), "racket": [Color(0.98, 0.36, 0.60), Color(0.15, 0.85, 0.80)], "lids": 0.35, "voice": 1.05},
-	{"id": "banana", "name": "Slim Peel", "tag": "Slips past everyone, mostly his exes.", "accent": Color(0.15, 0.22, 0.62), "iris": Color(0.20, 0.32, 0.55), "racket": [Color(0.10, 0.14, 0.42), Color(1.0, 0.85, 0.20)], "lids": 0.48, "lid": Color(0.93, 0.84, 0.60), "voice": 1.18},
-	{"id": "berry", "name": "Bloody Berry", "tag": "Sweet for exactly one game.", "accent": Color(0.10, 0.10, 0.12), "iris": Color(0.16, 0.45, 0.22), "racket": [Color(0.07, 0.07, 0.09), Color(0.95, 0.10, 0.22)], "lids": 0.34, "voice": 1.42},
-	{"id": "lemon", "name": "Sourpuss", "tag": "Has filed a complaint about your serve.", "accent": Color(0.20, 0.55, 0.30), "iris": Color(0.30, 0.28, 0.08), "racket": [Color(0.12, 0.40, 0.22), Color(1.0, 0.95, 0.35)], "lids": 0.38, "voice": 1.30},
-	{"id": "avo", "name": "Avo Cardio", "tag": "Ripe for eleven minutes. This is one of them.", "accent": Color(0.98, 0.45, 0.10), "iris": Color(0.36, 0.20, 0.08), "racket": [Color(0.98, 0.45, 0.10), Color(0.15, 0.24, 0.08)], "lids": 0.26, "lid": Color(0.74, 0.80, 0.42), "voice": 0.95},
-	{"id": "dragon", "name": "Draco Pitaya", "tag": "Looks lethal. Tastes of nothing.", "accent": Color(0.38, 0.88, 0.38), "iris": Color(0.80, 0.45, 0.05), "racket": [Color(0.32, 0.06, 0.34), Color(0.45, 0.95, 0.40)], "lids": 0.32, "voice": 0.74},
+	{"id": "mango", "name": "Don Mango", "tag": "Ripe, rich and never in a hurry.", "accent": Color(0.08, 0.42, 0.28), "racket": [Color(0.05, 0.10, 0.08), Color(1.0, 0.70, 0.15)], "lids": 0.42, "voice": 0.82},
+	{"id": "melon", "name": "Big Melo", "tag": "Ninety percent water. Ten percent grudge.", "accent": Color(0.86, 0.10, 0.14), "racket": [Color(0.75, 0.06, 0.10), Color(0.08, 0.30, 0.12)], "lids": 0.30, "voice": 0.62},
+	{"id": "pine", "name": "Colada", "tag": "Shows up late. Still tanned.", "accent": Color(0.95, 0.25, 0.55), "racket": [Color(0.98, 0.36, 0.60), Color(0.15, 0.85, 0.80)], "lids": 0.35, "voice": 1.05},
+	{"id": "banana", "name": "Slim Peel", "tag": "Slips past everyone, mostly his exes.", "accent": Color(0.15, 0.22, 0.62), "racket": [Color(0.10, 0.14, 0.42), Color(1.0, 0.85, 0.20)], "lids": 0.48, "voice": 1.18},
+	{"id": "berry", "name": "Bloody Berry", "tag": "Sweet for exactly one game.", "accent": Color(0.10, 0.10, 0.12), "racket": [Color(0.07, 0.07, 0.09), Color(0.95, 0.10, 0.22)], "lids": 0.34, "voice": 1.42},
+	{"id": "lemon", "name": "Sourpuss", "tag": "Has filed a complaint about your serve.", "accent": Color(0.20, 0.55, 0.30), "racket": [Color(0.12, 0.40, 0.22), Color(1.0, 0.95, 0.35)], "lids": 0.38, "voice": 1.30},
+	{"id": "avo", "name": "Avo Cardio", "tag": "Ripe for eleven minutes. This is one of them.", "accent": Color(0.98, 0.45, 0.10), "racket": [Color(0.98, 0.45, 0.10), Color(0.15, 0.24, 0.08)], "lids": 0.26, "voice": 0.95},
+	{"id": "dragon", "name": "Draco Pitaya", "tag": "Looks lethal. Tastes of nothing.", "accent": Color(0.38, 0.88, 0.38), "racket": [Color(0.32, 0.06, 0.34), Color(0.45, 0.95, 0.40)], "lids": 0.32, "voice": 0.74},
 ]
 
 static var _cache := {}
@@ -43,7 +43,6 @@ static func skin(id: String) -> ShaderMaterial:
 static func dress(root: Node, c: Dictionary) -> Dictionary:
 	var own := {"skin": skin(c.id), "eye": ShaderMaterial.new(), "mouth": ShaderMaterial.new()}
 	own.eye.shader = preload("res://assets/shaders/eye.gdshader")
-	own.eye.set_shader_parameter("tint", c.iris)
 	own.mouth.shader = preload("res://assets/shaders/mouth.gdshader")
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
@@ -58,7 +57,6 @@ static func dress(root: Node, c: Dictionary) -> Dictionary:
 				"mouth": m = own.mouth
 				"limb":
 					m = solid(col, b.roughness, b.metallic)
-					own.eye.set_shader_parameter("lid", c.get("lid", col.darkened(0.08)))
 				"accent": m = solid(c.accent, 0.8, 0.0, 0.10, 0.0, 0.8) if c.id != "dragon" else solid(c.accent, 0.45)      # his are leaves, not towelling
 				"white": m = solid(col, 0.75, 0.0, 0.05, 0.0, 0.4)
 				"gold": m = solid(Color(1.0, 0.70, 0.20), 0.22, 0.85, 0.02)
@@ -93,17 +91,16 @@ static func _contact(sk: Skeleton3D, bone: String, r: float) -> void:
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	at.add_child(mi)
 
-## The "Faces" setting on a dressed character: 0 full, 1 dot eyes and a line, 2 nothing at all.
-static func face(root: Node, own: Dictionary, style: int) -> void:
-	own.eye.shader = preload("res://assets/shaders/dot.gdshader") if style == 1 else preload("res://assets/shaders/eye.gdshader")
+## The "Faces" setting on a dressed character: 0 dot eyes and a line, 1 the same with cheeks, 2 nothing at all.
+static func face(root: Node, style: int) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.name.begins_with("Eyes") or mi.name.begins_with("Mouth"):
 			mi.visible = style < 2
 			continue
-		var shades := range(mi.mesh.get_surface_count()).any(func(s: int) -> bool: return mi.mesh.surface_get_material(s).resource_name == "lens")
-		for s in mi.mesh.get_surface_count():
-			var n := mi.mesh.surface_get_material(s).resource_name
-			var off := style > 0 if n == "hair" else (style == 2 if n == "lens" or (n == "gold" and shades) else false)
+		var names := range(mi.mesh.get_surface_count()).map(func(s: int) -> String: return mi.mesh.surface_get_material(s).resource_name)
+		for s: int in names.size():             # sunglasses need a face to sit on
+			var n: String = names[s]
+			var off := style == 2 and (n == "lens" or (n == "gold" and "lens" in names))
 			if off and not mi.has_meta(n):
 				mi.set_meta(n, mi.get_surface_override_material(s))
 				mi.set_surface_override_material(s, gone())

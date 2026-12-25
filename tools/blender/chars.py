@@ -274,9 +274,6 @@ def skeleton(name, c):
     up("tuft2", (0, 0, top + 0.10), "tuft")
     fz = sh(0, c["ft"]).z
     for s, n in ((1, "L"), (-1, "R")):        # character's left is +X when it faces -Y
-        ex = s * c["eg"]
-        ep = eye_center(c, s)
-        up("brow" + n, (ex, ep[1], ep[2] + c["er"] * 1.7), "top", 0.05)
         sp = (s * (side - 0.03), 0.0, sz)
         up("arm" + n, sp, "body")
         up("fore" + n, (sp[0] + s * 0.27, 0, sz), "arm" + n)
@@ -328,7 +325,7 @@ def build(name):
         sole=mat("sole", (0.95, 0.95, 0.93), 0.6), white=mat("white", (0.96, 0.96, 0.94), 0.35), eye=mat("eye", (1, 1, 1), 0.1),
         dark=mat("dark", (0.03, 0.025, 0.03), 0.4), mouth=mat("mouth", (0.22, 0.02, 0.04), 0.5),
         gold=mat("gold", (1.0, 0.72, 0.22), 0.22, 1.0), leaf=mat("leaf", (0.13, 0.42, 0.12), 0.5), leaf2=mat("leaf2", (0.42, 0.72, 0.20), 0.5), lens=mat("lens", (0.02, 0.02, 0.03), 0.08, 0.3),
-        hair=mat("hair", (0.06, 0.035, 0.03), 0.6), pit=mat("pit", (0.42, 0.20, 0.08), 0.35), peel=mat("peel", (0.96, 0.76, 0.14), 0.45), peelin=mat("peelin", (0.99, 0.93, 0.70), 0.6))
+        pit=mat("pit", (0.42, 0.20, 0.08), 0.35), peel=mat("peel", (0.96, 0.76, 0.14), 0.45), peelin=mat("peelin", (0.99, 0.93, 0.70), 0.6))
     zt = J["top"][0].z
     B = Mesh("Main")
 
@@ -370,7 +367,6 @@ def build(name):
         hand(B, M, h, s, n, lw)
         leg(B, M, J, s, n, lw)
 
-    face(B, M, c, J)
     WARDROBE[name](B, M, c, J, top)
     main = B.build(arm)
 
@@ -512,29 +508,6 @@ def shoe(B, M, x, s, n):
         B.add(v, f, M["accent"], uv, w)
 
 
-BROW = {  # inner height, outer height, thickness, length
-    "mango": (0.002, -0.002, 0.015, 0.085), "melon": (0.0, 0.0, 0.018, 0.095), "pine": (0.004, -0.004, 0.015, 0.085), "banana": (0.006, -0.006, 0.012, 0.075),
-    "berry": (0.002, 0.0, 0.012, 0.085), "lemon": (-0.006, 0.004, 0.016, 0.085), "avo": (0.006, -0.006, 0.013, 0.070), "dragon": (-0.005, 0.006, 0.014, 0.095)}
-
-def face(B, M, c, J):
-    name = next(k for k, v in CH.items() if v is c)
-    r = c["er"]
-    for s, n in ((1, "L"), (-1, "R")):
-        ec = eye_center(c, s)
-        inner, outer, th, ln = BROW[name]
-        ln *= 0.80
-        bz = ec.z + r * 1.28 + 0.020
-        pts = []
-        for t in np.linspace(0, 1, 9):
-            bx = s * (c["eg"] - ln * 0.55 + ln * 1.15 * t)
-            z = bz + lerp(inner, outer, t) + 0.016 * math.sin(t * math.pi)
-            p = face_point(c, bx, z, 0.014)
-            pts.append(p)
-        rr = [th * k for k in (0.75, 1.1, 1.2, 1.2, 1.2, 1.2, 1.2, 1.1, 0.75)]
-        v, f, uv = tube(pts, rr, 10, squash=0.7)
-        B.add(v, f, M["hair"], uv, {"brow" + n: 1})
-
-
 def outward(v, f, c):
     q = f[len(f) // 2]
     n = (Vector(v[q[1]]) - Vector(v[q[0]])).cross(Vector(v[q[2]]) - Vector(v[q[0]]))
@@ -607,15 +580,6 @@ def w_mango(B, M, c, J, top):
     for a, l in ((0.5, 0.21), (2.5, 0.16), (-1.3, 0.13)):
         v, f, uv = leaf(ctr + Vector((0, 0, 0.045)), (math.cos(a), math.sin(a), 0.55), (0, 0, 1), l, 0.034, -0.38)
         B.add(v, f, M["leaf"], uv, {"tuft": 0.4, "tuft2": 0.6})
-    # moustache
-    z = mouth_z(c) + 0.063
-    for s in (1, -1):
-        pts = []
-        for t in np.linspace(0, 1, 9):
-            p = face_point(c, s * (0.004 + 0.108 * t), z - 0.018 * math.sin(t * 2.4) + 0.040 * t ** 3, 0.014)
-            pts.append(p)
-        v, f, uv = tube(pts, [0.018, 0.022, 0.024, 0.023, 0.020, 0.016, 0.012, 0.007, 0.003], 10)
-        B.add(v, f, M["hair"], uv, {"top": 1})
     chain(B, M, c, 0.545, 0.013)
 
 def chain(B, M, c, t, r):

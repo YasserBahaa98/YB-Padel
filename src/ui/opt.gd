@@ -4,7 +4,7 @@ class_name Opt
 static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
-const FACES: Array[String] = ["Full", "Simple", "None"]
+const FACES: Array[String] = ["Simple", "Simple with cheeks", "None"]
 const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""
@@ -19,18 +19,19 @@ static var sfx := 1.0
 static var shake := 1.0
 static var ring := true
 static var time := 0
-static var face := 0
+static var face := 0             # index into FACES; saved as "faces", because "face" once counted differently
 static var court := 0
+static var view := 0             # camera, MatchView.VIEWS
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "shake", "ring", "time", "face", "court", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "shake", "ring", "time", "face", "court", "view", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
 	var s := (Opt as Script)
 	if c.load(path) == OK:
 		for k: String in KEYS:
-			var v: Variant = c.get_value("o", k, s.get(k))
+			var v: Variant = c.get_value("o", "faces" if k == "face" else k, s.get(k))
 			if v is float:                   # volumes and shake
 				v = clampf(v, 0.0, 1.0) if is_finite(v) else s.get(k)
 			if typeof(v) == typeof(s.get(k)):
@@ -40,11 +41,12 @@ static func load_all() -> void:
 	time = clampi(time, 0, 2)
 	face = clampi(face, 0, 2)
 	court = clampi(court, 0, COURTS.size() - 1)
+	view = clampi(view, 0, MatchView.VIEWS.size() - 1)
 
 static func save_all() -> void:
 	var c := ConfigFile.new()
 	for k: String in KEYS:
-		c.set_value("o", k, (Opt as Script).get(k))
+		c.set_value("o", "faces" if k == "face" else k, (Opt as Script).get(k))
 	c.save(path)
 
 ## Window, viewport and volumes. Arena quality is applied by whoever owns the arena.
