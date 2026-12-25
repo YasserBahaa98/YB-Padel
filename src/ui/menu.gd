@@ -6,7 +6,7 @@ signal options_changed
 signal tutorial
 
 const HOW := [
-	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go exactly when the outer ring closes on the inner one."],
+	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go exactly when the blades close on the small ring and it turns green."],
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Be there first. Stretching for a ball weakens it even with perfect timing. Standing still as the opponent hits gives you a quick first step."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
