@@ -153,3 +153,34 @@ func test_seats_change_only_when_people_say_so() -> void:
 	n.end_match()
 	h.ok(n.seats == [2, 3, -1, 5] and n.queue == [0], "nothing moves by itself after a match")
 	n.free()
+
+## Guests who are all on the relay share one message. With a direct line among them each gets a copy, or that one would hear everything twice.
+func test_one_message_for_all_on_the_relay() -> void:
+	var n := _net("host")
+	var sent := []
+	for id in [1, 2, 3]:
+		var p := _peer(n, id)
+		_hi(n, id, "t%d" % id)
+		p.relay = Counter.new(id, sent)
+	n.start_match()
+	n._process(1.0 / 60)
+	h.ok(sent == ["all"], "all three on the relay: %s" % [sent])
+	sent.clear()
+	n._peers[2].path = "direct"
+	n._peers[2].rtc = Counter.new(-2, sent)
+	for k in 6:
+		n._process(1.0 / 60)
+	h.ok(sent.has(1) and sent.has(3) and sent.has(-2) and not sent.has(2) and not sent.has("all"), "a mixed room: %s" % [sent])
+	n.free()
+
+class Counter extends RelayLink:
+	var log_: Array
+	func _init(i: int, l: Array) -> void:
+		super(WebSocketPeer.new(), i)
+		log_ = l
+		up = true
+	func send(b: PackedByteArray, _reliable := false) -> void:
+		if b[0] != Wire.JSON_MSG:
+			log_.append(id)
+	func send_all(_b: PackedByteArray) -> void:
+		log_.append("all")

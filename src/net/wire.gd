@@ -1,7 +1,7 @@
 class_name Wire
 ## Compact binary messages. First byte is the type.
 
-enum { INPUT = 1, SNAP = 2, JSON_MSG = 3 }
+enum { INPUT = 1, SNAP = 2, JSON_MSG = 3, NEWS = 4 }
 
 ## Small whole numbers take one byte, everything else a marker plus float32.
 static func put_floats(p: StreamPeerBuffer, a: PackedFloat64Array) -> void:
@@ -44,16 +44,50 @@ static func inputs(tick: int, list: Array, time_ms: int, rtt: int) -> PackedByte
 		put_inp(p, v)
 	return p.data_array
 
-static func snap(st: PackedFloat64Array, used: Array, margin: int, echo: int, gen: int) -> PackedByteArray:
+## The whole state, for everybody at once. `who`: [id, margin, echo] of each receiver. `used`: the inputs of this tick.
+static func snap(st: PackedFloat64Array, used: Array, who: Array, news: Array, gen: int) -> PackedByteArray:
 	var p := StreamPeerBuffer.new()
 	p.put_u8(SNAP)
 	p.put_u8(gen & 255)
-	p.put_8(clampi(margin, -100, 100))
-	p.put_u32(echo)
+	p.put_u8(who.size())
+	for w in who:
+		p.put_u8(w[0])
+		p.put_8(clampi(w[1], -100, 100))
+		p.put_u32(w[2])
 	for i in 4:
 		put_inp(p, used[i])
+	put_changes(p, news)
 	put_floats(p, st)
 	return p.data_array
+
+## Only who changed their input, and when: a few bytes that must not wait for the next snapshot.
+static func news(tick: int, list: Array, gen: int) -> PackedByteArray:
+	var p := StreamPeerBuffer.new()
+	p.put_u8(NEWS)
+	p.put_u8(gen & 255)
+	p.put_u32(tick)
+	put_changes(p, list)
+	return p.data_array
+
+## [slot, ticks after the base, input]
+static func put_changes(p: StreamPeerBuffer, list: Array) -> void:
+	p.put_u8(list.size())
+	for e in list:
+		p.put_u8(e[0] << 6 | e[1])
+		put_inp(p, e[2])
+
+## Null if the packet was cut short.
+static func get_changes(p: StreamPeerBuffer) -> Variant:
+	if p.get_available_bytes() < 1:
+		return null
+	var n := p.get_u8()
+	if p.get_available_bytes() < n * 7:
+		return null
+	var r := []
+	for i in n:
+		var k := p.get_u8()
+		r.append([k >> 6, k & 63, get_inp(p)])
+	return r
 
 static func json(d: Dictionary) -> PackedByteArray:
 	var b := PackedByteArray([JSON_MSG])

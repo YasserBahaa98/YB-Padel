@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 8
+const VERSION := 9
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -251,7 +251,7 @@ func _signal(d: Dictionary) -> void:
 func _add_peer(id: int, offer: bool) -> void:
 	if _peers.has(id):
 		_close_peer(_peers[id])
-	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "sent": 0, "left": false, "drops": 0, "probe": 0.0}
+	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "echo_at": 0.0, "line": {}, "left": false, "drops": 0, "probe": 0.0}
 	if not force_relay and ClassDB.class_exists("WebRTCLibPeerConnection"):
 		var r := RtcLink.new(offer)
 		r.out.connect(func(s: Dictionary) -> void: _sig(id, s))
@@ -362,12 +362,17 @@ func _packet(id: int, p: Dictionary, b: PackedByteArray) -> void:
 		Wire.INPUT:
 			if mode == "host" and roll and players.has(id):
 				var r := roll.host_input(seats.find(id), Wire.open(b))
-				p.echo = r.time
+				if r.time > p.echo:      # they can overtake each other
+					p.echo = r.time
+					p.echo_at = Link.now()
 				players[id].ping = r.rtt
 				players[id].kind = p.path
 		Wire.SNAP:
 			if mode == "client" and roll:
 				roll.client_snap(Wire.open(b))
+		Wire.NEWS:
+			if mode == "client" and roll:
+				roll.client_news(Wire.open(b))
 		Wire.JSON_MSG:
 			var d: Variant = JSON.parse_string(b.slice(1).get_string_from_utf8())
 			if d is Dictionary:
@@ -416,6 +421,7 @@ func _msg(id: int, d: Dictionary) -> void:
 				cfg = {"duel": bool(d.cfg.duel), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
 				my_id = int(d.get("you", my_id))      # the host's word: a re-made socket may carry another number
 				if roll:
+					roll.me = my_id
 					roll.sit(seats.find(my_id))
 				changed.emit()
 			"start":
@@ -627,6 +633,10 @@ func _make_roll() -> void:
 	m.traj = gen * 97
 	roll = Roll.new(m, mode != "client", seats.find(my_id), seats.map(func(x: int) -> bool: return x == -1))
 	roll.gen = gen
+	roll.me = my_id
+	_relay_line = {}
+	for id in _peers:
+		_peers[id].line = {}
 	_over_t = 0
 	started.emit()
 
@@ -659,27 +669,34 @@ func _process(delta: float) -> void:
 			_share()
 		return
 	var n := roll.advance(delta, local_input)
-	if n == 0:
+	if n == 0 and mode != "host":      # what a guest wrote is passed on at once, also between two ticks
 		return
-	_tick += n
 	if mode == "host" and roll.sim.ph == MatchSim.Ph.RESET:      # the point is final and its replay is over
 		_swap()
 	if mode == "host":
-		for id in _peers:
+		var far := []
+		for id: int in _peers:
 			var p: Dictionary = _peers[id]
 			if not players.has(id):
 				continue
-			var gap := (3 if p.path == "relay" else 2) if seats.has(id) else 5
-			if _tick - p.sent >= gap:
-				p.sent = _tick
-				var l := _link(p)
-				if l:
-					l.send(roll.host_snap(seats.find(id), p.echo))
+			var who := [id, seats.find(id), int(p.echo + Link.now() - p.echo_at) if p.echo else 0]      # the ping is the road, not our waiting
+			if p.path == "relay":
+				far.append(who)
+			elif p.path == "direct":
+				var b := roll.host_send(p.line, false, [who])
+				if b:
+					p.rtc.send(b)
+		if far:
+			var b := roll.host_send(_relay_line, true, far)
+			if b:
+				if far.size() > 1 and _peers.values().all(func(p: Dictionary) -> bool: return p.path == "relay"):
+					_peers[far[0][0]].relay.send_all(b)      # one message, the room makes the copies. It would also reach those on a direct line
+				else:
+					for w: Array in far:
+						_peers[w[0]].relay.send(b)
 	elif mode == "client" and _peers.has(0):
 		var p: Dictionary = _peers[0]
-		var gap := (2 if p.path == "relay" else 1) if roll.seat >= 0 else 30
-		if _tick - p.sent >= gap:
-			p.sent = _tick
+		if roll.client_due(p.path == "relay") if roll.seat >= 0 else roll._fresh >= 30:
 			var l := _link(p)
 			if l:
 				l.send(roll.client_packet())
@@ -688,7 +705,7 @@ func _process(delta: float) -> void:
 		if _over_t > T.MATCH_T:
 			end_match()
 
-var _tick := 0
+var _relay_line := {}
 
 func conn_kind() -> String:
 	if mode == "client" and _peers.has(0):

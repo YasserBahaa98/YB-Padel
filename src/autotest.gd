@@ -100,6 +100,8 @@ var _gave := false
 func _finish(s: String) -> void:
 	if done:
 		return
+	if Net.roll:
+		s += " relayed %.1f/s" % (RelayLink.count / maxf(1.0, Net.roll.sim.tick / 60.0))
 	done = true
 	print("RESULT ", role, " ", o.get("name", ""), " ", s)
 	await get_tree().create_timer(4.0 if role == "host" else 0.5).timeout

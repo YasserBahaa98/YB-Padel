@@ -92,6 +92,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 ./t.sh                     all tests (about 6 minutes, 100 bot matches included)
 ./t.sh shots               only the tests whose name contains "shots"
 ./net_test.sh direct 60    host and two clients through the live Worker, 60 ms each way, 2 % loss
+./t.sh traffic            messages per second, and how far players and ball are from the truth (SEEDS=6 for averages)
 ./net_test.sh relay 60     the same with the direct line forbidden
 ./clip.sh                  films a labelled tour of the mechanics to build/mechanics.mp4 (needs ffmpeg)
 ./build.sh                 build/YB-Padel.zip

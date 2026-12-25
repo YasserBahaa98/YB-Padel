@@ -22,6 +22,7 @@ var corrections := 0
 var rewinds := 0
 var margin := 0
 var paused := false
+var me := 0                          # client: our id, to find our own numbers in a snapshot meant for everybody
 
 var _acc := 0.0
 var _rate := 1.0
@@ -38,6 +39,13 @@ var _snap_tick := -1
 var _margin_acc := {}                # slot -> smoothed margin (host)
 var _newest := {}                    # slot -> latest tick we have real input for (host)
 var _echo := 0
+var _stamp := 0                      # host: goes up whenever someone does something the others cannot foresee
+var _top := 0                        # host: the newest tick played so far, as opposed to replayed
+var _hand := Inp.none()              # the local player's last input
+var _fresh := 0                      # client: ticks since our last packet
+var _told := 0                       # client: the newest input the host has been sent
+var _changed := 99                   # client: ticks since our input last changed
+var _news_tick := -1
 var _jumped := false
 var time_fn: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
 
@@ -64,6 +72,7 @@ func sit(s: int) -> void:
 	seat = s
 	_pend.clear()
 	_snap_tick = -1
+	_news_tick = -1
 
 func _input_for(slot: int, tick: int) -> int:
 	if _bots[slot] and is_host:
@@ -80,8 +89,10 @@ func _step() -> void:
 	for i in 4:
 		var v := _input_for(i, t)
 		used.append(v)
-		if is_host:
-			_inp[i][t] = v
+		if is_host and (_bots[i] or i == seat) and v != _inp[i].get(t if t <= _top else t - 1, -1):
+			_stamp += 1
+		_inp[i][t] = v
+	_top = maxi(_top, t)
 	sim.step(used)
 	for e in sim.events:
 		_emit(e)
@@ -118,6 +129,7 @@ func _resim(from: int, base: PackedFloat64Array, goal := sim.tick) -> void:
 	var tr := sim.traj
 	sim.load(base)
 	_hist[from - 1] = base
+	_dirty = 1 << 60
 	_wait = _wait.filter(func(e: Dictionary) -> bool: return e.tick < from)
 	for i in 4:
 		_last[i] = _inp[i].get(from - 1, _last[i])
@@ -147,14 +159,17 @@ func advance(delta: float, local: Callable) -> int:
 	while _acc >= T.DT and n < MOST:
 		_acc -= T.DT
 		n += 1
-		if is_host and _dirty <= sim.tick:
+		if _dirty <= sim.tick:
 			if _hist.has(_dirty - 1):
 				rewinds += 1
 				_resim(_dirty, _hist[_dirty - 1])
 			_dirty = 1 << 60
 		_remember()
 		if seat >= 0:
-			var v: int = local.call()
+			var v := steady(_hand, local.call())
+			if not is_host:
+				_changed = 0 if v != _hand else _changed + 1
+			_hand = v
 			_inp[seat][sim.tick + 1] = v
 			if not is_host:
 				_pend.append(v)
@@ -162,8 +177,16 @@ func advance(delta: float, local: Callable) -> int:
 					_pend.pop_front()
 		_step()
 		_trim()
+	_fresh += n
 	alpha = clampf(_acc / T.DT, 0.0, 1.0)
 	return n
+
+## The game reads the aim only on the tick the shot button is let go. The rest of the time the mouse is nobody's business:
+## without it a player's input stands still for long stretches, and what stands still needs no messages and is guessed right.
+static func steady(was: int, v: int) -> int:
+	if Inp.btn(was) & Inp.SHOT and not Inp.btn(v) & Inp.SHOT:
+		return v
+	return v & ~0xFFFF0000 | was & 0xFFFF0000
 
 # ------------------------------------------------------------------ host side
 
@@ -177,7 +200,8 @@ func host_input(slot: int, p: StreamPeerBuffer) -> Dictionary:
 	if slot >= 0 and n > 0 and n <= 16 and p.get_available_bytes() == n * 6:
 		var m := float(newest - sim.tick)
 		var was: float = _margin_acc.get(slot, m)
-		_margin_acc[slot] = minf(was + maxf(0.04, (m - was - 3.0) * 0.1), m)      # remembers jitter, forgets a stall quickly
+		var gap := clampi(newest - _newest.get(slot, 0), 1, 12)      # guests write less often when they have nothing to say
+		_margin_acc[slot] = minf(was + maxf(0.04 * gap, (m - was - 3.0) * 0.1), m)      # remembers jitter, forgets a stall quickly
 		var v := 0
 		for i in n:
 			v = Wire.get_inp(p)
@@ -190,29 +214,109 @@ func host_input(slot: int, p: StreamPeerBuffer) -> Dictionary:
 
 func _put(slot: int, t: int, v: int) -> void:
 	if t > sim.tick:
-		if t < sim.tick + T.HISTORY:
+		if t < sim.tick + T.HISTORY and _inp[slot].get(t, -1) != v:
+			if v != _inp[slot].get(t - 1, _last[slot]):
+				_stamp += 1
 			_inp[slot][t] = v
 	elif t > sim.tick - T.MAX_LATE and _inp[slot].get(t, 0) != v:
 		_inp[slot][t] = v
 		_dirty = mini(_dirty, t)
+		_stamp += 1
 
-func host_snap(slot: int, echo: int) -> PackedByteArray:
+## All changes of input after tick `from`, including those that arrived early and are still to come: [slot, ticks after `from`, input]
+func _changes(from: int) -> Array:
+	var r := []
+	for i in 4:
+		var d: Dictionary = _inp[i]
+		var was: int = d.get(from, -1)
+		for t in range(from + 1, mini(maxi(sim.tick, _newest.get(i, 0)), from + 63) + 1):
+			var v: int = d.get(t, was)
+			if v != was:
+				r.append([i, t - from, v])
+				was = v
+	return r
+
+## `who`: [id, slot, echo] of everyone this goes to.
+func host_snap(who: Array) -> PackedByteArray:
 	var used := []
 	for i in 4:
 		used.append(_inp[i].get(sim.tick, _last[i]))
-	return Wire.snap(sim.save(), used, floori(_margin_acc.get(slot, 0.0)), echo, gen)
+	return Wire.snap(sim.save(), used, who.map(func(w: Array) -> Array: return [w[0], floori(_margin_acc.get(w[1], 0.0)), w[2]]), _changes(sim.tick), gen)
+
+## What to send down a line now, empty if nothing needs saying. News goes out at once; the whole state follows at a slower beat,
+## to repair what got lost. `line` remembers what was sent there, `who` is as above. The relay counts messages, so it has a budget:
+## three at once if need be, but no more than 20 a second per guest (30 for one) when somebody's stick never stands still.
+func host_send(line: Dictionary, relay: bool, who: Array) -> PackedByteArray:
+	line.credit = minf(3.0, line.get("credit", 3.0) + (sim.tick - line.get("sent", sim.tick)) * maxf(0.5, who.size() / 3.0)) if relay else 3.0
+	if sim.tick - line.get("snap", -99) >= (6 if relay else 3):
+		line.snap = sim.tick
+	elif line.stamp == _stamp or line.credit < 1.0:
+		line.sent = sim.tick
+		return PackedByteArray()
+	line.credit -= 1.0
+	line.stamp = _stamp
+	line.sent = sim.tick
+	return host_snap(who) if line.snap == sim.tick else Wire.news(sim.tick, _changes(sim.tick - T.MAX_LATE), gen)
 
 # ------------------------------------------------------------------ client side
 
+## Is it time to write to the host? At once when our input changed, otherwise just often enough to keep the clocks together.
+func client_due(relay: bool) -> bool:
+	if relay:
+		var v: int = _pend[-1] if _pend else _told
+		return _fresh >= 10 or v != _told and (_fresh >= 2 or Inp.btn(v) != Inp.btn(_told))
+	return _fresh >= (1 if _changed < 4 else 3)      # nothing is sent twice on this line, so a change is repeated
+
 func client_packet() -> PackedByteArray:
+	_fresh = 0
+	if _pend:
+		_told = _pend[-1]
 	var known := seat >= 0 and _snap_tick >= 0      # before the first snapshot our tick means nothing
 	return Wire.inputs(sim.tick, _pend if known else [], int(time_fn.call()), int(rtt))
+
+## Others changed their input: note it, and replay from there before the next tick.
+func client_news(p: StreamPeerBuffer) -> void:
+	if p.get_available_bytes() < 6 or p.get_u8() != gen & 255 or _snap_tick < 0:
+		return
+	var tk := p.get_u32()
+	var list: Variant = Wire.get_changes(p)
+	if list != null and tk >= _news_tick:
+		_news_tick = tk
+		_learn(tk - T.MAX_LATE, list)
+
+## Write down what the others pressed. Each entry holds until the next one of that player, or until we hear more.
+func _learn(from: int, list: Array) -> void:
+	for k in list.size():
+		var i: int = list[k][0]
+		if i == seat:
+			continue
+		var t: int = from + list[k][1]
+		var v: int = list[k][2]
+		var last: bool = k + 1 == list.size() or list[k + 1][0] != i
+		if k == 0 or list[k - 1][0] != i:
+			for old: int in _inp[i].keys():
+				if old > sim.tick and old >= t:
+					_inp[i].erase(old)
+		if t > sim.tick:
+			_inp[i][t] = v
+		for u in range(maxi(t, _snap_tick + 1), (sim.tick if last else mini(sim.tick, from + list[k + 1][1] - 1)) + 1):
+			if _inp[i].get(u, -1) != v:
+				_inp[i][u] = v
+				_dirty = mini(_dirty, u)
+		if last and t <= sim.tick:
+			_last[i] = v
 
 func client_snap(p: StreamPeerBuffer) -> void:
 	if p.get_available_bytes() < 30 or p.get_u8() != gen & 255:
 		return
-	margin = p.get_8()
-	var echo := p.get_u32()
+	var echo := 0
+	for k in p.get_u8():
+		var id := p.get_u8()
+		var m := p.get_8()
+		var e := p.get_u32()
+		if id == me:
+			margin = m
+			echo = e
 	if echo > _echo:                 # a spectator's echo is repeated in many snapshots; only the first one measures the trip
 		_echo = echo
 		var r: float = time_fn.call() - echo
@@ -221,6 +325,9 @@ func client_snap(p: StreamPeerBuffer) -> void:
 	var used := []
 	for i in 4:
 		used.append(Wire.get_inp(p))
+	var news: Variant = Wire.get_changes(p)
+	if news == null:
+		return
 	var st := Wire.get_floats(p, MatchSim.SIZE)
 	if st.is_empty():
 		return
@@ -229,10 +336,17 @@ func client_snap(p: StreamPeerBuffer) -> void:
 		return
 	var first := _snap_tick < 0
 	_snap_tick = tk
-	for i in 4:
-		if i != seat:
-			_inp[i][tk] = used[i]
-			_last[i] = used[i]
+	if tk >= _news_tick:             # an older one knows less than we already do
+		_news_tick = tk
+		var all := []
+		for i in 4:
+			all.append([i, 0, used[i]])
+			all.append_array(news.filter(func(e: Array) -> bool: return e[0] == i))
+		for i in 4:
+			if i != seat:
+				_inp[i][tk] = used[i]
+				_last[i] = used[i]
+		_learn(tk, all)
 	while not _wait.is_empty() and _wait[0].tick <= tk:
 		var e: Dictionary = _wait.pop_front()
 		if int(st[1]) != MatchSim.Ph.RALLY:

@@ -28,7 +28,7 @@ func _run(lag: float, jitter: float, loss: float, games: int, send_every := 1) -
 			for b in links[i][0].take(LoopLink.clock):
 				echo[i] = host.host_input(2 + i, Wire.open(b)).time
 			if f % (2 * send_every) == 0:
-				links[i][0].send(host.host_snap(2 + i, echo[i]))
+				links[i][0].send(host.host_snap([[0, 2 + i, echo[i]]]))
 			for b in links[i][1].take(LoopLink.clock):
 				c.client_snap(Wire.open(b))
 			if c._snap_tick >= 0:
@@ -50,7 +50,7 @@ func _run(lag: float, jitter: float, loss: float, games: int, send_every := 1) -
 		for i in 2:
 			for b in links[i][0].take(LoopLink.clock):
 				host.host_input(2 + i, Wire.open(b))
-			links[i][0].send(host.host_snap(2 + i, 0))
+			links[i][0].send(host.host_snap([[0, 2 + i, 0]]))
 			for b in links[i][1].take(LoopLink.clock):
 				cl[i].client_snap(Wire.open(b))
 			cl[i].advance(1.0 / 60.0, func() -> int: return Inp.none())
@@ -79,12 +79,13 @@ func test_wire_roundtrip() -> void:
 	var m := MatchSim.new()
 	load("res://tests/t_match.gd").play(m, 900)
 	var a := m.save()
-	var b := Wire.snap(a, [1, 2, 3, 1 << 40], -3, 55, 1)
+	var b := Wire.snap(a, [1, 2, 3, 1 << 40], [[4, -3, 55]], [[2, 5, 77]], 1)
 	var p := Wire.open(b)
 	p.get_u8()
-	h.ok(p.get_8() == -3 and p.get_u32() == 55, "header")
+	h.ok(p.get_u8() == 1 and p.get_u8() == 4 and p.get_8() == -3 and p.get_u32() == 55, "header")
 	for i in 4:
 		h.ok(Wire.get_inp(p) == [1, 2, 3, 1 << 40][i], "input")
+	h.ok(Wire.get_changes(p) == [[2, 5, 77]], "what comes next")
 	h.ok(Roll._same(a, Wire.get_floats(p, MatchSim.SIZE)), "state survives, %d bytes" % b.size())
 	print("    snapshot %d bytes" % b.size())
 
@@ -107,7 +108,7 @@ func test_freezes() -> void:
 		var l := LoopLink.pair(60, 8, 0.02, 9)
 		var said := {}
 		var say := func() -> int:
-			var v := Inp.pack(Vector2((c.sim.tick % 100) * 0.01, 0), Vector2.ZERO, 0)      # every tick is recognisable
+			var v := Inp.pack(Vector2((c.sim.tick % 100) * 0.01, 0), Vector2(0, 0.7), 0)      # every tick is recognisable
 			said[c.sim.tick + 1] = v
 			return v
 		var echo := 0
@@ -122,7 +123,7 @@ func test_freezes() -> void:
 					echo = maxi(echo, host.host_input(2, Wire.open(b)).time)
 				host.advance(dt if x[1] == 0 else 1.0 / 60.0, Callable())
 				if f % 2 == 0:
-					l[0].send(host.host_snap(2, echo))
+					l[0].send(host.host_snap([[0, 2, echo]]))
 				var t := host.sim.tick - T.MAX_LATE - 1      # nothing can change this tick any more
 				if f > back and said.has(t) and host._inp[2].get(t) != said[t]:
 					lost += 1
@@ -141,12 +142,12 @@ func test_old_presses_do_not_come_back() -> void:
 	var host: Roll = r[0]
 	var c: Roll = r[1]
 	host.advance(0.2, Callable())
-	c.client_snap(Wire.open(host.host_snap(2, 0)))
+	c.client_snap(Wire.open(host.host_snap([[0, 2, 0]])))
 	for k in 12:
 		c.advance(1.0 / 60, func() -> int: return Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.LOB))
 	for k in 60:
 		host.advance(1.0 / 60, Callable())
-	c.client_snap(Wire.open(host.host_snap(2, 0)))
+	c.client_snap(Wire.open(host.host_snap([[0, 2, 0]])))
 	c.advance(1.0 / 60, func() -> int: return Inp.none())
 	host.host_input(2, Wire.open(c.client_packet()))
 	h.ok(host._inp[2].values().all(func(v: int) -> bool: return Inp.btn(v) == 0), "presses from before a freeze must not land on later ticks")
@@ -163,7 +164,7 @@ func test_late_release() -> void:
 func test_cut_packets() -> void:
 	var r := _pair(2)
 	r[0].advance(0.1, Callable())
-	var s: PackedByteArray = r[0].host_snap(2, 0)
+	var s: PackedByteArray = r[0].host_snap([[0, 2, 0]])
 	for n in range(1, s.size()):
 		r[1].client_snap(Wire.open(s.slice(0, n)))
 	h.ok(r[1]._snap_tick == -1, "cut snapshots are ignored")
@@ -181,7 +182,7 @@ func test_spectator_ping() -> void:
 		LoopLink.clock += 1000.0 / 60
 		for b in l[0].take(LoopLink.clock): echo = r[0].host_input(-1, Wire.open(b)).time
 		r[0].advance(1.0 / 60, Callable())
-		if f % 5 == 0: l[0].send(r[0].host_snap(-1, echo))
+		if f % 5 == 0: l[0].send(r[0].host_snap([[0, -1, echo]]))
 		for b in l[1].take(LoopLink.clock): r[1].client_snap(Wire.open(b))
 		r[1].advance(1.0 / 60, Callable())
 		if f % 30 == 0: l[1].send(r[1].client_packet())
@@ -203,7 +204,7 @@ func test_calls_match_the_host() -> void:
 			host.advance(1.0 / 60, Callable())
 			for i in 2:
 				for b in l[i][0].take(LoopLink.clock): echo[i] = host.host_input(2 + i, Wire.open(b)).time
-				if f % 2 == 0: l[i][0].send(host.host_snap(2 + i, echo[i]))
+				if f % 2 == 0: l[i][0].send(host.host_snap([[0, 2 + i, echo[i]]]))
 				for b in l[i][1].take(LoopLink.clock): cl[i].client_snap(Wire.open(b))
 				cl[i].advance(1.0 / 60, func() -> int: return Bot.think(cl[i].sim, cl[i].seat))
 				l[i][1].send(cl[i].client_packet())
@@ -226,7 +227,7 @@ func test_calls_wait_for_the_host() -> void:
 		m.last_team = 1; m.last_slot = 2; m.rally = 5
 		m.crossed = true; m.bounces = 1
 		m.ball.p = Vector3(0, 0.3, 5); m.ball.v = Vector3(0, -3, 1)      # about to bounce twice on team 0
-		c.client_snap(Wire.open(host.host_snap(2, 0)))
+		c.client_snap(Wire.open(host.host_snap([[0, 2, 0]])))
 		for k in 20: c.advance(1.0 / 60, func() -> int: return Inp.none())
 		var called := func() -> bool: return c.events.any(func(e: Dictionary) -> bool: return e.type == "point")
 		h.ok(c.sim.ph == MatchSim.Ph.POINT and not called.call(), "the client expects a point but does not announce it yet")
@@ -234,5 +235,5 @@ func test_calls_wait_for_the_host() -> void:
 			m.last_team = 0; m.crossed = false; m.bounces = 0
 			m.ball.v = Vector3(0, 6, -12)
 		for k in 20: host.advance(1.0 / 60, Callable())
-		c.client_snap(Wire.open(host.host_snap(2, 0)))
+		c.client_snap(Wire.open(host.host_snap([[0, 2, 0]])))
 		h.ok(called.call() != saved, "announced once the host agrees, never if someone dug it out (saved %s)" % saved)
