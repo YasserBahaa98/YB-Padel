@@ -566,16 +566,14 @@ func _event(e: Dictionary) -> void:
 		"ball": _on_ball(e, false)
 		"exit":
 			arena.cheer(0.9)
-			Sfx.ui("ooh", -4.0)
+			Sfx.crowd("ooh", -3.0)
 			var ours := roll.seat >= 0 and MatchSim.team(roll.seat) != m.last_team
 			if e.kind == 1:
 				called.emit("SAVE IT!" if ours else "OUT OF THE CAGE", "Through the side door!" if ours else "Over the side fence", UI.LEMON)
 			else:
 				called.emit("BYE BYE", "Over the back wall", UI.LEMON)
 		"point": _on_point(e)
-		"fault":
-			Sfx.ui("aww", -14.0)
-			called.emit("FAULT", "Second serve", UI.DIM)
+		"fault": called.emit("FAULT", "Second serve", UI.DIM)
 		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
 		"dash":
 			Sfx.at("dash", m.pl[e.slot].p, -9.0)
@@ -613,7 +611,7 @@ func _event(e: Dictionary) -> void:
 		"match":
 			called.emit("GAME, SET, MATCH", team_name(e.team), UI.TEAM[e.team])
 			Sfx.ui("match_win" if roll.seat < 0 or MatchSim.team(roll.seat) == e.team else "point_lose", -3.0)
-			Sfx.ui("cheer_big", -2.0)
+			Sfx.crowd("roar", 1.0)
 			arena.cheer(1.0)
 			for x: float in [-3.0, 0.0, 3.0]:
 				fx.burst("confetti", Vector3(x, 6.0, MatchSim.zs(e.team) * 4.5), Vector3.DOWN)
@@ -668,6 +666,8 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	if heavy:
 		_smash_glow = 1.0
 		arena.cheer(0.55)
+		if e.perfect and e.charge > 0.6:
+			Sfx.crowd("ooh", -8.0)
 	if mine:
 		var c := UI.MINT if e.perfect else (UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL)
 		var tx := "PERFECT" if e.perfect else ("GOOD" if absi(e.err) <= T.GOOD else ("EARLY" if e.err > 0 else "LATE"))
@@ -685,7 +685,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		popped.emit(T.K_NAME[k], p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
 	if k == T.K.SAVE:
 		arena.cheer(1.0)
-		Sfx.ui("cheer_big", -3.0)
+		Sfx.crowd("roar", -3.0)
 		called.emit("EXIT SAVE!", str(who[i].name).trim_suffix(" (bot)") + " went shopping and came back with it", UI.MINT)
 
 func _on_ball(e: Dictionary, rp: bool) -> void:
@@ -712,15 +712,14 @@ func _on_ball(e: Dictionary, rp: bool) -> void:
 			arena.wall_hit(p)
 			fx.burst("spark", p, n, Color(0.9, 0.9, 1.0), 0.25)
 		Ball.NET: Sfx.at("net", p, db + 2.0, pitch)
-		Ball.CORD:
-			Sfx.at("cord", p, 2.0, pitch)
-			if not rp: Sfx.ui("ooh", -14.0)
+		Ball.CORD: Sfx.at("cord", p, 2.0, pitch)
 
 func _on_point(e: Dictionary) -> void:
 	var w: int = e.team
 	var ours := roll.seat < 0 or MatchSim.team(roll.seat) == w
 	var big: bool = e.hot > 0 or e.why in [MatchSim.Why.X3, MatchSim.Why.X4]
-	Sfx.ui("cheer_big" if big else "cheer_small", -4.0 if big else -11.0)
+	var great := big or roll.sim.rally >= 14
+	Sfx.crowd("roar" if great else "applause", (0.0 if big else -5.0) if great else -3.0)
 	arena.cheer(1.0 if big else 0.45)
 	if roll.seat >= 0:
 		Sfx.ui("point_win" if ours else "point_lose", -10.0)

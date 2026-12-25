@@ -16,6 +16,7 @@ static var show_fps := false
 static var master := 0.9
 static var music := 0.6
 static var sfx := 1.0
+static var crowd := 0.7
 static var shake := 1.0
 static var ring := true
 static var time := 0
@@ -24,7 +25,7 @@ static var court := 0
 static var view := 0             # camera, MatchView.VIEWS
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "shake", "ring", "time", "face", "court", "view", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
@@ -55,7 +56,7 @@ static func apply(w: Window) -> void:
 		w.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	graphics(w, quality)
-	Sfx.volumes(master, music, sfx)
+	Sfx.volumes(master, music, sfx, crowd)
 
 static func graphics(w: Viewport, q: int) -> void:
 	w.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]

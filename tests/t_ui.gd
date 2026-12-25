@@ -89,7 +89,7 @@ func test_damaged_settings() -> void:
 		f.store_string(s)
 		f.close()
 		Opt.load_all()
-		h.ok([Opt.master, Opt.music, Opt.sfx, Opt.shake].all(func(x: float) -> bool: return x >= 0.0 and x <= 1.0) and Opt.quality in range(3) and Opt.face in range(3) and Opt.court in range(Opt.COURTS.size()),
+		h.ok([Opt.master, Opt.music, Opt.sfx, Opt.crowd, Opt.shake].all(func(x: float) -> bool: return x >= 0.0 and x <= 1.0) and Opt.quality in range(3) and Opt.face in range(3) and Opt.court in range(Opt.COURTS.size()),
 			"nothing out of range from %s: %s" % [s.c_escape(), [Opt.master, Opt.music, Opt.sfx, Opt.shake, Opt.quality, Opt.face, Opt.court]])
 	for k: String in Opt.KEYS:
 		(Opt as Script).set(k, was[k])

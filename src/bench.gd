@@ -33,7 +33,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Opt.quality = q
 	Opt.graphics(get_window(), q)
-	Sfx.volumes(0, 0, 0)
+	Sfx.volumes(0, 0, 0, 0)
 	app = get_parent()
 	app.build()
 	app.menu.show_page("main")

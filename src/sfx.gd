@@ -1,15 +1,15 @@
 extends Node
-## Autoload "Sfx": pooled one-shots (3D or flat), crowd bed, music.
+## Autoload "Sfx": pooled one-shots (3D or flat), crowd reactions, music.
 
-const VAR := ["hit_soft", "hit_mid", "hit_hard", "bounce", "glass", "mesh", "step", "squeak"]
+const VAR := ["hit_soft", "hit_mid", "hit_hard", "bounce", "glass", "mesh", "step", "squeak", "applause", "ooh", "roar"]
 var _s := {}
 var _p3: Array[AudioStreamPlayer3D] = []
 var _p2: Array[AudioStreamPlayer] = []
 var _i3 := 0
 var _i2 := 0
 var music: AudioStreamPlayer
-var crowd: AudioStreamPlayer
-var _music_db := -10.0
+var _crowd: Array[AudioStreamPlayer] = []
+var _ooh_t := 0                  # when the stands may gasp again
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -38,15 +38,16 @@ func _ready() -> void:
 		add_child(p)
 		_p2.append(p)
 	music = AudioStreamPlayer.new()
-	crowd = AudioStreamPlayer.new()
-	for e: Array in [[music, "music", "Music"], [crowd, "crowd", "Crowd"]]:
-		var st: AudioStreamOggVorbis = _s[e[1]]
-		st.loop = true
-		e[0].stream = st
-		e[0].bus = e[2]
-		add_child(e[0])
-	music.volume_db = _music_db
-	crowd.volume_db = -60
+	music.stream = _s["music"]
+	music.stream.loop = true
+	music.bus = "Music"
+	music.volume_db = -10.0
+	add_child(music)
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Crowd"
+		add_child(p)
+		_crowd.append(p)
 
 func _pickst(n: String) -> AudioStream:
 	return _s.get(n + str(randi() % 3) if n in VAR else n)
@@ -68,20 +69,32 @@ func ui(n: String, db := 0.0, pitch := 1.0) -> void:
 	p.pitch_scale = pitch
 	p.play()
 
-## menu = full music; match = music sits back behind a low-pass and the crowd comes up
+## The stands are silent until something happens: "applause", "ooh" or "roar". A new reaction takes over from the last one.
+func crowd(n: String, db := 0.0) -> void:
+	if n == "ooh":
+		if Time.get_ticks_msec() < _ooh_t:
+			return
+		_ooh_t = Time.get_ticks_msec() + 4000
+	var old := _crowd[0]
+	_crowd.reverse()
+	if old.playing:
+		create_tween().tween_property(old, "volume_db", -40.0, 0.5)
+	_crowd[0].stream = _pickst(n)
+	_crowd[0].volume_db = db
+	_crowd[0].pitch_scale = randf_range(0.96, 1.04)
+	_crowd[0].play()
+
+## menu = full music; match = the music sits back
 func scene(menu: bool) -> void:
 	if not music.playing:
 		music.play()
-	if not crowd.playing:
-		crowd.play()
 	var lp := AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"), 0) as AudioEffectLowPassFilter
 	var tw := create_tween().set_parallel()
-	tw.tween_property(music, "volume_db", 0.0 if menu else -16.0, 1.2)
-	tw.tween_property(crowd, "volume_db", -16.0 if menu else -7.0, 1.2)
-	tw.tween_property(lp, "cutoff_hz", 20000.0 if menu else 1400.0, 1.2)
+	tw.tween_property(music, "volume_db", -3.0 if menu else -15.0, 1.2)
+	tw.tween_property(lp, "cutoff_hz", 20000.0 if menu else 6000.0, 1.2)
 
-func volumes(master: float, mus: float, sfx: float) -> void:
+func volumes(master: float, mus: float, sfx: float, stands: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(mus, 0.0001)))
-	for b: String in ["Sfx", "Crowd"]:      # one-shots sit 5 dB down so hits land over the music without hitting the limiter
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(b), linear_to_db(maxf(sfx, 0.0001)) - (5.0 if b == "Sfx" else 0.0))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(sfx, 0.0001)) - 5.0)      # so that hits land over the music without reaching the limiter
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Crowd"), linear_to_db(maxf(stands, 0.0001)) - 5.0)

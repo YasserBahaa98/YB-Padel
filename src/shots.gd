@@ -115,7 +115,7 @@ func _game(q := 2) -> void:
 	app = get_parent()
 	Opt.quality = q
 	Opt.graphics(get_window(), q)
-	Sfx.volumes(0, 0, 0)
+	Sfx.volumes(0, 0, 0, 0)
 	Opt.name = "Yasser"
 	Opt.char = 0
 	app.build()
@@ -726,7 +726,7 @@ func presets() -> void:
 ## Records the real mix (menu 6 s, then a minute of match), one file per bus. The speakers stay silent.
 func mix() -> void:
 	_game()
-	Sfx.volumes(0.9, 0.6, 1.0)
+	Sfx.volumes(0.9, 0.6, 1.0, 0.7)
 	var recs := {}
 	for b in ["Master", "Music", "Sfx", "Crowd"]:
 		var fx := AudioEffectRecord.new()
@@ -1157,7 +1157,7 @@ func _inside(f: Fruit, girth: PackedFloat32Array, p: Vector3) -> float:
 ## A labelled tour of the mechanics. Record it with ./clip.sh
 func clip() -> void:
 	_game()
-	Sfx.volumes(1.0, 0.45, 1.0)
+	Sfx.volumes(1.0, 0.45, 1.0, 0.7)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
