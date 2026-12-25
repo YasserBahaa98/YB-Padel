@@ -84,7 +84,9 @@ func step(dt: float) -> int:
 			var sz := signf(p.z)
 			var gl2 := p.y < 3.0
 			p.z = sz * (lim - 0.03 if was_in else lim + 0.03)
+			var soak: float = 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(v.z))
 			_surf(Vector3(0, 0, -sz if was_in else sz), T.E_GLASS if gl2 else T.E_MESH, T.MU_GLASS if gl2 else T.MU_MESH)
+			v *= soak
 			ev = GLASS if gl2 else MESH
 		elif was_in:
 			ev = EXIT
@@ -97,9 +99,11 @@ func step(dt: float) -> int:
 			top = s.dot(Vector3.UP.cross(hv.normalized()))
 		var sp := -v.y
 		var e := clampf(T.E_FLOOR + top * T.SPIN_E - maxf(0.0, sp - 6.0) * 0.006, 0.45, 0.9)
+		if kick < 0.0:               # a dying bounce takes the spin with it
+			s *= 1.0 + kick
 		_surf(Vector3.UP, e, T.MU_FLOOR)
 		if kick != 0.0:              # a kick smash jumps, a flat one skids
-			v = Vector3(v.x * (1.0 - kick * 0.25), v.y * (1.0 + kick), v.z * (1.0 - kick * 0.25))
+			v = Vector3(v.x * (1.0 - kick * 0.25), v.y * (1.0 + kick), v.z * (1.0 - maxf(kick, -0.3) * 0.25))
 			kick = 0.0
 		ev = FLOOR
 	return ev

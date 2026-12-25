@@ -525,7 +525,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * 5.0, 0.35, 4.75), clampf(a.y * T.HALF_L, 4.2, 6.6))
 		elif q.b & Inp.LOB and q.st == Pl.CHARGE:
-			tgt.y = clampf(tgt.y, 6.5, 9.4)
+			tgt.y = lerpf(T.SHOT[T.K.LOB][5], T.SHOT[T.K.LOB][6], 0.75 + 0.25 * q.charge)      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
 		fx.reticle.visible = true

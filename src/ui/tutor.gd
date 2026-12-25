@@ -2,7 +2,6 @@ class_name Tutor extends Control
 ## The tutorial: a coach feeds balls on a real court and every lesson checks what was really played.
 
 signal done
-signal passed(lesson: int)       # a hand-picked lesson is through
 
 const KEY := {"move": ["W A S D", "Left stick"], "aim": ["mouse", "right stick"], "flat": ["Left click", "X"], "slice": ["Right click", "B"], "top": ["E", "A"],
 	"lob": ["Space", "Y"], "touch": ["Q", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"]}
@@ -24,7 +23,7 @@ const LESSONS := [
 	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it stays down after the bounce.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
 	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The ring waits for you.",
 		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
-	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob} and send it over their heads. Loaded and on time it is quick and drops behind them; a late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
+	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them, deep and too quick to reach, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
@@ -39,7 +38,7 @@ const LESSONS := [
 const NICE := ["Clean.", "That's the one.", "Look at you.", "The coach nodded. He never nods.", "Again. Same thing. Lovely.", "Textbook. Tear out the page."]
 
 var spot := Vector3.ZERO         # where to stand for this ball
-var single := false              # one lesson picked from the list
+var single := false              # one lesson picked from the list: it goes on until the pupil leaves
 var view: MatchView
 var hud: Hud
 var roll: Roll
@@ -129,6 +128,8 @@ func _key(k: String) -> String:
 	return KEY[k][int(view.controls.pad)]
 
 func _go(i: int) -> void:
+	if single:
+		i = posmod(i, LESSONS.size())
 	if i >= LESSONS.size():
 		_finish()
 		return
@@ -218,19 +219,20 @@ func _process(_dt: float) -> void:
 			if l.has("foot") and hit.is_empty() and m.ph == MatchSim.Ph.RALLY:
 				_marker(spot, 1.3)
 			if l.has("zone"):
-				_marker(l.zone[mini(n, l.zone.size() - 1)], 3.4)
+				_marker(_zone(l), 3.4)
 		"after":
 			_hold()
-			if since > (95 if _passed and n >= int(l.get("n", 1)) else 55):
-				if _passed and n >= int(l.get("n", 1)):
-					var was := at
-					if single:
-						_go(at)
-						passed.emit(was)
-					else:
-						_go(at + 1)
+			var through := _passed and not single and n >= int(l.get("n", 1))
+			if since > (95 if through else 55):
+				if through:
+					_go(at + 1)
 				else:
-					_phase("home")
+					_run = 0
+					_view0 = Opt.view
+					_phase("home" if l.has("kind") else "live")
+
+func _zone(l: Dictionary) -> Vector3:
+	return l.zone[n % l.zone.size()]
 
 ## Between balls the match stands in "point over", which lets people run but not swing, and never moves on.
 func _hold() -> void:
@@ -372,8 +374,8 @@ func _judge(l: Dictionary, p: Vector3) -> void:
 		_miss("Into the net. " + ("Aim a little deeper." if absi(hit.err) <= T.GOOD else _why_out()))
 	elif not Ball.inside(p):
 		_miss("Out. " + _why_out())
-	elif l.has("zone") and Vector2(p.x - l.zone[n].x, p.z - l.zone[n].z).length() > 1.9:
-		_miss("In, but %s. Point at the green circle before you let go." % ("too short" if p.z > l.zone[n].z + 1.2 else ("too deep" if p.z < l.zone[n].z - 1.2 else "the wrong side")))
+	elif l.has("zone") and Vector2(p.x - _zone(l).x, p.z - _zone(l).z).length() > 1.9:
+		_miss("In, but %s. Point at the green circle before you let go." % ("too short" if p.z > _zone(l).z + 1.2 else ("too deep" if p.z < _zone(l).z - 1.2 else "the wrong side")))
 	else:
 		_pass()
 
@@ -411,8 +413,10 @@ func _draw_text(l: Dictionary) -> void:
 		_text.text = s
 	var need: int = l.run.size() if l.has("run") else int(l.get("n", 1))
 	var have := _run if l.has("run") else n
-	_dots.text = "●".repeat(have) + "○".repeat(maxi(0, need - have))
+	_dots.text = "●".repeat(have) + "○".repeat(maxi(0, need - have)) if not single or l.has("run") else "%d good" % n
 	_foot.text = "%s next lesson%s     %s menu" % [_key("skip"), "" if view.controls.pad else "     P previous", "Start" if view.controls.pad else "Esc"]
+	if single:
+		_foot.text = _foot.text.replace("menu", "all lessons")
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or phase == "off":

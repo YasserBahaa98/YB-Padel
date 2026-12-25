@@ -465,8 +465,10 @@ func _player(i: int, inp: int) -> void:
 		maxs *= T.ADRENALINE
 	if q.split > 0:
 		maxs *= T.SPLIT_BOOST
+	var back := 1.0
 	if ph == Ph.RALLY and tm != last_team and bounces == 0 and mv.y * z > 0.0 and absf(q.p.x) < T.HALF_W:
-		maxs *= lerpf(1.0, T.BACKPEDAL, mv.y * z / maxf(mv.length(), 0.01))
+		back = lerpf(1.0, T.BACKPEDAL, mv.y * z / maxf(mv.length(), 0.01))
+	maxs *= back
 	if q.st == Pl.CHARGE:
 		maxs *= T.CHARGE_SLOW
 	elif q.st == Pl.RECOVER:
@@ -474,7 +476,7 @@ func _player(i: int, inp: int) -> void:
 	if q.dash == 0 and press & Inp.DASH and q.dash_cd == 0 and mv.length() > 0.2 and not serving and q.st != Pl.SWING:
 		q.dash = T.DASH_T
 		q.dash_cd = T.DASH_CD
-		q.v = Vector3(mv.x, 0, mv.y).normalized() * T.DASH_SPEED
+		q.v = Vector3(mv.x, 0, mv.y).normalized() * T.DASH_SPEED * back
 		ev("dash", {"slot": i})
 	if q.dash > 0:
 		q.dash -= 1
@@ -608,7 +610,7 @@ func _plan(i: int) -> void:
 		var costs := PackedFloat32Array()
 		for k in tr.size():
 			var c := 99.0
-			if k >= T.LEAD_MIN and pb[k] & 1 and tr[k].y < T.Y_MAX:
+			if k >= T.LEAD_MIN and (serving or pb[k] & 1) and tr[k].y < T.Y_MAX:
 				if serving:
 					c = absf(tr[k].y - 0.72)
 				else:
@@ -616,7 +618,7 @@ func _plan(i: int) -> void:
 			costs.append(c)
 			bc = minf(bc, c)
 		for k in tr.size():      # among equally good ticks take the one closest to ideal
-			if costs[k] <= bc + 0.05 and (best < 0 or absi(k - T.LEAD) < absi(best - T.LEAD)):
+			if costs[k] < 99.0 and costs[k] <= bc + 0.05 and (best < 0 or absi(k - T.LEAD) < absi(best - T.LEAD)):
 				best = k
 	if ph == Ph.RALLY:
 		var k := best_contact(i, 90)
@@ -704,9 +706,11 @@ func _hit(i: int) -> void:
 	var tx := q.ax * T.HALF_W * 0.93 * (1.0 - 0.4 * far)
 	var dep := clampf(q.az * T.HALF_L, d[5], d[6])
 	var short := maxf(maxf(weak, heat), far * 0.8)
+	var clean := clampf(1.0 - 1.2 * late - far, 0.0, 1.0) * (0.75 + 0.25 * c)      # how good a lob
 	if k == T.K.LOB:
-		short = maxf(short, late)
-	dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
+		dep = lerpf(d[5], d[6], clean)                        # its depth is earned, not aimed
+	else:
+		dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
 	if serving:
 		var bx := -serve_x()
 		tx = bx * clampf((q.ax * bx) * 5.0, 0.35, 4.75)
@@ -728,7 +732,6 @@ func _hit(i: int) -> void:
 	pace *= 1.0 - 0.3 * weak - 0.35 * heat
 	var top: float = d[2]
 	if k == T.K.LOB:
-		var clean := clampf(1.0 - 1.6 * late - far, 0.0, 1.0) * (0.45 + 0.55 * c)
 		pace = maxf(4.0, flat.length() / lerpf(T.LOB_AIR[0], T.LOB_AIR[1], clean))
 		top = lerpf(top, T.LOB_TOP, clean)
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
@@ -740,13 +743,16 @@ func _hit(i: int) -> void:
 	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	ball.v = r[0]
 	ball.s = r[1]
-	ball.kick = float(d[7]) * (0.35 + 0.65 * c) * good
+	ball.kick = T.LOB_DIE * clean if k == T.K.LOB else float(d[7]) * (0.35 + 0.65 * c) * good
 	# back over the net off their glass, or out over the walls, is a finisher: a loaded, well-timed kick smash, or a perfect flat one from up close
 	var may := k == T.K.KICK and ball.p.z * z < T.KICK_FROM and absi(q.err) <= T.PERFECT + 1 and q.last_q > T.FOOT_OK and q.charge >= T.BRING_BACK or k == T.K.SMASH and perfect and ball.p.z * z < T.KICK_FROM
 	if not may and not serving:
 		for n in 8:
 			if not Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
 				break
+			if k == T.K.LOB:                 # keep the flight, soften the landing
+				ball.kick = maxf(ball.kick - 0.08, -0.9)
+				continue
 			pace *= 0.9
 			top *= 0.85
 			ball.kick = ball.kick * 0.8 if ball.kick > 0.0 else -0.5

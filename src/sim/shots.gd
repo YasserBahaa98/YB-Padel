@@ -52,7 +52,7 @@ static func solve(p: Vector3, target: Vector3, top: float, side: float, pace: fl
 	var v := Vector3(d.x / tf, (T.R - p.y) / tf + 0.5 * T.G * tf, d.z / tf)
 	for i in 40:
 		var r: Array
-		for j in 3:
+		for j in 3 if absf(top) < 15.0 else 9:      # a hard-dipping lob bends too much for three guesses
 			r = _fly(p, v, s, tf)
 			v += (target - r[0]) / tf
 		hit_net_y = r[1]

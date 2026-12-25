@@ -24,6 +24,7 @@ const DRAG := 0.019
 const MAGNUS := 0.021
 const E_FLOOR := 0.77
 const E_GLASS := 0.73
+const GLASS_SOAK := [11.0, 17.0, 0.35]      # hit faster than this (m/s) the back glass swallows up to this share: a kick smash comes home, not over the house
 const E_MESH := 0.42
 const MU_FLOOR := 0.24
 const MU_GLASS := 0.16
@@ -79,21 +80,22 @@ const SHOT := {
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.TOP:      [12.0, 18.0,   8.0,  0.0, 0.60, 4.0, 9.0, 0.0, 0.6],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
-	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.5, 9.4, 0.0, 0.5],
+	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # depth: a bad one, a clean one
 	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
 	K.VOLLEY:   [14.0, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
-	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.0, 0.62, 1.0],
+	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.0, 0.56, 1.0],
 	K.BANDEJA:  [12.0, 15.0,  -1.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
 	K.VIBORA:   [16.0, 22.0,  -4.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
 	K.SAVE:     [11.0, 15.0,   2.0,  0.0, 0.5,  4.0, 9.0, 0.0, 0.5],
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
-const LOB_AIR := [2.15, 1.58]      # flight of a lob in seconds: a bad one hangs there to be smashed, a loaded clean one is gone
-const LOB_TOP := 6.0               # and dips behind them with this much topspin
+const LOB_AIR := [2.15, 1.3]      # flight of a lob in seconds: a bad one hangs there to be smashed, a loaded clean one is gone
+const LOB_TOP := 45              # and dives behind them: spin enough to drop far steeper than a plain ball
+const LOB_DIE := -0.8             # its bounce, so that it stays low between floor and glass
 const KICK_FROM := 5.2             # m from the net: from further back no smash leaves the court or comes home
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it

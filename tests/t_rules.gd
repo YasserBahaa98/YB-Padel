@@ -47,7 +47,7 @@ func test_who_wins_the_point() -> void:
 		["own fence", Vector3(3, 1, 4), Vector3(12, 1, 0), Vector3.ZERO, 1, [W.MESH]],
 		["net", Vector3(0, 0.6, 5), Vector3(0, 1, -12), Vector3.ZERO, 1, [W.NET]],
 		["out of the door untouched", Vector3(3, 1, 1), Vector3(14, 2, -3), Vector3.ZERO, 1, [W.OUT]],
-		["off the own glass and over", Vector3(0, 1.5, 8), Vector3(0, 7, 19), Vector3.ZERO, 0, [W.OUTPLAYED]],
+		["off the own glass and over", Vector3(0, 1.5, 8), Vector3(0, 10, 26), Vector3.ZERO, 0, [W.OUTPLAYED]],
 		["bounce, then out of their door", Vector3(1.5, 2.4, 1), Vector3(5, -4, -4), Vector3.ZERO, 0, [W.X3]],
 		["bounce and back over the net", Vector3(0, 2.4, 0.3), Vector3(0, -8, -2.5), Vector3(40, 0, 0), 0, [W.OUTPLAYED, W.BACK]],
 	]:
@@ -76,3 +76,22 @@ func test_tie_break() -> void:
 	h.ok(m.tb, "7-6 is not enough")
 	m._award(0)
 	h.ok(m.sets == [1, 0] and m.games == [0, 0] and not m.tb and m.srv_team == 1 - first, "8-6 takes the set, the other team opens the next")
+
+## A second serve is timed like the first one, whatever the ball did before it.
+func test_second_serve_needs_timing() -> void:
+	var errs := []
+	for hold in [18, 22]:
+		var m := MatchSim.new()
+		m._go(MatchSim.Ph.SERVE)
+		m.faults = 1
+		m.bounces = 1
+		m.must_bounce = true
+		var got := -99
+		for k in 90:
+			m.step([0, 1, 2, 3].map(func(j: int) -> int: return Inp.pack(Vector2.ZERO, Vector2(0, 0.6), Inp.FLAT if k > 4 and k < 5 + hold else 0) if j == m.server() else Inp.none()))
+			for e in m.events:
+				if e.type == "hit": got = e.err
+			m.events.clear()
+			if got != -99: break
+		errs.append(got)
+	h.ok(errs[0] != -99 and errs[1] != -99 and errs[0] - errs[1] == 4, "the release decides the timing: %s" % [errs])

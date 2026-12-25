@@ -1324,12 +1324,18 @@ func tutorial() -> void:
 	one.n = 9
 	one._passed = true
 	one._phase("after")
-	await _till(func() -> bool: return app.menu.page == "lessons", 300)
+	await _till(func() -> bool: return one.phase == "feed", 400)
+	_want(app.menu.page == "" and one.at == 6 and one.n == 9, "a picked lesson never ends by itself")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	Input.parse_input_event(esc)
 	await _frames(20)
+	_want(app.menu.page == "lessons", "Esc leads to the list")
 	await snap("lessons_again")
-	await _click("Again")
-	_want(app.menu.page == "" and one.at == 6 and one.n == 0, "and played again")
-	app.menu.show_page("lessons")
+	await _click("Keep going")
+	_want(app.menu.page == "" and one.at == 6 and one.n == 9, "and back into it")
 	app.menu.lesson = -1
 	app.menu.show_page("lessons")
 	await _frames(5)

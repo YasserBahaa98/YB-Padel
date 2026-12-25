@@ -25,7 +25,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		aim = Vector2(-m.serve_x() * (0.35 + r * 0.5), 0.5 + r2 * 0.4)
 		if m.ph == MatchSim.Ph.SERVE:
 			return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt > 40 else 0)
-		return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt < 14 else 0)
+		return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt < 20 + roundi((r2 - 0.5) * 20.0 * (1.0 - skill)) else 0)
 	if m.ph != MatchSim.Ph.RALLY or m.last_team == tm or (m.must_bounce and i != m.receiver()):
 		return Inp.pack(_to(q.p, home), aim, 0)
 

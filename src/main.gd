@@ -66,9 +66,7 @@ func build() -> void:
 		layer.move_child(_tutor, hud.get_index() + 1)      # under the menus
 		menu.teaching = true
 		_tutor.tree_exited.connect(func() -> void: menu.teaching = false)
-		_tutor.passed.connect(func(l: int) -> void:
-			menu.lesson = l
-			menu.show_page("lessons"))
+
 		_tutor.done.connect(func() -> void:
 			Net.leave()
 			menu.show_page("main")))
@@ -146,7 +144,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.toast("Camera: " + MatchView.VIEWS[Opt.view][0])
 	elif e is InputEventKey and e.is_action_pressed("ui_cancel") or pad == JOY_BUTTON_START or (pad == JOY_BUTTON_B and menu.page != ""):   # B is a slice during play
 		if Net.roll and menu.page == "":
-			menu.show_page("pause")
+			var picked: bool = menu.teaching and _tutor.single
+			if picked:
+				menu.lesson = _tutor.at
+			menu.show_page("lessons" if picked else "pause")
 		elif menu.page != "main" and menu.page != "card":
 			menu.back()
 		get_viewport().set_input_as_handled()

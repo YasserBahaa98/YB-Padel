@@ -5,7 +5,7 @@ signal quit_game
 signal options_changed
 signal tutorial(lesson: int)      # -1: all of them in order
 var teaching := false             # a tutorial is running behind the menu
-var lesson := -1                  # the one just played, for "again" and "next"
+var lesson := -1                  # the one being practised, for "keep going" and "next"
 
 const HOW := [
 	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go when the blades meet the ring and it turns green. Blades outside is early, blades inside is late."],
@@ -14,7 +14,7 @@ const HOW := [
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
 	["Attack", "At the net, anything high is an overhead. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
-	["Defend", "Lob to win the net back: loaded and on time it is quick, late it hangs there to be smashed. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
+	["Defend", "Lob to win the net back: loaded and on time it dives in deep behind them, late it hangs there to be smashed. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. Wait in the green circle. Their half is fine too, just not their court."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
@@ -117,6 +117,9 @@ func show_page(p: String) -> void:
 func back() -> void:
 	Sfx.ui("ui_back")
 	match page:
+		"lessons" when _prev == "":      # out of a picked lesson
+			Net.leave()
+			show_page("main")
 		"settings", "how", "lessons": show_page(_prev if _prev != "" else "main")
 		"join", "wait":
 			Net.leave()
@@ -445,14 +448,14 @@ func _lessons() -> void:
 	v.add_child(top)
 	var first: Button
 	if lesson >= 0:
-		first = UI.btn("Again: " + str(Tutor.LESSONS[lesson].t).capitalize(), tutorial.emit.bind(lesson), UI.MINT)
+		first = UI.btn("Keep going: " + str(Tutor.LESSONS[lesson].t).capitalize(), show_page.bind(""), UI.MINT)
 		top.add_child(first)
 		if lesson + 1 < Tutor.LESSONS.size():
 			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize(), tutorial.emit.bind(lesson + 1), UI.MINT))
 	else:
 		first = UI.btn("Start from the beginning", tutorial.emit.bind(-1), UI.MINT)
 		top.add_child(first)
-	v.add_child(UI.label("Or pick one and play it as often as you like:", 24, UI.DIM, 500, 90))
+	v.add_child(UI.label("Or pick one. It keeps going until you leave with %s:" % "Esc / Start", 24, UI.DIM, 500, 90))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 14)
