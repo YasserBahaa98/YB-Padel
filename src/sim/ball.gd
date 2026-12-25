@@ -8,6 +8,7 @@ var v := Vector3.ZERO
 var s := Vector3.ZERO
 var kick := 0.0
 var n := Vector3.UP          # normal of the last collision
+var wild := false            # the ball in play: a side fence does something nobody can foresee, look-aheads get a plain bounce
 
 func copy_from(b: Ball) -> void:
 	p = b.p; v = b.v; s = b.s; kick = b.kick
@@ -37,6 +38,25 @@ func _surf(normal: Vector3, e: float, mu: float) -> void:
 	var dv := slip * -k
 	v = vt + dv - normal * (vn * e)
 	s -= normal.cross(dv) * 1.5
+
+static func _h(a: int, b: int) -> float:       # 0..1, the same on every computer
+	var x := (a * 73856093) ^ (b * 19349663) ^ 0x5bd1e995
+	x = (x ^ (x >> 13)) * 0x5bd1e995 & 0xFFFFFFFF
+	return float((x ^ (x >> 15)) & 0xFFFF) / 65536.0
+
+## The side fence is wire, not glass (the strip above the back glass bounces true, or no smash could be trusted). The harder and straighter the ball goes in, the less it knows where it comes out. Now and then it just drops.
+func _fence(into: Vector3) -> void:
+	var a := roundi(p.y * 1000.0) * 4099 + roundi(p.z * 1000.0) + roundi(p.x * 1000.0) * 31
+	var b := roundi(into.x * 100.0) * 7919 + roundi(into.z * 100.0) + roundi(into.y * 100.0) * 17
+	var straight := absf(into.dot(n))
+	if _h(a, b) < T.FENCE_DEAD:
+		v = n * 0.7 + Vector3(v.x, 0, v.z).slide(n) * 0.12 + Vector3.DOWN * 0.8
+		s = Vector3.ZERO
+		return
+	var w := smoothstep(T.FENCE_WILD[0], T.FENCE_WILD[1], straight * 0.6 + into.length() * 0.4)
+	v = v.rotated(Vector3.UP, (_h(a + 1, b) - 0.5) * 1.5 * w) * lerpf(1.0, 0.75 + 0.7 * _h(a + 2, b), w)
+	v.y += (_h(a + 3, b) * 3.6 - 1.0) * w
+	v += n * maxf(0.0, 1.2 - v.dot(n))               # always back into the court
 
 ## One sub-step. Returns the collision type, at most one per call (floor wins).
 func step(dt: float) -> int:
@@ -69,9 +89,12 @@ func step(dt: float) -> int:
 		if p.y < wall_h(p.z):
 			var sx := signf(p.x)
 			var gl := p.y < glass_h(p.z)
+			var into := v
 			p.x = sx * (lim - 0.03 if was_in else lim + 0.03)
 			_surf(Vector3(-sx if was_in else sx, 0, 0), T.E_GLASS if gl else T.E_MESH, T.MU_GLASS if gl else T.MU_MESH)
 			ev = GLASS if gl else MESH
+			if wild and not gl:
+				_fence(into)
 		elif was_in:
 			ev = EXIT
 	elif was_in and absf(p.x) >= lim and absf(p.z) <= T.DOOR:
@@ -83,11 +106,13 @@ func step(dt: float) -> int:
 		if p.y < T.WALL_HIGH:
 			var sz := signf(p.z)
 			var gl2 := p.y < 3.0
+
 			p.z = sz * (lim - 0.03 if was_in else lim + 0.03)
 			var soak: float = 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(v.z))
 			_surf(Vector3(0, 0, -sz if was_in else sz), T.E_GLASS if gl2 else T.E_MESH, T.MU_GLASS if gl2 else T.MU_MESH)
 			v *= soak
 			ev = GLASS if gl2 else MESH
+
 		elif was_in:
 			ev = EXIT
 	# floor
@@ -101,7 +126,7 @@ func step(dt: float) -> int:
 		var e := clampf(T.E_FLOOR + top * T.SPIN_E - maxf(0.0, sp - 6.0) * 0.006, 0.45, 0.9)
 		_surf(Vector3.UP, e, T.MU_FLOOR)
 		if kick <= T.LOB_BOUNCE:     # a lob drops from the sky: it jumps up and hardly travels, so the glass only nudges it back
-			v = Vector3(v.x * T.LOB_ON, clampf(sp * 0.55, 4.0, T.LOB_UP), v.z * T.LOB_ON)
+			v = Vector3(v.x * T.tune.lob_on, clampf(sp * 0.55, minf(4.0, T.tune.lob_up), T.tune.lob_up), v.z * T.tune.lob_on)
 			s *= 0.1
 			kick = 0.0
 		elif kick != 0.0:            # a kick smash jumps, a flat one skids

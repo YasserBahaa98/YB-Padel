@@ -10,7 +10,7 @@ const DEEP := {"at": Vector3(0, 0, 8.4), "from": Vector3(0, 1, -7), "to": Vector
 const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, 6.4), "pace": 13.0, "clr": 0.35}
 const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 4.7), "pace": 6.0, "clr": 3.0}
 
-## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. n: how often.
+## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
 const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. The last one is far: tap {dash} while running to dash.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are four views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
@@ -26,11 +26,17 @@ const LESSONS := [
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand in the circle: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
-	{"t": "KICK SMASH", "s": "Now with {top}. Loaded and nearly perfect, it jumps off the glass and leaves the court, or comes back to your side. Nothing else does.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "KICK SMASH", "s": "Now with {top}. It keeps its power, and the better the hit, the higher it comes back over the net. The percentage tells you: from about 65 it crosses, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "RULO", "s": "Same button, {top}, but aim wide at the side fence. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.45), "n": 2},
+	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
+		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
-	{"t": "SOFT HANDS", "s": "Hold {touch} together with {slice}: a drop shot that dies behind the net. With {top} instead it is a chiquita, low at their feet.", "feed": DEEP, "kind": [T.K.DROP, T.K.CHIQUITA], "key": "slice", "n": 2},
-	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence. On their half, close to the net, you can aim right down at the net and drive it in there: only a perfect hit works.",
-		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "kind": [T.K.SAVE], "key": "flat", "n": 1},
+	{"t": "DROP SHOT", "s": "Hold {touch} together with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
+	{"t": "CHIQUITA", "s": "{touch} with {top}: slow and low, at the feet of the net players. Hit it well and whoever takes it in the air has to lift it. That is your chance.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
+	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage, on one side and then the other. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence.",
+		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "flat", "n": 2},
+	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. {lob} brings it back over the fence. Or aim right down at the net: when the marker turns yellow, a perfect {flat} goes straight into it.",
+		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go as the ring closes. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
 ]
 
@@ -52,6 +58,7 @@ var _t := 0                      # tick of the last phase change
 var _passed := false
 var _landed := false
 var _run := 0
+var _down := 0                  # tick at which the ball lay on the ground
 var _misses := 0
 var _view0 := 0
 var _mark: MeshInstance3D
@@ -146,7 +153,12 @@ func _go(i: int) -> void:
 ## The feed of this lesson, moved to where the pupil asked for it. They start in front of it, as after a real lob.
 func _feed_of(l: Dictionary) -> Dictionary:
 	if not placed:
-		return l.feed
+		if not l.get("mirror", false) or n % 2 == 0:
+			return l.feed
+		var o: Dictionary = l.feed.duplicate()
+		for k: String in ["at", "from", "to"]:
+			o[k] = Vector3(-o[k].x, o[k].y, o[k].z)
+		return o
 	var f: Dictionary = l.feed.duplicate()
 	f.to = drop
 	f.at = Vector3(drop.x * 0.6, 0, clampf(drop.z - 2.6, 1.6, 6.0))
@@ -250,10 +262,17 @@ func _process(_dt: float) -> void:
 				_marker(spot, 1.3)
 			if l.has("zone"):
 				_marker(_zone(l), 3.4)
+		"watch":                      # until the ball has come down, wherever that is
+			if m.ph == MatchSim.Ph.POINT:
+				m.pt = mini(m.pt, 60)
+			if _down == 0 and m.ph != MatchSim.Ph.RALLY and (m.ball.p.y < 0.15 or m.ph != MatchSim.Ph.POINT):
+				_down = m.tick
+			if _down > 0 and m.tick - _down > 45 or since > 480:
+				_phase("after")
 		"after":
 			_hold()
 			var through := _passed and not single and n >= int(l.get("n", 1))
-			if since > (95 if through else 55):
+			if since > (70 if through else 25):
 				if through:
 					_go(at + 1)
 				else:
@@ -378,13 +397,15 @@ func _on(e: Dictionary) -> void:
 
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.kind not in l.kind:
+		if T.K.RULO in l.kind and e.kind == T.K.KICK:
+			return "That was a kick smash. Aim wider: at the side fence, and not too deep."
 		if T.K.VOLLEY in l.kind and e.kind == T.K.BLOCK:
 			return "That was a tap. Hold it a little before the ball arrives."
 		if T.K.BLOCK in l.kind and e.kind == T.K.VOLLEY:
 			return "That was a volley. Only a short tap for this one."
 		if e.kind == T.K.BLOCK:
 			return "That was only a tap. Hold %s earlier." % _key(l.key)
-		var also := "%s + " % _key("touch") if T.K.DROP in l.kind else ""
+		var also := "%s + " % _key("touch") if l.has("touch") else ""
 		return "That was a %s. Try it with %s%s." % [T.K_NAME[e.kind].to_lower(), also, _key(l.key)]
 	if l.get("wall", false) and not e.wall:
 		return "Too soon. Let it reach the glass first."
@@ -427,11 +448,8 @@ func _miss(why: String) -> void:
 
 ## Let the ball finish its flight before the next one: smashes are fun to watch.
 func _later() -> void:
-	phase = "watch"
-	var at0 := at
-	get_tree().create_timer(1.1, false).timeout.connect(func() -> void:
-		if phase == "watch" and at == at0:
-			_phase("after"))
+	_phase("watch")
+	_down = 0
 
 func _draw_text(l: Dictionary) -> void:
 	_head.text = "TUTORIAL   %d / %d" % [at + 1, LESSONS.size()]

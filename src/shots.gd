@@ -1387,9 +1387,12 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if l.has("zone"):
 		var z: Vector3 = l.zone[mini(t.n, 1)]
 		aim = Vector2(z.x / (T.HALF_W * 0.93), 0.7)
+	if l.get("bot", false):
+		return Bot.think(m, 0, 1.0)
 	var btn: int = {"flat": Inp.FLAT, "top": Inp.TOP, "slice": Inp.SLICE, "lob": Inp.LOB}[l.key]
-	if T.K.DROP in l.kind:
+	if l.has("touch"):
 		btn |= Inp.TOUCH
+	aim = l.get("aim", aim)
 	if l.has("foot"):
 		var to := t.spot - q.p
 		if t.phase == "live" and t.hit.is_empty():
@@ -1400,7 +1403,12 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	var mv := Vector2.ZERO
 	var hold := 3 if T.K.BLOCK in l.kind and l.t == "BLOCK" else 34
 	if T.K.SAVE in l.kind:
-		var d: Vector3 = st.run[0] - q.p
+		var go: Vector3 = st.run[0]
+		if st.run.size() == 1 and m.exited > 0:
+			var c: Array = app.view.chase_spot(m, 0)
+			go = c[1] if c[0] >= 0 else go
+		go.x = absf(go.x) * (1.0 if t._feed_of(l).to.x > 0.0 else -1.0)
+		var d := go - q.p
 		mv = Vector2(d.x, d.z) * 4.0
 		if d.length() < 0.25 and st.run.size() > 1:
 			st.run.pop_front()
@@ -1515,6 +1523,94 @@ func place() -> void:
 		await _till(func() -> bool: return not t.hit.is_empty() or t.phase != "live", 300)
 		_want(not t.hit.is_empty() and t.hit.over, "and it can be smashed from there: %s" % [t._say.text])
 		if at.x < 0: await snap("place_hit")
+
+## Only these lessons, picked from the list: shot drill, or shot drill_saves.
+func drill(names := ["RULO", "READ THE FENCE", "DROP SHOT", "CHIQUITA"]) -> void:
+	_game()
+	app.menu.show_page("main")
+	await _frames(5)
+	for nm: String in names:
+		var i := 0
+		while Tutor.LESSONS[i].t != nm: i += 1
+		app.menu.tutorial.emit(i)
+		await _frames(5)
+		var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
+		var m := t.m
+		var st := {"run": []}
+		Net.local_input = func() -> int: return t._input_now() if t.phase == "home" else _pupil(t, m, st)
+		if t.phase == "place":
+			t._phase("home")
+		var way := [Vector3(4.5, 0, 1.0), Vector3(5.6, 0, 1.0), Vector3(6.4, 0, 0.5)]
+		st.run = way.duplicate()
+		var shot := false
+		var says := []
+		for k in 60 * 60:
+			await get_tree().process_frame
+			if t.phase == "home":
+				st.run = way.duplicate()
+			if t._say.text != "" and (says.is_empty() or says[-1] != t._say.text): says.append(t._say.text)
+			if not shot and not t.hit.is_empty():
+				shot = true
+				await snap("drill_%d" % (i + 1))
+			if t.n >= int(Tutor.LESSONS[i].n): break
+		_want(t.n >= int(Tutor.LESSONS[i].n), "%s: %d good, %s" % [nm, t.n, says])
+
+func drill_saves() -> void:
+	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF"])
+
+func lab() -> void:
+	Lab.file = "res://build/lab_test.cfg"      # not the player's own
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Lab.file))
+	_game()
+	app.menu.show_page("main")
+	await _frames(20)
+	await snap("menu_main")
+	app.menu.show_page("lessons")
+	await _frames(20)
+	await snap("lessons")
+	app.menu.show_page("main")
+	await _frames(20)
+	await _click("Shot lab")
+	await _frames(20)
+	var l: Lab = app.find_children("*", "Lab", true, false)[0]
+	l.placed = true
+	T.tune.kick_h0 = 2.0
+	for q: float in [0.5, 0.66, 0.8, 1.0]:
+		l._quality = q
+		l.fire()
+		await _frames(30)
+		print("    kick: ", l._say.text)
+		if q == 0.66: await snap("lab")
+		await _till(func() -> bool: return l.phase == "home", 700)
+		_want(l.phase == "home", "the next ball comes")
+	T.tune.kick_h0 = T.TUNE.kick_h0[1]
+	l._open(1)
+	for q: float in [0.0, 0.5, 1.0]:
+		l._quality = q
+		l.fire()
+		await _frames(30)
+		print("    lob: ", l._say.text)
+		await _till(func() -> bool: return l.phase == "home", 700)
+	await snap("lab_lob")
+	# a real mouse on the panel: it moves the slider and never swings the racket
+	await _till(func() -> bool: return l.phase == "live", 400)
+	var s: HSlider = l._box.find_children("*", "HSlider", true, false)[0]
+	var was: float = T.tune.lob_t0
+	for b: Button in l._box.find_children("*", "Button", true, false):
+		_want(b.focus_mode == Control.FOCUS_NONE, "no focus on " + b.text)
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = get_viewport().get_screen_transform() * (s.global_position + s.size * Vector2(0.2, 0.5))
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await _frames(4)
+	_want(T.tune.lob_t0 != was, "the slider moved: %.2f to %.2f" % [was, T.tune.lob_t0])
+	T.tune.lob_t0 = 2.9
+	Net.leave()
+	await _frames(5)
+	_want(T.tune == T.defaults(), "nothing leaks out of the lab")
 
 ## Every trail colour on a ball coming in, by day and by night.
 func trails() -> void:

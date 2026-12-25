@@ -3,6 +3,7 @@ class_name Menu extends Control
 
 signal quit_game
 signal options_changed
+signal lab
 signal tutorial(lesson: int)      # -1: all of them in order
 var teaching := false             # a tutorial is running behind the menu
 var lesson := -1                  # the one being practised, for "keep going" and "next"
@@ -12,13 +13,13 @@ const HOW := [
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Stand one step beside the ball. From a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading slows you down: arrive first, load second."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. E or A is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
+	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. E or A is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Aim it wide for a rulo into the fence. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
-	["Defend", "Lob to win the net back: on time it dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita at their feet, touch + slice is a drop shot."],
+	["Defend", "Lob to win the net back: on time it dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const TRAILS := [["White", "plain", "A normal ball"], ["Red", "dies", "Slice, bandeja, drop: falls straight off the glass"], ["Purple", "vibora", "Vibora: jumps off the glass, sideways"], ["Blue", "lob", "Lob: high bounce, stays near the glass"], ["Orange", "smash", "Smash: fast and low"], ["Green", "kick", "Kick smash: jumps high"]]
+const TRAILS := [["White", "plain", "A normal ball"], ["Red", "dies", "Slice, bandeja, drop: falls straight off the glass"], ["Purple", "vibora", "Vibora: jumps off the glass, sideways"], ["Blue", "lob", "Lob: high bounce, stays near the glass"], ["Orange", "smash", "Smash, rulo: fast and low"], ["Green", "kick", "Kick smash: jumps high"]]
 const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
 
 var page := ""
@@ -188,6 +189,9 @@ func _main() -> void:
 		_save_name()
 		lesson = -1
 		show_page("lessons"), UI.LEMON))
+	v.add_child(UI.btn("Shot lab", func() -> void:
+		_save_name()
+		lab.emit(), UI.LEMON))
 	v.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON))
 	v.add_child(UI.btn("Settings", show_page.bind("settings"), UI.LEMON))
 	v.add_child(UI.btn("Leave", func() -> void: quit_game.emit(), UI.CORAL))

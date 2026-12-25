@@ -38,6 +38,8 @@ Settings has the graphics presets, time of day, camera, separate volumes for mus
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
 - **Faces**: Simple (two dots and a line), With cheeks (the same, rosy, and it laughs with an open mouth) or None. The crowd is always simple, or none.
 
+**Shot lab** in the main menu has sliders for the kick smash and the lob, a machine that hits one of any quality, and "Copy numbers" to share what you found. Changes stay in the lab.
+
 ## How it works
 
 Nothing is random. The same timing, feet and aim always give the same shot.
@@ -57,14 +59,15 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 |---|---|
 | Drive, slice, lob | The flat, slice and lob buttons from the back |
 | Volley | Any shot button before the ball bounces |
-| Chiquita | Touch + kick smash button: slow, at the feet of the net players |
+| Chiquita | Touch + kick smash button: slow, at the feet of the net players. A good one has to be lifted by whoever volleys it |
 | Drop shot | Touch + slice |
 | Off the glass | Let it bounce and come off the wall, then play it. The ring already knows about the wall |
 | Bajada | Hit a high ball coming off your back glass |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
 | Vibora | The same with a full charge: side spin that bites on the glass |
 | Smash | Flat on a high ball: the fastest shot, low off the glass |
-| Kick smash | The kick smash button on a high ball: slower, jumps much higher. Loaded and on time it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
+| Kick smash | The kick smash button on a high ball: slower, jumps much higher. Its quality is shown in percent: from 65% it comes back over the net, a gift just above that and only reachable right at the net near 85%. From 86% it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
+| Rulo | A kick smash aimed wide at the side fence. Off the wire the ball goes where nobody expects, the harder the wilder, and about once in twelve it just drops. Needs 75%: less ends in the net or the wire |
 | Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. The white line shows what is under the ball, the yellow one where it goes, the green circle where to stand. Flat drives it, slice is softer, lob goes high over the fence. From close to the net on their half you can aim right at the net and drive it in there, but only a perfect hit works; anything else sits up for them |
 
 At 40-40 the next point wins the game. The receivers can change sides with the lob button.

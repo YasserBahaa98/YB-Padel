@@ -25,22 +25,28 @@ static func _fly(p: Vector3, v: Vector3, s: Vector3, tf: float) -> Array:
 
 ## Would this ball, left alone, bounce over there and come back over the net or leave over the walls?
 static func escapes(p: Vector3, v: Vector3, s: Vector3, kick: float) -> bool:
+	return back(p, v, s, kick) > 0.0
+
+const OUT := 99.0
+
+## How high it comes back over the net after one bounce over there: 0 if it does not, OUT if it leaves over the walls.
+static func back(p: Vector3, v: Vector3, s: Vector3, kick: float) -> float:
 	var b := Ball.new()
 	b.p = p; b.v = v; b.s = s; b.kick = kick
 	var bn := 0
 	for i in 360 * T.SUB:
 		var e := b.step(T.DT / T.SUB)         # the same steps as the match, or it would judge another bounce
 		if e == Ball.EXIT:
-			return bn == 1 and absf(b.p.z) > T.DOOR      # rolling out of the open doorway is anybody's shot
+			return OUT if bn == 1 and absf(b.p.z) > T.DOOR else 0.0      # rolling out of the open doorway is anybody's shot
 		if e == Ball.NET:
-			return false
+			return 0.0
 		if e == Ball.FLOOR:
 			bn += 1
 			if bn == 2:
-				return false
+				return 0.0
 		if bn == 1 and b.p.z * p.z > 0.0:
-			return true
-	return false
+			return maxf(b.p.y, 0.1)
+	return 0.0
 
 static func solve(p: Vector3, target: Vector3, top: float, side: float, pace: float, clearance: float, air := 99.0) -> Array:
 	var d := target - p

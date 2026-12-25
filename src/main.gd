@@ -70,6 +70,13 @@ func build() -> void:
 		_tutor.done.connect(func() -> void:
 			Net.leave()
 			menu.show_page("main")))
+	menu.lab.connect(func() -> void:
+		menu.show_page("")
+		Net.solo(true)
+		Net.start_match()
+		_tutor = Lab.new(view, hud)
+		layer.add_child(_tutor)
+		layer.move_child(_tutor, hud.get_index() + 1))
 	Net.local_input = view.controls.sample
 	Net.started.connect(_started)
 	Net.ended.connect(_ended)

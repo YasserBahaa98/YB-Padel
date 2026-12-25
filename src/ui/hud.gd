@@ -157,7 +157,11 @@ func toast(s: String) -> void:
 	_toast.text = s
 	_toast_t = 5.0
 
+var quiet := false            # the shot lab: its sliders are where the big words go
+
 func call_out(text: String, sub: String, col: Color) -> void:
+	if quiet:
+		return
 	_call.text = text
 	_sub.text = sub
 	_sub.visible = sub != ""
@@ -290,7 +294,7 @@ func _hint_text(m: MatchSim, s: int) -> String:
 
 ## Keyboard, gamepad, what it does, and the trail it leaves (MatchView.TRAIL), so this window is the colour key too.
 const SHOTS := [["Left click", "X", "Flat", "plain"], ["   high ball", "   high ball", "Smash", "smash"], ["Right click", "B", "Slice, drops off the glass", "dies"], ["   high ball", "   high ball", "Bandeja, drops too", "dies"],
-	["   held long", "   held long", "Vibora, jumps off sideways", "vibora"], ["E, high ball", "A, high ball", "Kick smash", "kick"], ["Space", "Y", "Lob", "lob"], ["Q + E", "LB + A", "Chiquita, to their feet", "plain"],
+	["   held long", "   held long", "Vibora, jumps off sideways", "vibora"], ["E, high ball", "A, high ball", "Kick smash", "kick"], ["   aimed wide", "   aimed wide", "Rulo, into the fence", "smash"], ["Space", "Y", "Lob", "lob"], ["Q + E", "LB + A", "Chiquita, to their feet", "plain"],
 	["Q + right click", "LB + B", "Drop shot", "dies"], ["Tap at the net", "Tap at the net", "Block", "plain"], ["Shift", "RB", "Dash", ""], ["C", "R3", "Camera", ""]]
 
 const PT := ["0", "15", "30", "40"]

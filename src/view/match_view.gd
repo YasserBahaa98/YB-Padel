@@ -553,9 +553,14 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * 5.0, 0.35, 4.75), clampf(a.y * T.HALF_L, 4.2, 6.6))
 		elif q.b & Inp.LOB and q.st == Pl.CHARGE:
-			tgt.y = lerpf(T.SHOT[T.K.LOB][5], T.SHOT[T.K.LOB][6], 0.75 + 0.25 * q.charge)      # where a clean one lands
+			tgt.y = lerpf(T.tune.lob_d0, T.tune.lob_d1, 0.75 + 0.25 * q.charge)      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
+		elif q.b == Inp.TOP and q.st == Pl.CHARGE and _smash:                       # wide enough for a rulo: the marker jumps to the fence
+			var rd := MatchSim.rulo_depth(m.path_at(m.smash_spot(s)[0]), side, a)
+			if rd > 0.0:
+				kill = true
+				tgt = Vector2(signf(a.x) * T.RULO_X, rd)
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
 		var c := q.charge if q.st == Pl.CHARGE else 0.0
@@ -657,7 +662,7 @@ func _place(dt: float) -> void:
 
 static func family(k: int, b := 0) -> String:
 	if k == T.K.KICK: return "kick"                                  # jumps high and comes back
-	if k in [T.K.SMASH, T.K.BAJADA]: return "smash"                  # fast and low
+	if k in [T.K.SMASH, T.K.BAJADA, T.K.RULO]: return "smash"        # fast and low
 	if k == T.K.VIBORA: return "vibora"                              # skids sideways, strong off the glass
 	if k == T.K.LOB or k == T.K.SAVE and b & Inp.LOB: return "lob"
 	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP] or k == T.K.SAVE and b & Inp.SLICE: return "dies"      # drops straight off the glass
@@ -743,7 +748,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	var z := MatchSim.zs(MatchSim.team(i))
 	var fam := family(k, e.get("btn", 0))
 	var pitch := 0.62 if rp else 1.0
-	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA] and e.charge > 0.3
+	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO] and e.charge > 0.3
 	Sfx.at("hit_hard" if pw > 0.52 or heavy else ("hit_mid" if pw > 0.2 else "hit_soft"), p, lerpf(-5.0, 4.0, pw), pitch * lerpf(1.08, 0.92, pw))
 	if e.perfect:
 		Sfx.at("perfect", p, 0.0 if mine else -8.0, pitch)
@@ -792,13 +797,15 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
 		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
 			tx += "  · too hot for a tap"
+		if e.get("dig", 0.0) > 0.4:
+			tx += "  · at your feet"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
 		popped.emit(tx, beside, c, 40 if e.perfect else 32)
-		popped.emit(T.K_NAME[k] + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
+		popped.emit(T.K_NAME[k] + ("  %d%%" % roundi(e.grade * 100.0) if k in [T.K.KICK, T.K.RULO] else "") + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
 		if controls.pad:
 			for j in Input.get_connected_joypads():
 				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)
-	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA]:
+	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO]:
 		popped.emit(T.K_NAME[k], p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
 	if k == T.K.SAVE:
 		arena.cheer(1.0)

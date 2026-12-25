@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 6
+const VERSION := 7
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -516,6 +516,7 @@ func start_match() -> void:
 	_make_roll()
 
 func _make_roll() -> void:
+	T.tune = T.defaults()          # what the shot lab changed stays in the lab: everybody plays by the same numbers
 	var m := MatchSim.new(cfg.duel, cfg.games, cfg.sets)
 	m.traj = gen * 97
 	roll = Roll.new(m, mode != "client", seats.find(my_id), seats.map(func(x: int) -> bool: return x == -1))

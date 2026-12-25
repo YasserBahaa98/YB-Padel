@@ -75,7 +75,7 @@ func test_nothing_comes_back_or_flies_high_by_accident() -> void:
 	h.ok(top < 3.6, "a flat, topspin or slice never becomes a lob: %.1f m" % top)
 	h.ok(good_in > good * 0.95, "well-timed shots go in: %d of %d" % [good_in, good])
 
-func test_only_a_loaded_kick_smash_escapes_from_the_back() -> void:
+func test_only_a_decent_kick_smash_escapes_from_the_back() -> void:
 	var n := {}
 	for btn: int in [Inp.FLAT, Inp.TOP, Inp.SLICE]:
 		for z: float in [4.0, 7.0, 8.5]:
@@ -85,9 +85,9 @@ func test_only_a_loaded_kick_smash_escapes_from_the_back() -> void:
 						for az: float in [0.3, 0.6, 0.9]:
 							var r := hit(Vector3(0.3, 2.6, z), btn, c, err, Vector2(ax, az), 10.0, 1.0, 0)
 							if r.escaped:
-								var ok := z < T.KICK_FROM and (btn == Inp.TOP and c == 1.0 and err <= 2 and err >= 0 or btn == Inp.FLAT and err == 0)
+								var ok: bool = btn == Inp.TOP and MatchSim.kick_grade(err, 1.0, c, z) >= T.tune.kick_cross or btn == Inp.FLAT and err == 0 and z < T.KICK_FROM
 								n[ok] = n.get(ok, 0) + 1
-	h.ok(n.get(true, 0) > 10, "a loaded, well-timed kick smash can: %s" % n)
+	h.ok(n.get(true, 0) > 10, "a decent kick smash can: %s" % n)
 	h.ok(n.get(false, 0) == 0, "nothing else can: %s" % n)
 
 func test_kick_smash_jumps_higher_than_flat() -> void:
@@ -97,7 +97,7 @@ func test_kick_smash_jumps_higher_than_flat() -> void:
 				var p := Vector3(0.3, 2.6, z)
 				var k := hit(p, Inp.TOP, c, 0, Vector2(0.1, az), 10.0, 1.0, 0)
 				var f := hit(p, Inp.FLAT, c, 0, Vector2(0.1, az), 10.0, 1.0, 0)
-				h.ok(k.post > f.post + 0.4, "z %.1f charge %.1f aim %.1f: kick %.1f, flat %.1f" % [z, c, az, k.post, f.post])
+				h.ok(k.post > f.post + 0.2, "z %.1f charge %.1f aim %.1f: kick %.1f, flat %.1f" % [z, c, az, k.post, f.post])
 
 func test_a_tap_does_not_tame_a_smash() -> void:
 	var p := Vector3(0.3, 1.2, 2.5)

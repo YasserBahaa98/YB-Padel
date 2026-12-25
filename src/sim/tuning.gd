@@ -73,15 +73,15 @@ const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
 const ERR_DEPTH := 3.6             # m long/short at worst timing
 const ERR_NET := 0.75              # m of net clearance lost when late
 
-enum K { SERVE, FLAT, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA }
-const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA"]
+enum K { SERVE, FLAT, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA, RULO }
+const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA", "RULO"]
 
 # pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
 const SHOT := {
 	K.SERVE:    [13.0, 19.0,  -3.0,  2.0, 0.22, 4.2, 6.6, 0.0, 0.7],
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
-	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # depth: a bad one, a clean one
+	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # the rest is in TUNE
 	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
 	K.VOLLEY:   [14.0, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
@@ -91,19 +91,51 @@ const SHOT := {
 	K.BANDEJA:  [12.0, 15.0,  -5.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
 	K.VIBORA:   [16.0, 22.0,   1.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
+	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
-const LOB_AIR := [2.15, 1.3]      # flight of a lob in seconds: a bad one hangs there to be smashed, a loaded clean one is gone
-const LOB_TOP := 45              # and dives behind them: spin enough to drop far steeper than a plain ball
+## The numbers of the kick smash and the lob. The shot lab changes them live; everywhere else they are these defaults.
+## name: [what the slider says, value, from, to]
+const TUNE := {
+	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],
+	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
+	"kick_time": ["Quality lost per tick off", 0.10, 0.02, 0.25],
+	"kick_tap": ["Quality with no charge", 0.6, 0.2, 1.0],
+	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
+	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
+	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
+	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
+	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
+	"lob_t0": ["Flight of a bad one, s", 2.15, 1.0, 3.0],
+	"lob_t1": ["Flight of a clean one, s", 1.3, 0.9, 2.5],
+	"lob_top": ["Dive (topspin)", 45.0, 0.0, 60.0],
+	"lob_d0": ["Depth of a bad one, m", 6.4, 3.0, 9.0],
+	"lob_d1": ["Depth of a clean one, m", 9.0, 5.0, 9.6],
+	"lob_up": ["Jump off the floor, m/s", 6.6, 2.0, 10.0],
+	"lob_on": ["Speed kept forward", 0.34, 0.0, 1.0],
+}
+static var tune := defaults()
+
+static func defaults() -> Dictionary:
+	var d := {}
+	for k: String in TUNE:
+		d[k] = TUNE[k][1]
+	return d
+
+const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence
+const RULO_GOOD := 0.75            # quality it takes; anything less finds the net, or the fence without a bounce
+const RULO_X := 4.2                # where it bounces, just in front of the fence
+const FENCE_DEAD := 0.085          # chance that the fence swallows the ball, about 1 in 12
+const FENCE_WILD := [5.0, 17.0]    # m/s straight into the fence: from here it is lively, from there all it can be
+const DIG := [1.05, 0.6]           # a good chiquita taken in the air below this height has to be lifted, at the second one fully
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
-const LOB_UP := 6.6
-const LOB_ON := 0.34
+
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
-const KICK_FROM := 5.2             # m from the net: from further back no smash leaves the court or comes home
+const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home, and a kick smash loses quality
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it
-const BRING_BACK := 0.8            # charge a kick smash needs to come back over the net off their glass
+
 
 # --- match flow (ticks) ---
 const RESET_T := 80
