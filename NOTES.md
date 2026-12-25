@@ -23,7 +23,10 @@
 - **Courts are one shader.** `Arena.TURF` holds the carpet colours and `sandy` turns the sand and worn patches off. Also local to each player, so it never touches the match.
 - **The process ends itself after a WebRTC session.** The library deadlocks when Windows unloads it and leaves a ghost process, so `Net._exit_tree` closes the room and kills its own process. Settings are saved on every change, so nothing is lost.
 - **The lobby page rebuilds only when seats or rules change.** Names and pings update in place, otherwise typing and gamepad focus would be interrupted every two seconds.
-- **High drops screen-space reflections and uses half-resolution GI and soft-low shadows**, which took it from 151 to about 187 fps with no visible loss.
+- **High has no screen-space reflections and no SDFGI, and uses soft-low shadows.** The reflection probe already overrode SDFGI on the roof, and it froze a frame at every replay cut. No visible loss.
+- **Everything is drawn once behind the title page** (`_warm_up` in `main.gd`, `Fx.warm_up`), so shaders compile there and not in the first rally. A new effect or material has to be added there.
+- **Point calls wait for the host.** Clients keep "point", "game" and similar calls in `Roll._wait` until the host's match reaches them, because a late save can still undo them.
+- **A short network break is not a goodbye.** Guests get 12 s to get back into the room, and the Worker keeps a room whose host's socket died without closing. Changing `worker/` needs `npx wrangler deploy`.
 
 ## Measured (RTX 4060, 1080p)
 

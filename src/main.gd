@@ -8,6 +8,8 @@ var hud: Hud
 var menu: Menu
 var _stage: Array[Fruit] = []        # fruits posing behind the menus
 var _stage_key := ""
+var _keep: Array = []                # models and skins of all fruits, so that no match waits for the disk
+var _warm := -1                      # preset whose shaders are compiled
 var _cam: Camera3D
 var _t := 0.0
 var _carded := false
@@ -48,17 +50,48 @@ func build() -> void:
 	menu.quit_game.connect(func() -> void: get_tree().quit())
 	menu.options_changed.connect(func() -> void:
 		Opt.apply(get_window())
-		arena.set_quality(Opt.quality))
+		arena.set_quality(Opt.quality)
+		if _warm != Opt.quality and view.roll == null:
+			_warm_up())
 	Net.local_input = view.controls.sample
 	Net.started.connect(_started)
 	Net.ended.connect(_ended)
 	Net.closed.connect(func(_r: String) -> void: _ended())
 	Net.changed.connect(func() -> void: view.roster())
 	Net.note.connect(hud.toast)
+	_warm_up()
+
+## Load every fruit and draw it, the effects and a name tag for a few frames, too small to see. That compiles all the
+## shaders a match needs behind the title page. Otherwise the first match, hit and smash each freeze on a new PC.
+func _warm_up() -> void:
+	_warm = Opt.quality
+	var all: Array[Node] = []
+	for i in Looks.CHARS.size():
+		if _keep.size() == i:
+			_keep.append([load("res://assets/models/char_%s.glb" % Looks.CHARS[i].id), Looks.skin(Looks.CHARS[i].id)])
+		all.append(Fruit.make(i))
+		view.add_child(all[-1])
+	view.tags[0].text = "▼"
+	view.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0.62, 1.0, 4.7))      # inside the fruit on the title page: particles ignore the scale
+	view.show()
+	view.fx.warm_up()
+	var smash := ColorRect.new()
+	smash.material = hud._impact.material
+	smash.size = Vector2.ONE
+	hud.get_parent().add_child(smash)
+	all.append(smash)
+	for i in 3:                           # particles only show from the second frame on
+		await RenderingServer.frame_post_draw
+	for f in all:
+		f.queue_free()
+	view.transform = Transform3D.IDENTITY
+	if view.roll == null:
+		view.hide()
 
 func _started() -> void:
 	_carded = false
 	view.finish()
+	view.transform = Transform3D.IDENTITY      # in case the warm-up is still on
 	view.begin(Net.roll)
 	hud.reset()
 	menu.show_page("")

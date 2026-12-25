@@ -60,7 +60,6 @@ static func graphics(w: Viewport, q: int) -> void:
 	w.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	w.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q == 0 else Viewport.SCALING_3D_MODE_BILINEAR
 	w.scaling_3d_scale = 0.67 if q == 0 else 1.0
-	RenderingServer.gi_set_use_half_resolution(true)
 	w.positional_shadow_atlas_size = [1024, 2048, 4096][q]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][q])

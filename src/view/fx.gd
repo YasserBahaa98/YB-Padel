@@ -201,6 +201,14 @@ func mark(at: Vector3, strong: float) -> void:
 	m.set_meta("life", 5.0)
 	(m.material_override as ShaderMaterial).set_shader_parameter("col", Color(0.92, 0.85, 0.62, 0.55) if Opt.court == 0 else Color(0.85, 0.92, 1.0, 0.20))      # pressed pile, no sand
 
+## One of everything, so that its shader is compiled before the first rally. The ring ignores scale, so it is made clear.
+func warm_up() -> void:
+	(ring.material_override as ShaderMaterial).set_shader_parameter("amount", 0.0)
+	for n: String in _pools:
+		burst(n, global_position)
+	for i in 3:
+		draw_trail(global_position + Vector3(0, 0, i * 0.1), 0.0, Vector3.UP)
+
 func reset_trail() -> void:
 	_pts.clear()
 

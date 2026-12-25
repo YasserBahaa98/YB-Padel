@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c68ubna8t0kdi"
-path="res://.godot/imported/dragon_orm.png-ebb31a153809860d5ed6d6c5a950c797.ctex"
+path.bptc="res://.godot/imported/dragon_orm.png-ebb31a153809860d5ed6d6c5a950c797.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/dragon_orm.png"
-dest_files=["res://.godot/imported/dragon_orm.png-ebb31a153809860d5ed6d6c5a950c797.ctex"]
+dest_files=["res://.godot/imported/dragon_orm.png-ebb31a153809860d5ed6d6c5a950c797.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

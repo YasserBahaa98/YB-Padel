@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjf52vlwulej4"
-path="res://.godot/imported/lemon_albedo.png-60c5c5c4aa16a6e79274d4a731d5f04a.ctex"
+path.bptc="res://.godot/imported/lemon_albedo.png-60c5c5c4aa16a6e79274d4a731d5f04a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/lemon_albedo.png"
-dest_files=["res://.godot/imported/lemon_albedo.png-60c5c5c4aa16a6e79274d4a731d5f04a.ctex"]
+dest_files=["res://.godot/imported/lemon_albedo.png-60c5c5c4aa16a6e79274d4a731d5f04a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -24,3 +24,8 @@ common/physics_ticks_per_second=60
 
 Net="*res://src/net/net.gd"
 Sfx="*res://src/sfx.gd"
+
+[rendering]
+
+environment/glow/upscale_mode=0
+reflections/reflection_atlas/reflection_count=1

@@ -200,7 +200,7 @@ func hide_back(side: int) -> void:
 func _venue() -> void:
 	var v: Node3D = load("res://assets/models/venue.glb").instantiate()
 	add_child(v)
-	_swap(v, {})
+	_swap(v, {"concrete": Looks.solid(Color(0.19, 0.175, 0.16), 0.9)})     # darker than modelled: the parapet stands outside the probe, in plain sky light
 	var sign_ := Label3D.new()
 	sign_.text = "THE JUICY CLUB"
 	sign_.font = font(700, 75)
@@ -344,6 +344,7 @@ func set_time(t: String) -> void:
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 
 ## 0 low, 1 medium, 2 high
+## No SDFGI: the reflection probe overrides its light everywhere on the roof, and it froze a frame at every replay cut.
 func set_quality(q: int) -> void:
 	_q = q
 	_we.camera_attributes = _dof if _beauty and q >= 2 else null
@@ -353,13 +354,6 @@ func set_quality(q: int) -> void:
 	_turf.set_shader_parameter("sandy", 1.0 if Opt.court == 0 else 0.0)
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	env.ssao_enabled = q >= 1
-	env.sdfgi_enabled = q >= 2
-	env.sdfgi_cascades = 4
-	env.sdfgi_min_cell_size = 0.25
-	env.sdfgi_use_occlusion = false
-	env.sdfgi_energy = 0.9
-	env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
-
 	env.volumetric_fog_enabled = q >= 2
 	env.volumetric_fog_density = 0.0035
 	env.volumetric_fog_length = 48.0

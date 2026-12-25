@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jqk11g124our"
-path="res://.godot/imported/banana_albedo.png-d83a699b245fb7efa5ea750042a1312b.ctex"
+path.bptc="res://.godot/imported/banana_albedo.png-d83a699b245fb7efa5ea750042a1312b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/banana_albedo.png"
-dest_files=["res://.godot/imported/banana_albedo.png-d83a699b245fb7efa5ea750042a1312b.ctex"]
+dest_files=["res://.godot/imported/banana_albedo.png-d83a699b245fb7efa5ea750042a1312b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

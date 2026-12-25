@@ -1,15 +1,26 @@
 extends Node3D
-## Frame-rate benchmark: a bot match through the real match view at 1080p.  -- bench [0|1|2] [seconds] [env_property=0 ...]
+## Frame-rate benchmark at 1080p: title page, then a bot match through the real match view.
+##   -- bench [0|1|2] [seconds] [what.property=value ...] [ab]
 ## seconds = 0 plays one whole match instead, saves user://demo.png and prints the final score.
+## what = env, sun, floods, probe, crowd, win, rs (see _rs) or part of a node's name in the arena.
+## With "ab" the overrides go on and off every half second and the two GPU times are printed side by side, so other
+## programs on the same GPU slow both down alike.
 
-var t := 0.0
+const TITLE := 3.0                   # seconds on the title page before the match
+var t := -TITLE
 var ms: Array[float] = []
+var gpu: Array[float] = []
 var secs := 25.0
 var q := 2
-var gpu := 0.0
 var cpu := 0.0
 var app: Node3D
 var last := 0
+var pipes := 0
+var over: Array = []                 # [object, property, normal value, bench value]
+var ab := false
+var on := false
+var skip := 0
+var side: Array = [[], []]
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -25,46 +36,108 @@ func _ready() -> void:
 	Sfx.volumes(0, 0, 0)
 	app = get_parent()
 	app.build()
+	app.menu.show_page("main")
 	for kv: String in a.slice(3):
+		if kv == "ab":
+			ab = true
+			continue
 		var p := kv.split("=")
-		if p[0] == "msaa": get_window().msaa_3d = int(p[1]) as Viewport.MSAA
-		elif p[0] == "halfgi": RenderingServer.gi_set_use_half_resolution(true)
-		elif p[0] == "dirsoft": RenderingServer.directional_soft_shadow_filter_set_quality(int(p[1]) as RenderingServer.ShadowQuality)
-		elif p[0] == "floods":
-			for l: SpotLight3D in app.arena.floods: l.shadow_enabled = false
-		elif p[0] == "hide":
-			for m: Node in app.arena.find_children("*" + p[1] + "*", "GeometryInstance3D", true, false): m.visible = false
-		elif p[0] == "crowdshadow":
-			for m: MultiMeshInstance3D in app.arena._crowd: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else: app.arena.env.set(p[0], float(p[1]) if "." in p[1] else int(p[1]) != 0)
+		var w := p[0].split(".")
+		for o: Object in _find(w[0]):
+			over.append([o, w[1], _rs(w[1], null) if w[0] == "rs" else o.get(w[1]), str_to_var(p[1])])
+	if not ab:
+		_swap(true)
 	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
-	Net.solo(false)
-	if secs == 0.0:
-		Net.cfg.games = 1
-	Net.start_match()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	last = Time.get_ticks_usec()
+	await RenderingServer.frame_post_draw
+	print("LOAD first frame %d ms after the start" % Time.get_ticks_msec())
+
+func _find(w: String) -> Array:
+	var ar: Arena = app.arena
+	match w:
+		"env": return [ar.env]
+		"sun": return [ar.sun]
+		"floods": return ar.floods
+		"probe": return [ar._probe]
+		"crowd": return ar._crowd
+		"win": return [get_window()]
+		"rs": return [self]
+	return ar.find_children("*" + w + "*", "GeometryInstance3D", true, false)
+
+## Renderer-wide settings have no getter, so the normal value is read back from the preset: null asks for it.
+func _rs(k: String, v: Variant) -> Variant:
+	match k:
+		"dir_atlas":
+			if v == null: return [2048, 3072, 4096][q]
+			RenderingServer.directional_shadow_atlas_set_size(v, true)
+		"dir_soft":
+			if v == null: return [1, 2, 2][q]
+			RenderingServer.directional_soft_shadow_filter_set_quality(v)
+		"pos_soft":
+			if v == null: return [0, 2, 2][q]
+			RenderingServer.positional_soft_shadow_filter_set_quality(v)
+		"glow_bicubic":
+			if v == null: return true
+			RenderingServer.environment_glow_set_use_bicubic_upscale(v)
+		"ssao":
+			if v == null: return 2
+			RenderingServer.environment_set_ssao_quality(v, true, 0.5, 2, 50.0, 300.0)
+	return v
+
+func _swap(v: bool) -> void:
+	on = v
+	for e: Array in over:
+		if e[0] == self: _rs(e[1], e[3] if v else e[2])
+		else: e[0].set(e[1], e[3] if v else e[2])
 
 func _process(dt: float) -> void:
-	t += dt
 	var now := Time.get_ticks_usec()
-	if t > 5.0:
-		ms.append((now - last) / 1000.0)
-		gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid())
-		if now - last > 25000:
-			print("HITCH %.0f ms at %.1f s, tick %d ph %d replay %s" % [(now - last) / 1000.0, t, Net.roll.sim.tick, Net.roll.sim.ph, app.view.in_replay])
+	var took := (now - last) / 1000.0
 	last = now
+	var n := 0
+	for k in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += int(Performance.get_monitor(k))
+	if took > 25.0:
+		print("HITCH %.0f ms at %.1f s, %s, %d pipelines compiled" % [took, t, "tick %d ph %d replay %s" % [Net.roll.sim.tick, Net.roll.sim.ph, app.view.in_replay] if Net.roll else "title page", n - pipes])
+	pipes = n
+	if t < 0.0 and t + dt >= 0.0:
+		Net.solo(false)
+		if secs == 0.0:
+			Net.cfg.games = 1
+		Net.start_match()
+	t += dt
+	if t > 5.0:
+		var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		ms.append(took)
+		gpu.append(g)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid())
+		if ab:
+			if on != (int(t * 2.0) % 2 == 1):
+				_swap(not on)
+				skip = 12                  # frames until the measured time is the new setting's
+			elif skip > 0: skip -= 1
+			else: side[int(on)].append(g)
 	if secs == 0.0:
-		if t > 20.0 and t - dt <= 20.0:
-			get_viewport().get_texture().get_image().save_png("user://demo.png")
 		if (Net.roll == null or Net.roll.sim.ph != MatchSim.Ph.OVER) and t < 600.0:
 			return
 		print("MATCH ", "finished" if t < 600.0 else "STUCK", " games ", Net.roll.sim.games if Net.roll else [], " after %.0f s" % t)
 	if t > secs + 5.0:
+		set_process(false)
 		var s := 0.0
 		for x in ms: s += x
+		var g := 0.0
+		for x in gpu: g += x
 		ms.sort()
-		print("BENCH quality=%d %dx%d frames=%d avg=%.1f fps  1%%low=%.1f fps  worst=%.1f ms  gpu=%.2f ms  render_cpu=%.2f ms  draws=%d  tris=%d  dev=%s" % [q, get_window().size.x, get_window().size.y, ms.size(),
-			1000.0 * ms.size() / s, 1000.0 / ms[int(ms.size() * 0.99)], ms[-1], gpu / ms.size(), cpu / ms.size(),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_video_adapter_name()])
+		gpu.sort()
+		print("BENCH quality=%d %dx%d frames=%d avg=%.1f fps  1%%low=%.1f fps  worst=%.1f ms  gpu=%.2f ms (median %.2f, best tenth %.2f)  render_cpu=%.2f ms  draws=%d  tris=%d  video=%d MB (textures %d)  dev=%s" % [q, get_window().size.x, get_window().size.y, ms.size(),
+			1000.0 * ms.size() / s, 1000.0 / ms[int(ms.size() * 0.99)], ms[-1], g / gpu.size(), gpu[gpu.size() / 2], gpu[gpu.size() / 10], cpu / ms.size(),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_video_adapter_name()])
+		if ab:
+			for i in 2: side[i].sort()
+			print("AB %s  gpu median %.2f -> %.2f ms, best tenth %.2f -> %.2f ms (%d and %d frames)" % [" ".join(OS.get_cmdline_user_args().slice(3)),
+				side[0][side[0].size() / 2], side[1][side[1].size() / 2], side[0][side[0].size() / 10], side[1][side[1].size() / 10], side[0].size(), side[1].size()])
+		if secs == 0.0:                    # after the numbers: reading the picture back and packing the PNG takes a third of a second
+			get_viewport().get_texture().get_image().save_png("user://demo.png")
 		get_tree().quit()
