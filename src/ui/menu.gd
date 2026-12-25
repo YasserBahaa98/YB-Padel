@@ -12,7 +12,7 @@ const HOW := [
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Stand one step beside the ball. From a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading slows you down: arrive first, load second."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "At the net, anything high is an overhead. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
+	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
 	["Defend", "Lob to win the net back: loaded and on time it dives in deep behind them, late it hangs there to be smashed. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. Wait in the green circle. Their half is fine too, just not their court."],

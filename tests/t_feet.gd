@@ -62,6 +62,24 @@ func test_bad_feet_bad_shot() -> void:
 	h.ok(speed[3] < speed[0] * 0.75, "reaching is weak")
 	h.ok(foot[4] < 0.0, "too far is a miss, nobody is pulled to the ball")
 
+## The smash marker is the perfect place, and standing too far back, even on the landing spot, costs power, not the ball.
+func test_smash_spot() -> void:
+	for clr in [2.0, 2.5, 3.5]:
+		for btn in [Inp.TOP, Inp.FLAT, Inp.SLICE]:
+			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": btn, "hold": 34}
+			var m := MatchSim.new()
+			S.setup(m, o)
+			var spot: Vector3 = m.smash_spot(0)[1]
+			var feet := []
+			for back in [0.0, 0.5, 1.0, 4.9 - spot.z]:
+				o.at = spot + Vector3(0, 0, back)
+				var r := S.scenario(o)
+				h.ok(r.hit and r.hit.over, "%.1f m behind it is still an overhead (clr %.1f): %s" % [back, clr, r.hit])
+				feet.append(snappedf(r.hit.foot, 0.01) if r.hit else -1.0)
+			print("    clr %.1f, landing spot %.1f m behind: feet %s" % [clr, 4.9 - spot.z, feet])
+			h.ok(feet[0] > 0.95, "the marker is the perfect place: %s" % [feet])
+			h.ok(feet[1] < 1.01 and feet[3] < T.FOOT_OK and feet[3] >= 0.0, "too far back is weaker: %s" % [feet])
+
 func test_charging_slows() -> void:
 	var gone := []
 	for btn in [0, Inp.FLAT]:
@@ -155,3 +173,27 @@ func test_lobs() -> void:
 	print("    air %s, met in the air at %s m from the net" % [air, deep])
 	h.ok(air[0] < air[1] - 0.2, "a clean lob is quicker")
 	h.ok(deep[0] > T.KICK_FROM, "a clean lob takes the winning smash away")
+
+## Whoever waits where the ball comes down, give or take a step, always gets a racket on it.
+func test_no_lottery_under_a_high_ball() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var tally := {}
+	var missed := []
+	for n in 400:
+		var to := Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(3.5, 7.5))
+		var o := {"to": to, "from": Vector3(rng.randf_range(-3, 3), 1, rng.randf_range(-9, -5)), "pace": rng.randf_range(5.0, 9.0), "clr": rng.randf_range(1.8, 4.0), "btn": [Inp.TOP, Inp.FLAT, Inp.SLICE][n % 3],
+			"hold": 24, "off": rng.randi_range(-3, 3), "at": to + Vector3(rng.randf_range(-0.6, 0.4), 0, rng.randf_range(-1.6, 0.3))}
+		var m := MatchSim.new()
+		S.setup(m, o.duplicate())
+		if m.smash_spot(0)[0] < 0:
+			continue
+		var gap: Vector3 = m.smash_spot(0)[1] - o.at
+		var r := S.scenario(o)
+		var what: String = "missed" if not r.hit else ("overhead" if r.hit.over else "lower")
+		tally[what] = tally.get(what, 0) + 1
+		if what != "overhead":
+			missed.append([what, snappedf(gap.x, 0.1), snappedf(gap.z, 0.1), snappedf(o.pace, 0.1), snappedf(o.clr, 0.1), o.off])
+	print("    %s\n    %s" % [tally, missed.slice(0, 14)])
+	h.ok(tally.get("missed", 0) == 0, "no swing at a high ball misses: %s" % tally)
+	h.ok(missed.all(func(x: Array) -> bool: return Vector2(x[1], x[2]).length() > 1.4), "only a ball well out of reach drops into a lower shot: %s" % [missed])

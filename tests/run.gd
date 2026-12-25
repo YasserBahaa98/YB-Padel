@@ -21,7 +21,12 @@ func _initialize() -> void:
 	for f in DirAccess.get_files_at("res://tests"):
 		if not f.begins_with("t_") or not f.ends_with(".gd"):
 			continue
-		var s: Object = load("res://tests/" + f).new()
+		var src := load("res://tests/" + f) as GDScript
+		if src == null or not src.can_instantiate():      # a typo must fail, not hang
+			print("FAIL cannot load " + f)
+			quit(1)
+			return
+		var s: Object = src.new()
 		s.set("h", self)
 		for m in s.get_method_list():
 			var n: String = m.name

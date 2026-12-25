@@ -46,7 +46,7 @@ func test_lob_beats_the_net() -> void:
 		for hold in [10, 34]:
 			for z0 in [2.0, 3.0]:
 				var a := chase(hit(from, Inp.LOB, 1.0, 0, Vector2(0, 0.5)), z0, hold)
-				h.ok(a == "no" or a.ends_with("foot0.0"), "perfect lob, net player at %.0f m: %s" % [z0, a])
+				h.ok(a == "no" or float(a.get_slice("foot", 1)) <= 0.2, "perfect lob, net player at %.0f m: %s" % [z0, a])      # a feeble touch at most
 				var b := chase(hit(from, Inp.LOB, 1.0, -6, Vector2(0, 0.5)), z0, hold)
 				h.ok(b.ends_with("foot1.0"), "late lob, net player at %.0f m: %s" % [z0, b])
 		var m := hit(from, Inp.LOB, 1.0, 0, Vector2(0, 0.3))

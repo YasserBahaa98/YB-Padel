@@ -460,6 +460,8 @@ func ball_after(m: MatchSim, k: int) -> Vector3:
 		return _tip.p
 	return m.path_at(k)
 
+var _smash := false              # the smash spot is showing
+
 func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var s := roll.seat
 	fx.shadow.visible = ball.visible
@@ -479,6 +481,20 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON if Ball.inside(p) else UI.CORAL)
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
 				break
+	# a high ball is met long before it lands: show where to stand for the smash instead, as long as we can get there
+	fx.stand.visible = false
+	var sp: Array = m.smash_spot(s) if mine else [-1, Vector3.ZERO]
+	var way_to := (sp[1] as Vector3) - m.pl[s].p if mine else Vector3.ZERO
+	_smash = sp[0] >= 0 and way_to.length() < T.SPEED * (T.BACKPEDAL if way_to.z * MatchSim.zs(MatchSim.team(s)) > 0.0 else 1.0) * sp[0] * T.DT + (1.3 if _smash else 0.9)
+	if _smash:
+		var there := way_to.length() < 0.4
+		fx.land.visible = false
+		fx.stand.visible = true
+		fx.stand.position = Vector3(sp[1].x, 0.018, sp[1].z)
+		fx.stand.scale = Vector3.ONE * (1.3 if there else 1.3 + 0.08 * sin(_t * 9.0))
+		var hs := fx.stand.material_override as ShaderMaterial
+		hs.set_shader_parameter("col", UI.MINT if there else UI.CORAL)
+		hs.set_shader_parameter("amount", 1.0)
 	# timing ring: closes on the inner circle at the moment to let go
 	var ring := fx.ring.visible
 	var ring_at := fx.ring.position
@@ -486,7 +502,6 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	fx.ring2.visible = false
 	fx.drop.visible = false
 	fx.way.visible = false
-	fx.stand.visible = false
 	fx.reticle.visible = false
 	fx.arrow.visible = false
 	if s < 0:

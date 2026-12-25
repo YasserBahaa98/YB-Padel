@@ -1462,6 +1462,15 @@ func chase() -> void:
 	await _frames(35)
 	await snap("chase_hit")
 
+## The smash spot from too far back, then standing on it.
+func spot() -> void:
+	_game()
+	var m := _scene({"btn": Inp.TOP, "to": Vector3(0.6, 0, 5.2), "from": Vector3(0, 1, -8), "at": Vector3(-0.8, 0, 6.6), "run": [Vector3(0.3, 0, 3.9)], "pace": 6.0, "clr": 3.0, "hold": 20})
+	await _frames(26)
+	await snap("spot_far")
+	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].t > 8)
+	await snap("spot_there")
+
 ## The controls window and the counters.
 func keys() -> void:
 	Opt.show_keys = true

@@ -574,7 +574,7 @@ func _my_side(b: Vector3, z: float) -> bool:
 static func swing_cost(b: Vector3, p: Vector3, z: float, over: bool, volley: bool) -> float:
 	var df := (p.z - b.z) * z - (0.3 if over else T.FWD)
 	if over:
-		return absf(b.y - T.Y_OVER) + 0.35 * absf(df)
+		return 0.55 * (absf(b.y - T.Y_OVER) + 0.35 * absf(df) + 0.6 * maxf(0.0, df - 0.4))      # too far back: let it drop closer first
 	return absf(df) + 0.3 * absf(b.y - (T.Y_VOLLEY if volley else T.Y_GROUND))
 
 ## The button was released: look ahead along the ball's real path and commit to a contact tick.
@@ -632,11 +632,16 @@ func _plan(i: int) -> void:
 		if q.over:
 			q.side = 1
 		q.hx = b.x; q.hy = b.y; q.hz = b.z
-		var need := (_stand(q, b, z) - q.p).length()
+		var gap := _stand(q, b, z) - q.p
+		var stretch := gap
+		if q.over and gap.z * z < 0.0:
+			gap.z *= T.OVER_BACK[0]
+			stretch.z *= T.OVER_BACK[1]
+		var need := gap.length()
 		var left := need - T.GLIDE * best * T.DT
 		var set_ := T.SET * (0.4 if q.over else 1.0)                 # an overhead forgives less
 		q.last_q = clampf(1.0 - (left - set_) / ((T.REACH - set_) * (0.7 if q.over else 1.0)), 0.0, 1.0)      # footwork quality
-		if left < T.REACH or serving:
+		if stretch.length() - T.GLIDE * best * T.DT < (T.REACH_OVER if q.over else T.REACH) or serving:
 			q.hit_at = tick + best
 			q.err = best - T.LEAD
 			if serving:
@@ -818,6 +823,30 @@ func _ensure_path() -> void:
 				if _tmp.step(T.DT / T.SUB) == Ball.FLOOR:
 					bn += 1
 
+## Can someone at p still get up to this high ball? Too far back is forgiven, in part.
+static func over_reach(b: Vector3, p: Vector3, z: float) -> bool:
+	var g := Vector2(b.x - 0.28 * z - p.x, (b.z - p.z) * z + 0.3)
+	if g.y < 0.0:
+		g.y *= T.OVER_BACK[1]
+	return g.length() < T.REACH_OVER + T.GLIDE * T.LEAD_MIN * T.DT
+
+## Where to stand for the smash and when it comes: [ticks, place], or [-1, ...] if this ball gives none.
+func smash_spot(slot: int) -> Array:
+	var out := [-1, Vector3.ZERO]
+	var z := zs(team(slot))
+	if ph != Ph.RALLY or team(slot) == last_team or must_bounce or bounces > 0 or exited > 0:
+		return out
+	var bc := 99.0
+	for k in range(1, PATH_N):
+		if path_bounces(k) > 0:
+			break
+		var b := path_at(k)
+		var c := absf(b.y - T.Y_OVER)
+		if b.y > T.OVER_MIN and b.y <= T.Y_MAX and b.y <= path_at(k - 1).y and b.z * z > 0.5 and Ball.inside(b) and c < bc:
+			bc = c
+			out = [k, Vector3(b.x - 0.28 * z, 0, b.z + 0.3 * z)]
+	return out
+
 ## Ticks until the contact to play for, or -1 when it is gone. Drives the timing ring, and _plan commits to the same one.
 ## Each pass of the ball is one chance: the first good one counts, `second` asks for the next, the one off the glass.
 func best_contact(slot: int, horizon := 80, second := false) -> int:
@@ -828,6 +857,8 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 	var ks: Array[int] = []                  # the closest moment of every pass, and its cost
 	var cs: Array[float] = []
 	var low := 99.0
+	var over := false                        # a high ball within reach: smash it, do not leave it to drop into a block
+	var overs := 0                           # how many of the passes are that
 	var c1 := 99.0
 	var c2 := 99.0
 	for k in range(0, horizon + 1):
@@ -837,14 +868,23 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 		if bn <= 1 and k < horizon and not (must_bounce and bn == 0) and _my_side(b, z) and b.y <= T.Y_MAX and absf(b.x - q.p.x) <= 2.2:
 			var on := q.p + q.v * (clampf(k - T.LEAD, 0, 10) * T.DT)      # where the feet will be when it is time to let go
 			c = swing_cost(b, on, z, b.y > T.OVER_MIN, bn == 0)
+			if bn == 0 and b.y > T.OVER_MIN:
+				if over_reach(b, on, z):
+					over = over or k >= T.LEAD_MIN
+				else:
+					c += 0.9
+			elif bn == 0 and over:
+				c = 99.0
 		if c1 < 1.3 and c1 <= c2 and c1 < c and k - 1 >= T.LEAD_MIN:
-			if not ks.is_empty() and k - 1 - ks[-1] < 8:
+			if not ks.is_empty() and k - 1 - ks[-1] < 8 and overs == 0:
 				if c1 < cs[-1]:
 					ks[-1] = k - 1
 					cs[-1] = c1
 			else:
 				ks.append(k - 1)
 				cs.append(c1)
+				if over and ks.size() == 1:
+					overs = 1
 			low = minf(low, c1)
 		if bn > 1:
 			break
@@ -852,7 +892,7 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 		c1 = c
 	var n := 0
 	for j in ks.size():
-		if cs[j] <= low + 0.35:
+		if cs[j] <= low + 0.35 or j < overs:
 			if n == int(second):
 				return ks[j]
 			n += 1
