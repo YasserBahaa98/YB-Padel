@@ -127,6 +127,8 @@ static func pick(title: String, items: Array, at: int, cb: Callable, wide := 190
 	a.tooltip_text = title + ": previous"
 	b.tooltip_text = title + ": next"
 	h.add_child(a); h.add_child(v); h.add_child(b)
+	a.focus_neighbor_right = a.get_path_to(b)      # by its own search a gamepad may jump to a nearer button above or below
+	b.focus_neighbor_left = b.get_path_to(a)
 	return h
 
 static func slider(title: String, at: float, cb: Callable) -> HBoxContainer:

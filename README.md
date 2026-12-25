@@ -12,7 +12,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again. Settings can show FPS, latency and a small list of the controls while you play.
 
-Empty seats are filled by bots. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles or singles, games per set and sets to win.
+Empty seats are filled by bots: Normal, Hard or Insane, the host picks in the lobby or the pause menu. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles or singles, games per set and sets to win.
 
 Send the zip privately. It contains the group key for our rooms, so never attach it to this public repository.
 
@@ -50,7 +50,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 - **Feet.** Nothing pulls you to the ball. Stand one step beside it: from a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and load second. Standing still as the opponent hits gives you a fast first step.
 - **Overheads.** A high ball is met long before it lands, so a circle shows where to stand for the smash. It turns green when you are there. Too far back still gives an overhead, only a weaker one. No circle means you cannot get there: let it bounce.
 - **Lobs.** Aim only left or right: the depth is earned. Loaded and on time, a lob climbs over the net players and dives down deep behind the service line, too quick to reach from the net. Off the floor it jumps up high and only just touches the glass. A late or stretched one hangs and lands short, ready to be smashed. Winning smashes only work from within 5.2 m of the net.
-- **Ball trail.** Its colour tells how hard the ball was hit. Blue: slow (slice, bandeja, drop shot, chiquita). White: normal (flat, volley, block, serve, lob). Red: power (smash, kick smash, vibora, rulo, and a hard hit after the glass).
+- **Ball trail.** Its colour tells how hard the ball was hit. Blue: slow (slice, bandeja, drop shot, chiquita). White: normal (flat, volley, block, serve, lob). Red: power (smash, vibora, rulo, and a hard hit after the glass). Green: kick smash, jumps high.
 - **Tap.** A very short press is a block. It tames normal balls. A hard smash only pops up off it, and a badly timed tap loses the point: load the volley, or step back and use the glass.
 - **A bad contact is a weak ball.** A mistimed drive or slice floats back short. It never turns into a high lob.
 - **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a loaded and nearly perfect kick smash, or a perfect flat smash from close to the net.

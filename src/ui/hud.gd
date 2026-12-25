@@ -323,7 +323,7 @@ func _hint_text(m: MatchSim, s: int) -> String:
 
 ## Keyboard, gamepad, what it does, and the trail it leaves (MatchView.TRAIL), so this window is the colour key too.
 const SHOTS := [["Left click", "X", "Flat", "plain"], ["   high ball", "   high ball", "Smash", "power"], ["Right click", "B", "Slice, drops off the glass", "soft"], ["   high ball", "   high ball", "Bandeja, drops too", "soft"],
-	["   held long", "   held long", "Vibora, jumps off sideways", "power"], ["E, high ball", "A, high ball", "Kick smash", "power"], ["   aimed wide", "   aimed wide", "Rulo, into the fence", "power"], ["Space", "Y", "Lob", "plain"], ["Q + E", "LB + A", "Chiquita, to their feet", "soft"],
+	["   held long", "   held long", "Vibora, jumps off sideways", "power"], ["E, high ball", "A, high ball", "Kick smash", "kick"], ["   aimed wide", "   aimed wide", "Rulo, into the fence", "power"], ["Space", "Y", "Lob", "plain"], ["Q + E", "LB + A", "Chiquita, to their feet", "soft"],
 	["Q + right click", "LB + B", "Drop shot", "soft"], ["Tap at the net", "Tap at the net", "Block", "plain"], ["Shift", "RB", "Dash", ""], ["C", "R3", "Camera", ""]]
 
 const PT := ["0", "15", "30", "40"]

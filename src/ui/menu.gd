@@ -11,7 +11,7 @@ var lesson := -1                  # the one being practised, for "keep going" an
 const HOW := [
 	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go when the blades meet the ring and it turns green. Blades outside is early, blades inside is late."],
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
-	["Feet", "Stand one step beside the ball. From a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading slows you down: arrive first, load second."],
+	["Feet", "Stand one step beside the ball: from a bad spot even perfect timing gives a soft shot. It takes time to get going and to turn, so move early, and load only when you are there."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
 	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. E or A is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Aim it wide for a rulo into the fence. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
@@ -19,7 +19,7 @@ const HOW := [
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, kick smash, vibora, rulo"]]
+const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, vibora, rulo"], ["Green", "kick", "Kick smash: jumps high"]]
 const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
 
 var page := ""
@@ -188,6 +188,7 @@ func _main() -> void:
 		show_page("join"), UI.MINT))
 	v.add_child(UI.btn("Warm up, doubles", func() -> void: _solo(false), UI.LEMON))
 	v.add_child(UI.btn("Warm up, singles", func() -> void: _solo(true), UI.LEMON))
+	_bots(v)
 	v.add_child(UI.btn("Tutorial", func() -> void:
 		_save_name()
 		lesson = -1
@@ -249,6 +250,11 @@ func _save_name() -> void:
 		Opt.name = _name_edit.text.strip_edges()
 	Opt.save_all()
 	Net.set_me(Opt.name if Opt.name != "" else str(Looks.ch(Opt.char).name), Opt.char)
+
+func _bots(v: Control) -> void:
+	v.add_child(UI.pick("Bots", Bot.LEVELS, Opt.bots, func(i: int) -> void:
+		Opt.bots = i
+		Opt.save_all()))
 
 func _solo(duel: bool) -> void:
 	_save_name()
@@ -406,6 +412,7 @@ func _lobby() -> void:
 		v.add_child(UI.pick("Format", ["Doubles", "Singles"], 1 if Net.cfg.duel else 0, func(i: int) -> void: Net.set_cfg("duel", i == 1)))
 		v.add_child(UI.pick("Games per set", ["2", "3", "4", "6"], [2, 3, 4, 6].find(Net.cfg.games), func(i: int) -> void: Net.set_cfg("games", [2, 3, 4, 6][i])))
 		v.add_child(UI.pick("Sets to win", ["1", "2"], int(Net.cfg.sets) - 1, func(i: int) -> void: Net.set_cfg("sets", i + 1)))
+		_bots(v)
 		var st := UI.btn("Start match", func() -> void: Net.start_match(), UI.MINT, 40)
 		v.add_child(st)
 		_focus(st)
@@ -476,6 +483,8 @@ func _pause() -> void:
 	_gap(v)
 	var r := UI.btn("Back to it", back, UI.MINT)
 	v.add_child(r)
+	if Net.mode in ["solo", "host"]:
+		_bots(v)
 	_seat_btns(v)
 	if teaching:
 		v.add_child(UI.btn("Choose a lesson", show_page.bind("lessons"), UI.LEMON))

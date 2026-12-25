@@ -1,5 +1,8 @@
 class_name Bot
-## Deliberately basic: run to the ball, swing on time, aim somewhere sensible. A test aid, not an opponent.
+## Runs to the ball, swings on time, and the better ones think: gaps, lobs over the net players, position.
+
+const LEVELS: Array[String] = ["Normal", "Hard", "Insane"]
+const SKILL := [0.72, 0.87, 0.98]
 
 static func _h(a: int, b: int) -> float:       # deterministic 0..1 hash
 	var x := (a * 73856093) ^ (b * 19349663) ^ 0x5bd1e995
@@ -14,11 +17,16 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var r := _h(m.traj * 4 + i, m.rally + 7)
 	var r2 := _h(m.traj * 7 + i, m.rally + 91)
 	var aim := Vector2(r * 1.7 - 0.85, 0.35 + 0.6 * r2)
+	var smart := _h(m.traj * 5 + i, m.rally + 53) < clampf((skill - 0.5) * 2.1, 0.0, 1.0)      # does it think about this ball, or just hit it?
 	var home := Vector3((2.4 if i & 1 == 0 else -2.4) * z, 0, z * 7.0)
 	if m.duel:
 		home.x = 0.0
 	if m.last_team == tm and m.ph == MatchSim.Ph.RALLY:
 		home.z = z * 3.2                        # attack the net behind our own ball
+		if smart and not m.duel:
+			home.x += clampf(m.path_at(40).x * 0.3, -1.2, 1.2)      # the pair slides with the ball
+		if smart and _foes(m, tm, 4.6) > 0 and q.p.z * z > 6.0 and m.last_kind != T.K.LOB:
+			home.z = z * 7.6                    # they hold the net: no running into their volley
 	if m.ph == MatchSim.Ph.SERVE or m.ph == MatchSim.Ph.TOSS:
 		if i != m.server():
 			return Inp.pack(Vector2.ZERO, aim, 0)
@@ -29,12 +37,14 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if m.ph != MatchSim.Ph.RALLY or m.last_team == tm or (m.must_bounce and i != m.receiver()):
 		return Inp.pack(_to(q.p, home), aim, 0)
 
-	if m.pt < 16 + int(12.0 * (1.0 - skill)) and q.st == Pl.IDLE:      # it takes a moment to read a shot, as it does for people
+	if m.pt < 11 + int(28.0 * (1.0 - skill)) and q.st == Pl.IDLE:      # it takes a moment to read a shot, as it does for people
 		return Inp.pack(_to(q.p, home), aim, 0)
 
 	# find the first ball we can reach
 	var pick := -1
 	var stand := home
+	var ease := 99.0
+	var up := q.p.z * z < 5.0
 	for k in range(4, 150, 2):
 		var b := m.path_at(k)
 		var bn := m.path_bounces(k)
@@ -45,8 +55,10 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if bn == 1 and b.y < 0.3:
 			continue
 		var over := b.y > T.OVER_MIN
+		if smart and over and b.y > m.path_at(k - 1).y:      # still on its way up: no smash
+			continue
 		var sd := 1.0 if over or b.x * z > -1.5 else -1.0
-		var s := Vector3(b.x - (0.28 if over else T.LAT) * sd * z, 0, b.z + z * 0.4)
+		var s := Vector3(b.x - (0.28 if over else T.LAT) * sd * z, 0, b.z + z * (0.3 if over and smart else 0.4))
 		if absf(b.x) < 5.0:
 			s.x = clampf(s.x, -4.6, 4.6)
 		if s.z * z > 9.5 or absf(b.x) > 4.9 and absf(b.x) < 5.3:
@@ -54,10 +66,15 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		var dist := (s - q.p).length()
 		if absf(b.x) > 5.0 and absf(q.p.x) < 5.0:
 			dist = (Vector3(5.0 * signf(b.x), 0, z) - q.p).length() + (s - Vector3(5.0 * signf(b.x), 0, z)).length()
-		if dist < T.SPEED * 0.92 * k * T.DT + 0.3:
-			pick = k
-			stand = s
-			break
+		if dist < T.SPEED * 0.92 * k * T.DT - 0.2 + (0.9 if q.dash_cd == 0 else 0.0):
+			# the clever ones wait for the comfortable ball, off the glass if need be; at the net it is taken early
+			var cost := absf(b.y - (T.Y_OVER if over else 1.0)) + (k * 0.03 if up else (0.8 if bn == 0 and not over else 0.0) + k * 0.004)
+			if cost < ease:
+				ease = cost
+				pick = k
+				stand = s
+			if not smart:
+				break
 	if pick < 0:
 		return Inp.pack(_to(q.p, Vector3(m.ball.p.x, 0, home.z)), aim, 0)
 	var mate := m.pl[i ^ 1]
@@ -82,6 +99,10 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			kind = Inp.LOB
 		if r2 > 0.9:
 			kind |= Inp.TOUCH
+	if smart:
+		var c := _choose(m, tm, pb, m.path_bounces(pick) == 0, r, r2, q.st == Pl.CHARGE and q.charge > 0.4 or pick > T.LEAD + 22 and (stand - q.p).length() < 1.6)
+		kind = c[0]
+		aim = c[1]
 	var slack := (stand - q.p).length() < 1.2
 	# the faster it comes and the longer the rally, the worse they time it: otherwise four of them never miss
 	var strain := clampf((m.ball.v.length() - 10.0) / 14.0, 0.0, 1.6) + m.rally / 10.0
@@ -91,9 +112,57 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		best = pick
 	if q.st == Pl.CHARGE:
 		btn = kind if best > T.LEAD + off else 0
-	elif slack and best <= T.LEAD + (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0):
+	elif slack and best <= T.LEAD + (36 + int(r2 * 6.0) if smart and (stand - q.p).length() < 0.5 else (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0)):
 		btn = kind
+	if q.dash_cd == 0 and q.st == Pl.IDLE and (go - q.p).length() > 2.5:
+		btn |= Inp.DASH
 	return Inp.pack(_to(q.p, go), aim, btn)
+
+## Opponents closer to the net than d.
+static func _foes(m: MatchSim, tm: int, d: float) -> int:
+	var n := 0
+	for j in 4:
+		if MatchSim.team(j) != tm and m.pl[j].on and absf(m.pl[j].p.z) < d:
+			n += 1
+	return n
+
+## The shot for a ball met at b: [buttons, aim]. `ready`: there is time to set up a big one.
+static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: float, ready: bool) -> Array:
+	var z := MatchSim.zs(tm)
+	var gap := 0.0                              # the lane that is furthest from both of them
+	var room := -1.0
+	for n in 7:
+		var ax := -0.84 + 0.28 * n
+		var free := 99.0
+		for j in 4:
+			if MatchSim.team(j) != tm and m.pl[j].on:
+				var p := m.pl[j].p
+				free = minf(free, absf(lerpf(b.x, ax * T.HALF_W, clampf((b.z - p.z) / (b.z + z * 7.5), 0.0, 1.0)) - p.x))
+		free += _h(m.traj + n, m.rally + 17) * 0.8      # not the same answer every time
+		if free > room:
+			room = free
+			gap = ax
+	var near := b.z * z
+	var foes := _foes(m, tm, 4.6)
+	if absf(b.x) > T.HALF_W:
+		return [Inp.LOB if r < 0.6 else Inp.FLAT, Vector2(gap, 0.7)]
+	if b.y > T.OVER_MIN:
+		if ready and near < T.KICK_FROM - 0.6:
+			if r < 0.2:
+				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.4)]
+			return [Inp.TOP if r < 0.65 else Inp.FLAT, Vector2(gap * 0.6, 0.6)]
+		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts
+	if air and near < 5.0:
+		if foes == 0 and r < 0.15:
+			return [Inp.SLICE | Inp.TOUCH, Vector2(gap, 0.2)]
+		return [Inp.FLAT, Vector2(gap, 0.85)]
+	if foes > 0:
+		if r < 0.5 or near > 8.6:
+			return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
+		if r < 0.7:
+			return [Inp.TOP | Inp.TOUCH, Vector2(gap, 0.3)]
+		return [Inp.FLAT, Vector2(gap, 0.6)]
+	return [Inp.FLAT if r2 < 0.65 else Inp.SLICE, Vector2(gap, 0.85)]
 
 static func _to(a: Vector3, b: Vector3) -> Vector2:
 	var d := b - a

@@ -25,9 +25,10 @@ static var time := 0
 static var face := 0             # index into FACES; saved as "faces", because "face" once counted differently
 static var court := 0
 static var view := 0             # camera, MatchView.VIEWS
+static var bots := 0             # Bot.LEVELS; the host's counts
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "bots", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
@@ -44,6 +45,7 @@ static func load_all() -> void:
 	time = clampi(time, 0, 2)
 	face = clampi(face, 0, 2)
 	court = clampi(court, 0, COURTS.size() - 1)
+	bots = clampi(bots, 0, 2)
 	view = clampi(view, 0, MatchView.VIEWS.size() - 1)
 
 static func save_all() -> void:

@@ -34,12 +34,15 @@ const SPIN_E := 0.012              # topspin lifts, backspin deadens the floor b
 # --- movement ---
 const SPEED := 5.4
 const SPEED_1V1 := 6.3
-const ACCEL := 38.0
+const ACCEL := 24.0                # the first steps are quick, so lining up stays easy ...
+const EASY := 2.6                  # ... up to this speed (m/s); from there a body has to be brought up to speed
+const ACCEL_TOP := 9.0
+const BRAKE := 24.0                # stopping, and losing the old direction in a turn
 const CHARGE_SLOW := 0.45          # preparing a shot: get there first, then load
 const BACKPEDAL := 0.68            # away from the net while the ball is still in the air
-const DASH_SPEED := 9.5
-const DASH_T := 11
-const DASH_CD := 75
+const DASH_SPEED := 7.0            # a push that saves the slow start, no sprint
+const DASH_T := 8
+const DASH_CD := 150
 const SPLIT_BOOST := 1.22          # reward for being set when the opponent strikes
 const SPLIT_T := 26
 const ADRENALINE := 1.4            # chasing a ball that has left the court
@@ -82,8 +85,8 @@ const SHOT := {
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
 	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # the rest is in TUNE
-	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
-	K.VOLLEY:   [14.0, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
+	K.BLOCK:    [10.5, 10.5,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
+	K.VOLLEY:   [15.5, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
@@ -134,6 +137,8 @@ const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most thi
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home, and a kick smash loses quality
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
+const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a bad one finds the net or lands too deep, it never balloons
+const VOLLEY_LOAD := 1.6           # there is no time to load at the net: a volley loads this much faster
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it
 
 

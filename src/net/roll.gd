@@ -76,7 +76,7 @@ func sit(s: int) -> void:
 
 func _input_for(slot: int, tick: int) -> int:
 	if _bots[slot] and is_host:
-		return Bot.think(sim, slot)
+		return Bot.think(sim, slot, Bot.SKILL[Opt.bots])
 	var d: Dictionary = _inp[slot]
 	if d.has(tick):
 		_last[slot] = d[tick]

@@ -12,7 +12,7 @@ const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector
 
 ## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
 const LESSONS := [
-	{"t": "FEET FIRST", "s": "Run to each marker with {move}. The last one is far: tap {dash} while running to dash.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
+	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are four views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
 	{"t": "THE RING", "s": "Hold {flat} when the ball comes over. The blades close on the small ring: let go when they meet and turn green. Blades still outside is early, blades inside is late.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
 	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run into the green circle first, one step beside the ball, then hold {flat}. Loading slows you down, so arrive before you load.",

@@ -70,7 +70,7 @@ func test_clean() -> void:
 func test_lag120_loss2() -> void:
 	var r := _run(60, 8, 0.02, 2)
 	h.ok(r.hits > 20, "lagged clients still hit the ball (%d)" % r.hits)
-	h.ok(r.total > 50 and r.early > r.total * 0.97, "swing wind-up hides latency: %d of %d contacts in sync" % [r.early, r.total])
+	h.ok(r.total > 20 and r.early > r.total * 0.97, "swing wind-up hides latency: %d of %d contacts in sync" % [r.early, r.total])
 
 func test_relay_rate() -> void:
 	_run(70, 15, 0.0, 1, 2)

@@ -9,7 +9,7 @@ signal popped(text: String, at: Vector3, col: Color, size: int)
 
 const BALL_R := 0.075                          # drawn larger than the real thing so it reads at speed
 ## How hard the ball was hit, told by the colour of its trail. The controls list and the help page use the same colours.
-const TRAIL := {"soft": Color(0.25, 0.75, 1.0), "plain": Color(1.0, 0.98, 0.9), "power": Color(1.0, 0.13, 0.12)}
+const TRAIL := {"soft": Color(0.25, 0.75, 1.0), "plain": Color(1.0, 0.98, 0.9), "power": Color(1.0, 0.13, 0.12), "kick": Color(0.2, 1.0, 0.3)}
 const REC := 420                               # ticks kept for replays
 
 const TALK := {
@@ -456,7 +456,7 @@ func chase_spot(m: MatchSim, s: int) -> Array:
 		var st := Vector3(c.x - T.LAT * z, 0, c.z + T.FWD * z)
 		if absf(st.x) < T.HALF_W + T.P_RADIUS and absf(st.z) < T.HALF_L + T.P_RADIUS:      # that side is the fence: take it on the other hand
 			st.x = c.x + T.LAT * z
-		var miss := maxf(0.0, st.distance_to(q.p) - T.SPEED * T.ADRENALINE * k * T.DT)
+		var miss := maxf(0.0, st.distance_to(q.p) - T.SPEED * T.ADRENALINE * maxi(k - 8, 0) * T.DT)      # a standing start costs about 8 ticks
 		var cost := absf(c.y - T.Y_GROUND) + miss * 4.0
 		if cost < bc:
 			bc = cost
@@ -496,7 +496,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	fx.stand.visible = false
 	var sp: Array = m.smash_spot(s) if mine else [-1, Vector3.ZERO]
 	var way_to := (sp[1] as Vector3) - m.pl[s].p if mine else Vector3.ZERO
-	_smash = sp[0] >= 0 and way_to.length() < T.SPEED * (T.BACKPEDAL if way_to.z * MatchSim.zs(MatchSim.team(s)) > 0.0 else 1.0) * sp[0] * T.DT + (1.3 if _smash else 0.9)
+	_smash = sp[0] >= 0 and way_to.length() < T.SPEED * (T.BACKPEDAL if way_to.z * MatchSim.zs(MatchSim.team(s)) > 0.0 else 1.0) * sp[0] * T.DT + (0.9 if _smash else 0.5)
 	if _smash:
 		var there := way_to.length() < 0.4
 		fx.land.visible = false
@@ -671,7 +671,8 @@ func _place(dt: float) -> void:
 # ------------------------------------------------------------------ events -> feel
 
 static func family(k: int, b := 0) -> String:
-	if k in [T.K.SMASH, T.K.KICK, T.K.VIBORA, T.K.RULO, T.K.BAJADA]: return "power"
+	if k == T.K.KICK: return "kick"
+	if k in [T.K.SMASH, T.K.VIBORA, T.K.RULO, T.K.BAJADA]: return "power"
 	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP, T.K.CHIQUITA] or k == T.K.SAVE and b & (Inp.SLICE | Inp.LOB) == Inp.SLICE: return "soft"
 	return "plain"
 

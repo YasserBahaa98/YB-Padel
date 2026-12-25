@@ -466,8 +466,10 @@ func _player(i: int, inp: int) -> void:
 
 	# --- movement
 	var maxs := T.SPEED_1V1 if duel else T.SPEED
+	var hurry := 1.0
 	if exited == 1 and ph == Ph.RALLY and tm != last_team:
-		maxs *= T.ADRENALINE
+		hurry = T.ADRENALINE
+		maxs *= hurry
 	if q.split > 0:
 		maxs *= T.SPLIT_BOOST
 	var back := 1.0
@@ -485,6 +487,8 @@ func _player(i: int, inp: int) -> void:
 		ev("dash", {"slot": i})
 	if q.dash > 0:
 		q.dash -= 1
+		if q.dash == 0:
+			q.v = q.v.limit_length(maxs)
 	elif q.st == Pl.SWING:
 		if q.hit_at > tick:
 			var ideal := _stand(q, Vector3(q.hx, q.hy, q.hz), z)
@@ -493,8 +497,7 @@ func _player(i: int, inp: int) -> void:
 		else:
 			q.v *= 0.8
 	else:
-		var want := Vector3(mv.x, 0, mv.y) * maxs
-		q.v = q.v.move_toward(want, T.ACCEL * T.DT * (1.0 if want.length() > 0.1 else 1.3))
+		q.v = steer(q.v, Vector3(mv.x, 0, mv.y) * maxs, hurry)
 	if serving:
 		q.v.z = 0.0
 		if ph == Ph.TOSS:
@@ -655,6 +658,16 @@ func _plan(i: int) -> void:
 		q.hx = q.p.x + 0.7 * z; q.hy = 1.0; q.hz = q.p.z - 0.4 * z
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": q.over})
 
+## One tick of running with weight: quick first steps, slow to top speed, and a turn first has to lose the old direction.
+static func steer(v: Vector3, want: Vector3, hurry := 1.0) -> Vector3:
+	var u := want.length()
+	if u < 0.1:
+		return v.move_toward(Vector3.ZERO, T.BRAKE * hurry * T.DT)
+	var dir := want / u
+	var along := v.dot(dir)
+	var a := T.BRAKE if along < 0.0 or along > u else (T.ACCEL if along < T.EASY else T.ACCEL_TOP)
+	return (v - dir * along).move_toward(Vector3.ZERO, T.BRAKE * hurry * T.DT) + dir * move_toward(along, u, a * hurry * T.DT)
+
 func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 	var touch := q.b & Inp.TOUCH != 0
 	var c := q.charge
@@ -725,6 +738,8 @@ func _hit(i: int) -> void:
 	# execution: timing, footwork, stretch. No dice.
 	var late := maxf(0.0, absf(q.err) - T.PERFECT) / float(T.LEAD_MAX - T.LEAD - T.PERFECT)
 	var risk := 0.45 + 0.75 * c * float(d[8])
+	if k == T.K.VOLLEY:
+		c = minf(1.0, c * T.VOLLEY_LOAD)
 	var sev := clampf(late * risk + (1.0 - q.last_q) * 0.22 * risk, 0.0, 1.0)
 	var sgn := signf(q.err)
 	var far := 1.0 - q.last_q                                 # reaching for it: short, soft, high and never where it was aimed
@@ -774,10 +789,10 @@ func _hit(i: int) -> void:
 		clr -= sev * T.ERR_NET
 	clr += weak * 0.7 + (heat * 1.5 if sgn >= 0 or perfect else 0.0)      # late against a rocket it drops into the net
 
-	var pace := lerpf(d[0], d[1], c) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
+	var pace := lerpf(d[0], d[1], c) * lerpf(0.84 if k == T.K.VOLLEY else 0.72, 1.0, good) * (1.05 if perfect else 1.0)
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
-	pace *= 1.0 - 0.3 * weak - 0.35 * heat
+	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
 	var top: float = d[2]
 	if lob:
 		pace = maxf(4.0, flat.length() / lerpf(T.tune.lob_t0, T.tune.lob_t1, clean))
@@ -795,7 +810,7 @@ func _hit(i: int) -> void:
 		if q.b & Inp.TOP: top = 6.0
 		elif q.b & Inp.FLAT: top = 0.0
 		else: top = -7.0
-	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else 99.0
+	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
 	if k == T.K.SAVE and not lob and net_kill(ball.p, z, Vector2(q.ax, q.az)):
 		if perfect:
 			tgt = Vector3(q.ax * T.HALF_W * 0.93, 0.45, z * 0.1)
@@ -868,7 +883,7 @@ func _hit(i: int) -> void:
 	for j in 4:                      # split-step: set feet get a flying start
 		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
 			pl[j].split = T.SPLIT_T
-	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": c, "q": good, "foot": q.last_q, "heat": heat,
+	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "q": good, "foot": q.last_q, "heat": heat,
 		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "dig": dig})
 
 ## The way home of a kick smash that is no finisher. Its power stays; how high it comes back over the net is earned:

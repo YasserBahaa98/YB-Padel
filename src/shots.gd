@@ -410,7 +410,7 @@ func moods() -> void:
 
 func _button(text: String) -> BaseButton:
 	for b: BaseButton in app.menu.find_children("*", "BaseButton", true, false):
-		if b is Button and b.is_visible_in_tree() and (b as Button).text.begins_with(text):
+		if b is Button and b.is_visible_in_tree() and ((b as Button).text.begins_with(text) or b.tooltip_text == text):
 			return b
 	return null
 
@@ -528,7 +528,7 @@ func walk() -> void:
 	_want(seen == [[1, 1], [2, 2], [0, 0]], "the Faces setting cycles and the fruit follows: %s" % str(seen))
 	await _click("Back")
 	var c := Opt.char
-	await _click(">")
+	await _click("Next fruit")
 	_want(Opt.char == posmod(c + 1, 8), "next fruit")
 	await _click("<")
 	await _click("Warm up, doubles")
@@ -1614,8 +1614,8 @@ func lab() -> void:
 
 ## Every trail colour on a ball coming in, by day and by night.
 func trails() -> void:
-	var o := Image.create(1800, 760, false, Image.FORMAT_RGB8)
-	for i in 6:
+	var o := Image.create(2400, 760, false, Image.FORMAT_RGB8)
+	for i in 8:
 		_game()
 		var m := _scene({"btn": 0, "to": Vector3(0.7, 0, 5.2), "from": Vector3(-1, 1, -7), "at": Vector3(1.6, 0, 8.6), "pace": 14.0})
 		await _frames(3)

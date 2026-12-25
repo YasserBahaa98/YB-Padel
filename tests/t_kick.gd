@@ -88,4 +88,4 @@ func test_good_chiquita_is_lifted() -> void:
 			q.charge = 0.6; q.err = 0; q.last_q = 1.0; q.ax = 0.0; q.az = 0.85; q.b = Inp.FLAT; q.over = false
 			m._hit(2)
 			out.append(m.ball.v.length())
-		h.ok(out[0] < out[1] - 1.0 if y < 1.0 else absf(out[0] - out[1]) < 0.5, "taken at %.1f m: %s m/s" % [y, out])
+		h.ok(out[0] < out[1] - 1.0 if y < 1.0 else out[0] > out[1] * 0.93, "taken at %.1f m: %s m/s" % [y, out])

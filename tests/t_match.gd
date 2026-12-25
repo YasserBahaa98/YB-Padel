@@ -64,3 +64,27 @@ func test_save_load_replays_identically() -> void:
 	play(a, 2500)
 	play(b, 2500)
 	h.ok(a.save() == b.save(), "resimulated state must be bit-identical")
+
+## Each level beats the one below, and even the best ones finish their matches.
+func test_bot_levels() -> void:
+	for lv in [[1, 0], [2, 1], [2, 2]]:
+		var won := 0
+		var pts := [0, 0]
+		var log := {}
+		for g in 4:
+			var m := MatchSim.new(g == 3, 3, 1)
+			m.replays = false
+			m.traj = 5000 + g * 1000
+			var a: float = Bot.SKILL[lv[0]]
+			var b: float = Bot.SKILL[lv[1]]
+			var flip := g % 2 == 1
+			play(m, 60 * 60 * 30, [b, b, a, a] if flip else [a, a, b, b], log)
+			h.ok(m.ph == MatchSim.Ph.OVER, "a match ends")
+			won += int(m.winner == int(flip))
+			for i in 4:
+				pts[int((i > 1) != flip)] += m.pl[i].winners
+		var ends := ""
+		for k in MatchSim.WHY_TXT.size():
+			if log.get("why%d" % k, 0): ends += "%s %d  " % [MatchSim.WHY_TXT[k], log["why%d" % k]]
+		print("    %s v %s: %d of 4 matches, winners %s, avg rally %.1f, longest %d | %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]], won, pts, float(log.shots) / log.points, log.max, ends])
+		h.ok(lv[0] == lv[1] or won >= 3, "%s beats %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]]])
