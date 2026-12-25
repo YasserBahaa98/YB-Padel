@@ -5,6 +5,7 @@ var side := 1.0                 # +1 camera on +z, -1 on -z
 var cam: Camera3D
 var pad := false
 var enabled := true
+var to_net := false             # outside with a clear way to the net: the stick reaches down to it
 var aim := Vector2(0, 0.7)      # world x (-1..1), depth (0..1)
 var _emote := 0
 var _emote_hold := 0
@@ -54,7 +55,7 @@ func sample() -> int:
 		mv = mv * smoothstep(0.15, 0.35, mv.length()) if mv.length() > 0.15 else Vector2.ZERO
 		var rs := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
 		var src := rs * 1.05 if rs.length() > 0.25 else mv * 0.85
-		aim = aim.lerp(Vector2(clampf(src.x, -1, 1) * side, clampf(0.68 - src.y * 0.34, 0.15, 0.96)), 0.35)
+		aim = aim.lerp(Vector2(clampf(src.x, -1, 1) * side, clampf(0.68 - src.y * (0.7 if to_net and src.y > 0.0 else 0.34), 0.0 if to_net else 0.15, 0.96)), 0.35)
 		if Input.is_joy_button_pressed(j, JOY_BUTTON_X): b |= Inp.FLAT
 		if Input.is_joy_button_pressed(j, JOY_BUTTON_A): b |= Inp.TOP
 		if Input.is_joy_button_pressed(j, JOY_BUTTON_B): b |= Inp.SLICE

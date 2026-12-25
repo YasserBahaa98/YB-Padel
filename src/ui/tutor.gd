@@ -4,7 +4,7 @@ class_name Tutor extends Control
 signal done
 
 const KEY := {"move": ["W A S D", "Left stick"], "aim": ["mouse", "right stick"], "flat": ["Left click", "X"], "slice": ["Right click", "B"], "top": ["E", "A"],
-	"lob": ["Space", "Y"], "touch": ["Q", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"]}
+	"lob": ["Space", "Y"], "touch": ["Q", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"], "place": ["R", "L3"]}
 
 const DEEP := {"at": Vector3(0, 0, 8.4), "from": Vector3(0, 1, -7), "to": Vector3(0.75, 0, 5.2), "pace": 11.0, "clr": 0.6}
 const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, 6.4), "pace": 13.0, "clr": 0.35}
@@ -18,19 +18,18 @@ const LESSONS := [
 	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run into the green circle first, one step beside the ball, then hold {flat}. Loading slows you down, so arrive before you load.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
 	{"t": "POWER", "s": "The longer you hold, the harder it goes. Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
-	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
-	{"t": "TOPSPIN", "s": "Hold {top}. It clears the net higher and dips: the safe way to swing hard.", "feed": DEEP, "kind": [T.K.TOP], "key": "top", "good": true, "n": 1},
-	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it stays down after the bounce.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
+	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
+	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it drops straight down off the glass. Its trail is red.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
 	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The ring waits for you.",
-		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
-	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them, deep and too quick to reach, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
+		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
+	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them and jumps up at the glass, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand in the circle: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Now with {top}. Loaded and nearly perfect, it jumps off the glass and leaves the court, or comes back to your side. Nothing else does.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "SOFT HANDS", "s": "Hold {touch} together with {slice}: a drop shot that dies behind the net. With {top} instead it is a chiquita, low at their feet.", "feed": DEEP, "kind": [T.K.DROP, T.K.CHIQUITA], "key": "slice", "n": 2},
-	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage. Follow the arrow, run out of the side door, and bring it back before it bounces twice. You may even run round to their side, just not onto their court.",
+	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence. On their half, close to the net, you can aim right down at the net and drive it in there: only a perfect hit works.",
 		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "kind": [T.K.SAVE], "key": "flat", "n": 1},
 	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go as the ring closes. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
 ]
@@ -38,6 +37,8 @@ const LESSONS := [
 const NICE := ["Clean.", "That's the one.", "Look at you.", "The coach nodded. He never nods.", "Again. Same thing. Lovely.", "Textbook. Tear out the page."]
 
 var spot := Vector3.ZERO         # where to stand for this ball
+var drop := Vector3(0.35, 0, 4.7)      # where the pupil wants the lobs to come down
+var placed := false
 var single := false              # one lesson picked from the list: it goes on until the pupil leaves
 var view: MatchView
 var hud: Hud
@@ -139,7 +140,33 @@ func _go(i: int) -> void:
 	_misses = 0
 	_view0 = Opt.view
 	_say.text = ""
-	_phase("home" if LESSONS[at].has("kind") else "live")
+	placed = false
+	_phase("place" if single and LESSONS[at].get("feed", {}) == HIGH else ("home" if LESSONS[at].has("kind") else "live"))
+
+## The feed of this lesson, moved to where the pupil asked for it. They start in front of it, as after a real lob.
+func _feed_of(l: Dictionary) -> Dictionary:
+	if not placed:
+		return l.feed
+	var f: Dictionary = l.feed.duplicate()
+	f.to = drop
+	f.at = Vector3(drop.x * 0.6, 0, clampf(drop.z - 2.6, 1.6, 6.0))
+	return f
+
+## Point at the own half and click, or move the circle with the left stick.
+func _choose() -> void:
+	if view.controls.pad:
+		var pads := Input.get_connected_joypads()
+		if pads.size() > 0:
+			var v := Vector2(Input.get_joy_axis(pads[0], JOY_AXIS_LEFT_X), Input.get_joy_axis(pads[0], JOY_AXIS_LEFT_Y))
+			if v.length() > 0.2:
+				drop += Vector3(v.x, 0, v.y) * 6.0 * get_process_delta_time()
+	else:
+		var o := view.cam.project_ray_origin(get_viewport().get_mouse_position())
+		var d := view.cam.project_ray_normal(get_viewport().get_mouse_position())
+		if d.y < -0.001:
+			drop = o - d * (o.y / d.y)
+	drop = Vector3(clampf(drop.x, -4.2, 4.2), 0, clampf(drop.z, 3.2, 8.8))
+	_marker(drop, 1.6)
 
 func _phase(p: String) -> void:
 	phase = p
@@ -166,7 +193,7 @@ func _input_now() -> int:
 
 func _home() -> Vector3:
 	var l: Dictionary = LESSONS[at]
-	return l.feed.at if l.has("feed") else l.at
+	return _feed_of(l).at if l.has("feed") else l.at
 
 func _process(_dt: float) -> void:
 	if Net.roll != roll:             # left through the menu
@@ -181,6 +208,9 @@ func _process(_dt: float) -> void:
 	_draw_text(l)
 	_mark.visible = false
 	match phase:
+		"place":
+			_hold()
+			_choose()
 		"home":
 			_hold()
 			var q := m.pl[0]
@@ -188,7 +218,7 @@ func _process(_dt: float) -> void:
 				_put(0, _home())
 			if q.p.distance_to(_home()) < 0.35 and since > 30:
 				if l.has("feed"):
-					_wind_up(l.feed)
+					_wind_up(_feed_of(l))
 				elif l.has("serve"):
 					_serve()
 				else:
@@ -196,7 +226,7 @@ func _process(_dt: float) -> void:
 		"feed":
 			_hold()
 			if m.tick >= m.pl[2].hit_at:
-				_feed(l.feed)
+				_feed(_feed_of(l))
 		"live":
 			if l.has("run"):
 				_hold()
@@ -417,9 +447,28 @@ func _draw_text(l: Dictionary) -> void:
 	_foot.text = "%s next lesson%s     %s menu" % [_key("skip"), "" if view.controls.pad else "     P previous", "Start" if view.controls.pad else "Esc"]
 	if single:
 		_foot.text = _foot.text.replace("menu", "all lessons")
+		if l.get("feed", {}) == HIGH:
+			_foot.text = "%s move the lob     " % _key("place") + _foot.text
+	if phase == "place":
+		_say.add_theme_color_override("font_color", UI.LEMON)
+		_say.text = "Where should the lobs come down? %s." % ("Move the circle with the left stick, then press A" if view.controls.pad else "Click on your half of the court")
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or phase == "off":
+		return
+	if phase == "place" and (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A):
+		if e is InputEventMouseButton:
+			view.controls.pad = false
+			_choose()
+		placed = true
+		_say.text = ""
+		Sfx.ui("ui_move")
+		_phase("home")
+		get_viewport().set_input_as_handled()
+		return
+	if single and phase != "place" and LESSONS[at].get("feed", {}) == HIGH and (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_LEFT_STICK):
+		Sfx.ui("ui_move")
+		_phase("place")
 		return
 	var pad: bool = e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK
 	if pad or e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_N:

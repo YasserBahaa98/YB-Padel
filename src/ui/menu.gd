@@ -12,13 +12,14 @@ const HOW := [
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Stand one step beside the ball. From a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading slows you down: arrive first, load second."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. Topspin is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
+	["Attack", "Anything high is an overhead: stand in the circle, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. E or A is the kick smash: loaded and on time it jumps out (x3 over the side, x4 over the back) or comes back to you. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
-	["Defend", "Lob to win the net back: loaded and on time it dives in deep behind them, late it hangs there to be smashed. Touch + topspin is a chiquita at their feet, touch + slice is a drop shot."],
-	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. Wait in the green circle. Their half is fine too, just not their court."],
+	["Defend", "Lob to win the net back: on time it dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita at their feet, touch + slice is a drop shot."],
+	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Topspin / kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with topspin or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
+const TRAILS := [["White", "plain", "A normal ball"], ["Red", "dies", "Slice, bandeja, drop: falls straight off the glass"], ["Purple", "vibora", "Vibora: jumps off the glass, sideways"], ["Blue", "lob", "Lob: high bounce, stays near the glass"], ["Orange", "smash", "Smash: fast and low"], ["Green", "kick", "Kick smash: jumps high"]]
+const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Menu", "Esc", "Start"]]
 
 var page := ""
 var _root: Control
@@ -493,7 +494,19 @@ func _how() -> void:
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 26)
 	g.add_theme_constant_override("v_separation", 13)
-	h.add_child(g)
+	var r_ := UI.vbox(26)
+	h.add_child(r_)
+	r_.add_child(g)
+	var c := GridContainer.new()
+	c.columns = 2
+	c.add_theme_constant_override("h_separation", 26)
+	c.add_theme_constant_override("v_separation", 11)
+	c.add_child(UI.label("Ball trail", 25, UI.LEMON, 700, 85))
+	c.add_child(Control.new())
+	for x: Array in TRAILS:
+		c.add_child(UI.label(x[0], 22, MatchView.TRAIL[x[1]], 700, 90))
+		c.add_child(UI.label(x[2], 22, UI.CREAM, 450, 95))
+	r_.add_child(c)
 	for s: String in ["", "Keyboard + mouse", "Gamepad"]:
 		g.add_child(UI.label(s, 22, UI.MINT, 700, 85))
 	for r: Array in KEYS:

@@ -15,7 +15,7 @@ static func _fly(p: Vector3, v: Vector3, s: Vector3, tf: float) -> Array:
 		var q := p + v * h + a * (0.5 * h * h)
 		if (p.z > 0.0) != (q.z > 0.0):
 			var y := lerpf(p.y, q.y, p.z / (p.z - q.z))
-			if absf(q.x) < T.HALF_W:
+			if absf(q.x) < T.HALF_W + 0.35:      # the post counts too
 				clear = minf(clear, y - Ball.net_h(q.x))
 		if from_out and (absf(p.x) < T.HALF_W) != (absf(q.x) < T.HALF_W) and absf(q.z) > T.DOOR and absf(q.z) < T.HALF_L and i < cnt - 1:
 			clear = minf(clear, minf(p.y, q.y) - Ball.wall_h(q.z) - 0.15)

@@ -249,7 +249,7 @@ func draw_trail(p: Vector3, dt: float, cam: Vector3) -> void:
 	_halo.global_position = p
 	for e: Array in _pts:
 		e[1] += dt
-	while not _pts.is_empty() and _pts[-1][1] > 0.26 + 0.12 * trail_pow:
+	while not _pts.is_empty() and _pts[-1][1] > 0.32 + 0.10 * trail_pow:
 		_pts.pop_back()
 	if _pts.is_empty() or (_pts[0][0] as Vector3).distance_to(p) > 0.06:
 		_pts.push_front([p, 0.0])
@@ -258,14 +258,15 @@ func draw_trail(p: Vector3, dt: float, cam: Vector3) -> void:
 		return
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var n := _pts.size()
+	var tc := trail_col.srgb_to_linear()          # vertex colours reach the shader as they are
 	for i in n:
 		var a: Vector3 = p if i == 0 else _pts[i][0]
 		var b: Vector3 = _pts[mini(i + 1, n - 1)][0]
 		var c: Vector3 = _pts[maxi(i - 1, 0)][0]
 		var d := (c - b)
-		var s := d.cross(cam - a).normalized() * (0.042 + 0.042 * trail_pow) * sqrt(1.0 - float(i) / n)
+		var s := d.cross(cam - a).normalized() * (0.08 + 0.03 * trail_pow) * sqrt(1.0 - float(i) / n)
 		var k := (1.0 - float(i) / n)
-		var col := Color(trail_col.r, trail_col.g, trail_col.b, k * k * (0.35 + 0.65 * trail_pow))
+		var col := Color(tc.r, tc.g, tc.b, k * (k * 0.5 + 0.5) * (0.7 + 0.3 * trail_pow))      # the colour is information: soft shots show it too
 		_im.surface_set_color(col); _im.surface_set_uv(Vector2(0, float(i) / n)); _im.surface_add_vertex(a + s)
 		_im.surface_set_color(col); _im.surface_set_uv(Vector2(1, float(i) / n)); _im.surface_add_vertex(a - s)
 	_im.surface_end()

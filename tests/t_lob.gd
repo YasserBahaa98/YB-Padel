@@ -56,7 +56,58 @@ func test_lob_beats_the_net() -> void:
 				land.append([-m.ball.p.z, k * T.DT / T.SUB])
 				if land.size() == 2: break
 		h.ok(land[0][0] > 8.4 and land[0][0] < 9.6, "lands deep behind the line: %.1f" % land[0][0])
-		h.ok(land[1][1] - land[0][1] > 0.7, "and can still be dug out: %.2f s" % (land[1][1] - land[0][1]))
+		h.ok(land[1][1] - land[0][1] > 0.9, "and can still be dug out: %.2f s" % (land[1][1] - land[0][1]))
+
+## Off the floor a lob jumps up, touches the glass gently and drops close to it.
+func test_lob_bounces_up() -> void:
+	for err in [0, 3, -3, -6]:
+		var b := hit(Vector3(0.7, 0.9, 8.5), Inp.LOB, 0.6, err, Vector2(0.2, 0.9)).ball
+		var bn := 0
+		var up := 0.0
+		var first := 0.0
+		var glass := 0.0
+		for k in 900:
+			var e := b.step(T.DT / T.SUB)
+			if e == Ball.FLOOR:
+				bn += 1
+				if bn == 1: first = -b.p.z
+				if bn == 2: break
+			elif e == Ball.GLASS: glass = b.v.length()
+			if bn == 1: up = maxf(up, b.p.y)
+		print("    err %+d: lands %.1f, jumps to %.1f, off the glass at %.1f m/s, second bounce at %.1f" % [err, first, up, glass, -b.p.z])
+		h.ok(up > 1.5 and up < 2.6, "it jumps up")
+		h.ok(absf(-b.p.z - first) < 2.6 and glass < 6.5, "and stays where it is")
+
+func test_net_shot_from_outside() -> void:
+	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["late", Vector3(6.3, 1.0, -1.0), -4, 0.0, false], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
+		for btn in [Inp.FLAT, Inp.LOB]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(6, 0, 1)})
+			for i in [2, 3]: m.pl[i].on = false
+			m.bounces = 1
+			m.exited = 1
+			m.ball.p = x[1]
+			var q := m.pl[0]
+			q.p = x[1] + Vector3(-0.7, -1.0, 0.4)
+			q.charge = 0.8; q.err = x[2]; q.last_q = 1.0; q.ax = 0.3; q.az = x[3]; q.b = btn
+			m._hit(0)
+			var net := false
+			var top := 0.0
+			var first := Vector3.ZERO
+			var won := -1
+			for k in 400:
+				m.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
+				top = maxf(top, m.ball.p.y)
+				for e in m.events:
+					if e.type == "ball" and e.hit == Ball.NET and m.bounces == 0: net = true
+					if e.type == "ball" and e.hit == Ball.FLOOR and first == Vector3.ZERO: first = e.p
+					if e.type == "point": won = e.team
+				m.events.clear()
+				if won >= 0: break
+			print("    %s, %s: net %s, up to %.1f, lands %.1f, %.1f, won by %d" % [x[0], "lob" if btn == Inp.LOB else "flat", net, top, first.x, first.z, won])
+			h.ok(net == (x[4] and btn == Inp.FLAT), "into the net only from the right place, on time: %s" % x[0])
+			h.ok(won == 0, "a legal shot")
+			h.ok(btn != Inp.LOB or top > 4.3, "a lob goes high over the fence")
 
 func test_kick_smash_comes_home() -> void:
 	for z in [1.8, 2.8, 4.2]:

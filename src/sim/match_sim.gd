@@ -675,7 +675,16 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 		return T.K.BLOCK
 	if bounces == 0:
 		return T.K.VOLLEY
-	return T.K.TOP if q.b & Inp.TOP else (T.K.SLICE if q.b & Inp.SLICE else T.K.FLAT)
+	return T.K.SLICE if q.b & Inp.SLICE else T.K.FLAT
+
+## From outside, is the straight way from a to b through the open doorway?
+static func door_open(a: Vector3, b: Vector3) -> bool:
+	var w := signf(a.x) * T.HALF_W
+	return absf(a.x) > T.HALF_W and absf(b.x) < T.HALF_W and absf(lerpf(a.z, b.z, (w - a.x) / (b.x - a.x))) < T.DOOR - 0.15
+
+## An outside ball on their half may be driven straight into the net: it drops dead on their side.
+static func net_kill(b: Vector3, z: float, aim: Vector2) -> bool:
+	return b.z * z < 0.0 and aim.y <= T.NET_AIM and door_open(b, Vector3(aim.x * T.HALF_W * 0.93, 0, 0))
 
 func _hit(i: int) -> void:
 	var q := pl[i]
@@ -684,6 +693,11 @@ func _hit(i: int) -> void:
 	var serving := ph == Ph.TOSS
 	var k := shot_kind(q, tm, serving)
 	var d: Array = T.SHOT[k]
+	var lob := q.b & Inp.LOB != 0 and k in [T.K.LOB, T.K.SAVE]
+	if k == T.K.SAVE and not lob and q.b & Inp.SLICE:      # the soft way back in
+		d = [9.0, 13.0, -6.0, 0.0, 0.35, 2.5, 8.0, 0.0, 0.4]
+	elif lob:
+		d = T.SHOT[T.K.LOB]
 	var c := q.charge
 	var off_wall := walled and not serving
 	var in_speed := ball.v.length()
@@ -704,7 +718,7 @@ func _hit(i: int) -> void:
 		sev = minf(sev + heat * 0.55 * maxf(0.0, absf(q.err) - T.PERFECT), 2.0)
 	# a mistimed ground shot floats back short and soft; only a charged one still flies out or finds the net
 	var weak := 0.0
-	if not q.over and k in [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY]:
+	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY]:
 		weak = maxf(late * (1.0 - 0.6 * c), far * 0.8)
 
 	# target
@@ -712,7 +726,7 @@ func _hit(i: int) -> void:
 	var dep := clampf(q.az * T.HALF_L, d[5], d[6])
 	var short := maxf(maxf(weak, heat), far * 0.8)
 	var clean := clampf(1.0 - 1.2 * late - far, 0.0, 1.0) * (0.75 + 0.25 * c)      # how good a lob
-	if k == T.K.LOB:
+	if lob:
 		dep = lerpf(d[5], d[6], clean)                        # its depth is earned, not aimed
 	else:
 		dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
@@ -736,7 +750,7 @@ func _hit(i: int) -> void:
 		pace += minf(in_speed, 25.0) * 0.12
 	pace *= 1.0 - 0.3 * weak - 0.35 * heat
 	var top: float = d[2]
-	if k == T.K.LOB:
+	if lob:
 		pace = maxf(4.0, flat.length() / lerpf(T.LOB_AIR[0], T.LOB_AIR[1], clean))
 		top = lerpf(top, T.LOB_TOP, clean)
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
@@ -744,20 +758,28 @@ func _hit(i: int) -> void:
 		if q.b & Inp.TOP: top = 6.0
 		elif q.b & Inp.FLAT: top = 0.0
 		else: top = -7.0
-	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.TOP, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else 99.0
+	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else 99.0
+	if k == T.K.SAVE and not lob and net_kill(ball.p, z, Vector2(q.ax, q.az)):
+		if perfect:
+			tgt = Vector3(q.ax * T.HALF_W * 0.93, 0.45, z * 0.1)
+			clr = -9.0
+			top = 0.0
+			pace = lerpf(11.0, 18.0, c)
+		else:                                                 # greedy and off the beat: it sits up in front of them
+			tgt = Vector3(q.ax * T.HALF_W * 0.5, T.R, -z * 4.0)
+			air = 99.0
+			pace = 6.0
 	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	ball.v = r[0]
 	ball.s = r[1]
-	ball.kick = T.LOB_DIE * clean if k == T.K.LOB else float(d[7]) * (0.35 + 0.65 * c) * good
+	ball.kick = T.LOB_BOUNCE if lob else float(d[7]) * (0.35 + 0.65 * c) * good
 	# back over the net off their glass, or out over the walls, is a finisher: a loaded, well-timed kick smash, or a perfect flat one from up close
 	var may := k == T.K.KICK and ball.p.z * z < T.KICK_FROM and absi(q.err) <= T.PERFECT + 1 and q.last_q > T.FOOT_OK and q.charge >= T.BRING_BACK or k == T.K.SMASH and perfect and ball.p.z * z < T.KICK_FROM
-	if not may and not serving:
+	if not may and not serving and not lob:
 		for n in 8:
 			if not Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
 				break
-			if k == T.K.LOB:                 # keep the flight, soften the landing
-				ball.kick = maxf(ball.kick - 0.08, -0.9)
-				continue
+
 			pace *= 0.9
 			top *= 0.85
 			ball.kick = ball.kick * 0.8 if ball.kick > 0.0 else -0.5
@@ -790,7 +812,7 @@ func _hit(i: int) -> void:
 		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
 			pl[j].split = T.SPLIT_T
 	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": c, "q": good, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side})
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b})
 
 # ------------------------------------------------------------------ look-ahead (bots, timing ring, landing marker)
 

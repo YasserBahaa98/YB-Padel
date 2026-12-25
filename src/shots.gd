@@ -1199,13 +1199,12 @@ func clip() -> void:
 			["TIMING: PERFECT", "Let go as the ring closes: full power", ground, {"btn": Inp.FLAT}, K.FLAT],
 			["TIMING: TOO LATE", "Let go after the ring closes", ground, {"btn": Inp.FLAT, "off": -6}, K.FLAT],
 			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
-			["TOPSPIN", "E", ground, {"btn": Inp.TOP}, K.TOP],
 			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
 			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
 			["CHIQUITA", "Q + E: a soft ball at their feet", ground, {"btn": Inp.TOP | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
 			["DROP SHOT", "Q + right mouse", ground, {"btn": Inp.SLICE | Inp.TOUCH}, K.DROP],
 			["BLOCK", "A quick tap", ground, {"btn": Inp.FLAT, "hold": 3}, K.BLOCK],
-			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.TOP],
+			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.FLAT],
 			["BAJADA", "Attack a high ball coming off the glass", ground, {"wait": "wall", "btn": Inp.FLAT, "to": Vector3(0.6, 0, 7.6), "at": Vector3(0, 0, 7.6), "pace": 15.0, "top": 6.0, "hold": 20}, K.BAJADA],
 			["BLOCKING A SMASH", "The same tap against a hard smash only pops it up", ground, {"btn": Inp.FLAT, "hold": 3, "from": Vector3(0.4, 2.6, -4), "to": Vector3(0.75, 0, 6.4), "at": Vector3(0, 0, 2.6), "pace": 34.0, "clr": 0.1, "fk": T.K.SMASH}, K.BLOCK],
 			["", "", 2, 2],
@@ -1470,6 +1469,95 @@ func spot() -> void:
 	await snap("spot_far")
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].t > 8)
 	await snap("spot_there")
+
+## The lob lands where the pupil clicked, and a lesson can be played from there.
+func place() -> void:
+	_game()
+	app.menu.show_page("main")
+	await _frames(10)
+	await _click("Tutorial")
+	await _frames(10)
+	var nr := 0
+	for i in Tutor.LESSONS.size():
+		if Tutor.LESSONS[i].t == "KICK SMASH": nr = i + 1
+	await _click("%d " % nr)
+	await _frames(40)
+	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
+	_want(t.phase == "place", "a kick smash lesson asks for the spot first")
+	var m := t.m
+	Net.local_input = func() -> int:
+		if t.phase == "home":
+			return t._input_now()
+		var s := m.smash_spot(0)
+		var i := _pupil(t, m, {"run": []})
+		if s.is_empty() or m.last_team != 1 or t.phase != "live":
+			return i
+		var d: Vector3 = s[1] - m.pl[0].p
+		return Inp.pack(Vector2(d.x, d.z) * 3.0 if d.length() > 0.1 else Vector2.ZERO, Vector2(0, 0.6), Inp.btn(i))
+	for at: Vector3 in [Vector3(-2.5, 0, 6.5), Vector3(3.5, 0, 8.0)]:
+		if t.phase != "place":
+			t._phase("place")
+		await _frames(3)
+		var px: Vector2 = app.view.cam.unproject_position(at)
+		get_viewport().warp_mouse(px)
+		await _frames(3)
+		if at.x < 0: await snap("place")
+		t.drop = at                               # another window may hold the real mouse
+		t.placed = true
+		t._phase("home")
+		await _till(func() -> bool: return t.phase == "live", 400)
+		var land := Vector3.ZERO
+		for k in 170:
+			if m.path_bounces(k) > 0:
+				land = m.path_at(k)
+				break
+		_want(Vector2(land.x - at.x, land.z - at.z).length() < 0.5, "the lob comes down at %s, wanted %s" % [land, at])
+		await _till(func() -> bool: return not t.hit.is_empty() or t.phase != "live", 300)
+		_want(not t.hit.is_empty() and t.hit.over, "and it can be smashed from there: %s" % [t._say.text])
+		if at.x < 0: await snap("place_hit")
+
+## Every trail colour on a ball coming in, by day and by night.
+func trails() -> void:
+	var o := Image.create(1800, 760, false, Image.FORMAT_RGB8)
+	for i in 6:
+		_game()
+		var m := _scene({"btn": 0, "to": Vector3(0.7, 0, 5.2), "from": Vector3(-1, 1, -7), "at": Vector3(1.6, 0, 8.6), "pace": 14.0})
+		await _frames(3)
+		app.view.fx.trail_col = MatchView.TRAIL.values()[i]
+		app.view.fx.trail_pow = 0.35
+		await _till(func() -> bool: return m.ball.p.z > 1.0, 200)
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		o.blit_rect(im, Rect2i(660, 330, 600, 380), Vector2i(i % 3 * 600, i / 3 * 380))
+	o.save_png("res://shots/trails.png")
+
+## Outside on their half, close to the net: the aim reaches the net, and a perfect flat goes into it.
+func netkill() -> void:
+	_game()
+	var m := _scene({"btn": 0, "to": Vector3(0, 0, 5), "at": Vector3(6.2, 0, -0.9)})
+	m.pl[0].p = Vector3(6.2, 0, -0.9)
+	m.bounces = 1
+	m.crossed = false
+	m.exited = 1
+	m.ball.p = Vector3(6.9, 1.6, -1.9)
+	m.ball.v = Vector3(0, 2.5, 0.35)
+	m.ball.s = Vector3.ZERO
+	m.traj += 1
+	var o := {"on": false}
+	Net.local_input = func() -> int:
+		var best := m.best_contact(0, 90)
+		if m.last_team == 0 or best < 0: return Inp.pack(Vector2.ZERO, Vector2(0.4, 0.02), 0)
+		o.on = best > T.LEAD
+		return Inp.pack(Vector2.ZERO, Vector2(0.4, 0.02), Inp.FLAT if o.on else 0)
+	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].t > 6, 120)
+	_want(app.view.controls.to_net, "the aim may go to the net")
+	await snap("netkill_aim")
+	await _till(func() -> bool: return m.last_team == 0, 120)
+	_want(m.last_kind == T.K.SAVE, "an exit save")
+	await _till(func() -> bool: return m.ph != MatchSim.Ph.RALLY, 300)
+	_want(m.winner == 0, "and the point is won")
+	await snap("netkill_done")
 
 ## The controls window and the counters.
 func keys() -> void:

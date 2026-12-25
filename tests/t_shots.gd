@@ -9,7 +9,7 @@ static func setup(m: MatchSim, o: Dictionary) -> void:
 	m.ph = MatchSim.Ph.RALLY
 	m.last_team = 1
 	m.last_slot = 2
-	m.last_kind = o.get("fk", T.K.TOP)
+	m.last_kind = o.get("fk", T.K.FLAT)
 	m.rally = 5
 	m.ball.p = o.get("from", Vector3(0, 1, -7))
 	var r := Shots.solve(m.ball.p, o.to, o.get("top", 0.0), 0.0, o.get("pace", 12.0), o.get("clr", 0.4))
@@ -74,7 +74,7 @@ func _is(o: Dictionary, base: Dictionary, kind: int, win := true) -> Dictionary:
 
 func test_ground_shots() -> void:
 	_is({"btn": Inp.FLAT}, BASE, T.K.FLAT)
-	_is({"btn": Inp.TOP}, BASE, T.K.TOP)
+	_is({"btn": Inp.TOP}, BASE, T.K.FLAT)
 	_is({"btn": Inp.SLICE}, BASE, T.K.SLICE)
 	_is({"btn": Inp.LOB}, BASE, T.K.LOB)
 	_is({"btn": Inp.TOP | Inp.TOUCH}, BASE, T.K.CHIQUITA)
@@ -114,7 +114,7 @@ func test_x4_needs_skill() -> void:
 	h.ok(r.x != 2, "an uncharged smash must not go x4")
 
 func test_wall_returns() -> void:
-	var r := _is({"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, BASE, T.K.TOP)
+	var r := _is({"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, BASE, T.K.FLAT)
 	h.ok(r.hit and r.hit.wall, "played off the back glass")
 	r = _is({"wait": "wall", "btn": Inp.FLAT, "to": Vector3(0.6, 0, 7.6), "at": Vector3(0, 0, 7.6), "pace": 15.0, "top": 6.0, "hold": 20}, BASE, T.K.BAJADA)
 	h.ok(r.hit and r.hit.wall, "bajada comes off the back glass")

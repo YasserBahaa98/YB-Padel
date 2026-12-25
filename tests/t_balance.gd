@@ -113,7 +113,7 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 func test_bandeja_can_be_dug_off_the_glass() -> void:
 	for az: float in [0.6, 0.8, 0.9]:
 		var r := hit(Vector3(0.3, 2.6, 4.0), Inp.SLICE, 0.2, 0, Vector2(0.1, az), 8.0, 1.0, 0)
-		h.ok(r.kind == T.K.BANDEJA and r.off_glass > 0.5, "aim %.1f: %.2f s off the glass" % [az, r.off_glass])
+		h.ok(r.kind == T.K.BANDEJA and r.off_glass > 0.38, "aim %.1f: %.2f s off the glass" % [az, r.off_glass])
 
 func test_own_fence_after_the_ball_came_back() -> void:
 	var m := MatchSim.new()

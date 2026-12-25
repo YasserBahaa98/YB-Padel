@@ -99,11 +99,13 @@ func step(dt: float) -> int:
 			top = s.dot(Vector3.UP.cross(hv.normalized()))
 		var sp := -v.y
 		var e := clampf(T.E_FLOOR + top * T.SPIN_E - maxf(0.0, sp - 6.0) * 0.006, 0.45, 0.9)
-		if kick < 0.0:               # a dying bounce takes the spin with it
-			s *= 1.0 + kick
 		_surf(Vector3.UP, e, T.MU_FLOOR)
-		if kick != 0.0:              # a kick smash jumps, a flat one skids
-			v = Vector3(v.x * (1.0 - kick * 0.25), v.y * (1.0 + kick), v.z * (1.0 - maxf(kick, -0.3) * 0.25))
+		if kick <= T.LOB_BOUNCE:     # a lob drops from the sky: it jumps up and hardly travels, so the glass only nudges it back
+			v = Vector3(v.x * T.LOB_ON, clampf(sp * 0.55, 4.0, T.LOB_UP), v.z * T.LOB_ON)
+			s *= 0.1
+			kick = 0.0
+		elif kick != 0.0:            # a kick smash jumps, a flat one skids
+			v = Vector3(v.x * (1.0 - kick * 0.25), v.y * (1.0 + kick), v.z * (1.0 - kick * 0.25))
 			kick = 0.0
 		ev = FLOOR
 	return ev

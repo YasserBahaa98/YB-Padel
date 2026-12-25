@@ -23,10 +23,10 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Move | W A S D | Left stick |
 | Aim | Mouse, pointing at their court | Right stick, or left stick |
 | Flat | Left mouse | X |
-| Topspin, kick smash | E or a mouse side button | A |
+| Kick smash (high balls) | E or a mouse side button | A |
 | Slice, bandeja, vibora | Right mouse | B |
 | Lob | Space | Y |
-| Touch: with topspin or slice | Q or Ctrl | LB or LT |
+| Touch: with kick smash or slice button | Q or Ctrl | LB or LT |
 | Dash | Shift | RB or RT |
 | Camera: Club, TV, Balcony, Courtside | C | Right stick click |
 | Emotes | 1 to 7 | D-pad (four of them) |
@@ -47,24 +47,25 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 - **The dial.** Blades outside the ring: early. On it: now. Inside it: late. A second, faint dial shows the chance after the glass.
 - **Feet.** Nothing pulls you to the ball. Stand one step beside it: from a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and load second. Standing still as the opponent hits gives you a fast first step.
 - **Overheads.** A high ball is met long before it lands, so a circle shows where to stand for the smash. It turns green when you are there. Too far back still gives an overhead, only a weaker one. No circle means you cannot get there: let it bounce.
-- **Lobs.** Aim only left or right: the depth is earned. Loaded and on time, a lob climbs over the net players and dives down deep behind the service line, too quick to reach from the net. A late or stretched one hangs and lands short, ready to be smashed. Winning smashes only work from within 5.2 m of the net.
+- **Lobs.** Aim only left or right: the depth is earned. Loaded and on time, a lob climbs over the net players and dives down deep behind the service line, too quick to reach from the net. Off the floor it jumps up high and only just touches the glass. A late or stretched one hangs and lands short, ready to be smashed. Winning smashes only work from within 5.2 m of the net.
+- **Ball trail.** Its colour tells what the ball will do. White: a normal ball. Red: slice, bandeja or drop shot, falls straight down off the glass. Purple: vibora, comes off the glass stronger and sideways. Blue: lob. Orange: smash, fast and low. Green: kick smash, jumps high.
 - **Tap.** A very short press is a block. It tames normal balls. A hard smash only pops up off it, and a badly timed tap loses the point: load the volley, or step back and use the glass.
-- **A bad contact is a weak ball.** A mistimed drive, topspin or slice floats back short. It never turns into a high lob.
+- **A bad contact is a weak ball.** A mistimed drive or slice floats back short. It never turns into a high lob.
 - **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a loaded and nearly perfect kick smash, or a perfect flat smash from close to the net.
 
 | Shot | How |
 |---|---|
-| Drive, topspin, slice, lob | The four shot buttons from the back |
+| Drive, slice, lob | The flat, slice and lob buttons from the back |
 | Volley | Any shot button before the ball bounces |
-| Chiquita | Touch + topspin: slow, at the feet of the net players |
+| Chiquita | Touch + kick smash button: slow, at the feet of the net players |
 | Drop shot | Touch + slice |
 | Off the glass | Let it bounce and come off the wall, then play it. The ring already knows about the wall |
 | Bajada | Hit a high ball coming off your back glass |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
 | Vibora | The same with a full charge: side spin that bites on the glass |
 | Smash | Flat on a high ball: the fastest shot, low off the glass |
-| Kick smash | Topspin on a high ball: slower, jumps much higher. Loaded and on time it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
-| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. The white line shows what is under the ball, the yellow one where it goes, the green circle where to stand |
+| Kick smash | The kick smash button on a high ball: slower, jumps much higher. Loaded and on time it leaves over the side (aim short and wide, x3) or over the back wall (short and straight, x4) |
+| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. The white line shows what is under the ball, the yellow one where it goes, the green circle where to stand. Flat drives it, slice is softer, lob goes high over the fence. From close to the net on their half you can aim right at the net and drive it in there, but only a perfect hit works; anything else sits up for them |
 
 At 40-40 the next point wins the game. The receivers can change sides with the lob button.
 

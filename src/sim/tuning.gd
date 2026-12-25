@@ -73,14 +73,13 @@ const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
 const ERR_DEPTH := 3.6             # m long/short at worst timing
 const ERR_NET := 0.75              # m of net clearance lost when late
 
-enum K { SERVE, FLAT, TOP, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA }
-const K_NAME: Array[String] = ["SERVE", "DRIVE", "TOPSPIN", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA"]
+enum K { SERVE, FLAT, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA }
+const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA"]
 
 # pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
 const SHOT := {
 	K.SERVE:    [13.0, 19.0,  -3.0,  2.0, 0.22, 4.2, 6.6, 0.0, 0.7],
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
-	K.TOP:      [12.0, 18.0,   8.0,  0.0, 0.60, 4.0, 9.0, 0.0, 0.6],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
 	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # depth: a bad one, a clean one
 	K.BLOCK:    [12.0, 12.0,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
@@ -89,15 +88,18 @@ const SHOT := {
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
 	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.0, 0.56, 1.0],
-	K.BANDEJA:  [12.0, 15.0,  -1.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
-	K.VIBORA:   [16.0, 22.0,  -4.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
-	K.SAVE:     [11.0, 15.0,   2.0,  0.0, 0.5,  4.0, 9.0, 0.0, 0.5],
+	K.BANDEJA:  [12.0, 15.0,  -5.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
+	K.VIBORA:   [16.0, 22.0,   1.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
+	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
 const LOB_AIR := [2.15, 1.3]      # flight of a lob in seconds: a bad one hangs there to be smashed, a loaded clean one is gone
 const LOB_TOP := 45              # and dives behind them: spin enough to drop far steeper than a plain ball
-const LOB_DIE := -0.8             # its bounce, so that it stays low between floor and glass
+const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
+const LOB_UP := 6.6
+const LOB_ON := 0.34
+const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no smash leaves the court or comes home
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it

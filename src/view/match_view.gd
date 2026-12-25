@@ -8,7 +8,8 @@ signal called(text: String, sub: String, col: Color)
 signal popped(text: String, at: Vector3, col: Color, size: int)
 
 const BALL_R := 0.075                          # drawn larger than the real thing so it reads at speed
-const SPIN_COL := {"flat": Color(1.0, 0.95, 0.55), "top": Color(1.0, 0.55, 0.18), "slice": Color(0.35, 0.85, 1.0), "lob": Color(0.85, 0.65, 1.0), "smash": Color(1.0, 0.28, 0.16), "touch": Color(0.55, 1.0, 0.65)}
+## What the ball will do, told by the colour of its trail. The controls list and the help page use the same colours.
+const TRAIL := {"plain": Color(1.0, 0.98, 0.9), "dies": Color(1.0, 0.13, 0.12), "vibora": Color(0.72, 0.28, 1.0), "lob": Color(0.25, 0.75, 1.0), "smash": Color(1.0, 0.55, 0.0), "kick": Color(0.2, 1.0, 0.3)}
 const REC := 420                               # ticks kept for replays
 
 const TALK := {
@@ -536,6 +537,18 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		controls.point()
 		var a := controls.aim
 		var tgt := Vector2(a.x * T.HALF_W * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
+		# outside on their half: with a clear way through the door the aim goes all the way to the net
+		var kill := false
+		controls.to_net = false
+		if mine and m.exited > 0:
+			var bc := m.best_contact(s, 90)
+			var c := m.path_at(maxi(bc, 0))
+			controls.to_net = bc >= 0 and MatchSim.net_kill(c, side, Vector2(a.x, 0.0))
+			kill = bc >= 0 and MatchSim.net_kill(c, side, a) and not q.b & Inp.LOB
+			if controls.to_net:
+				tgt.y = a.y * T.HALF_L
+			if kill:
+				tgt.y = 0.12
 		if serving:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * 5.0, 0.35, 4.75), clampf(a.y * T.HALF_L, 4.2, 6.6))
@@ -548,7 +561,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var c := q.charge if q.st == Pl.CHARGE else 0.0
 		var rc := fx.reticle.material_override as ShaderMaterial
 		rc.set_shader_parameter("charge", c)
-		rc.set_shader_parameter("col", UI.CREAM.lerp(UI.CORAL, c * c))
+		rc.set_shader_parameter("col", UI.LEMON if kill else UI.CREAM.lerp(UI.CORAL, c * c))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it, where it goes and where to wait
 	if mine and m.exited > 0:
@@ -642,13 +655,13 @@ func _place(dt: float) -> void:
 
 # ------------------------------------------------------------------ events -> feel
 
-static func family(k: int, b: int) -> String:
-	if k in [T.K.SMASH, T.K.KICK, T.K.BAJADA]: return "smash"
-	if k == T.K.LOB: return "lob"
-	if k in [T.K.CHIQUITA, T.K.DROP]: return "touch"
-	if k in [T.K.SLICE, T.K.BANDEJA, T.K.VIBORA] or (k == T.K.VOLLEY and b & Inp.SLICE): return "slice"
-	if k == T.K.TOP: return "top"
-	return "flat"
+static func family(k: int, b := 0) -> String:
+	if k == T.K.KICK: return "kick"                                  # jumps high and comes back
+	if k in [T.K.SMASH, T.K.BAJADA]: return "smash"                  # fast and low
+	if k == T.K.VIBORA: return "vibora"                              # skids sideways, strong off the glass
+	if k == T.K.LOB or k == T.K.SAVE and b & Inp.LOB: return "lob"
+	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP] or k == T.K.SAVE and b & Inp.SLICE: return "dies"      # drops straight off the glass
+	return "plain"
 
 func _event(e: Dictionary) -> void:
 	_rec_ev.append(e)
@@ -728,7 +741,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	var k: int = e.kind
 	var mine := i == roll.seat
 	var z := MatchSim.zs(MatchSim.team(i))
-	var fam := family(k, 0)
+	var fam := family(k, e.get("btn", 0))
 	var pitch := 0.62 if rp else 1.0
 	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA] and e.charge > 0.3
 	Sfx.at("hit_hard" if pw > 0.52 or heavy else ("hit_mid" if pw > 0.2 else "hit_soft"), p, lerpf(-5.0, 4.0, pw), pitch * lerpf(1.08, 0.92, pw))
@@ -740,12 +753,12 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		Sfx.at("whoosh_big", p, 0.0, pitch)
 	var dir := Vector3(0, 0.25, -z)
 	var skin: Color = Looks.ch(who[i].char).racket[1]
-	fx.burst("spark", p, dir, SPIN_COL[fam] if e.perfect else Color(1, 0.95, 0.75), 0.25 + 0.75 * pw)
+	fx.burst("spark", p, dir, TRAIL[fam] if e.perfect else Color(1, 0.95, 0.75), 0.25 + 0.75 * pw)
 	if pw > 0.35 or e.perfect:
 		fx.burst("juice", p, dir + Vector3(0, 0.4, 0), skin, 0.2 + 0.8 * pw)
 	if e.perfect:
-		fx.wave(p, SPIN_COL[fam], 1.0, 1.0)
-	fx.trail_col = SPIN_COL[fam]
+		fx.wave(p, TRAIL[fam], 1.0, 1.0)
+	fx.trail_col = TRAIL[fam]
 	fx.trail_pow = clampf(pw * 1.1 + (0.25 if e.perfect else 0.0), 0.05, 1.0)
 	_squash = 1.0
 	_squash_n = Vector3(0, 0.1, z).normalized()
