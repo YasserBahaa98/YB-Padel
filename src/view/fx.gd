@@ -169,6 +169,14 @@ func mark(at: Vector3, strong: float) -> void:
 	m.scale = Vector3.ONE * (0.8 + strong * 0.6)
 	m.set_meta("life", 5.0)
 
+## One of everything, so that its shader is compiled before the first rally. The ring ignores scale, so it is made clear.
+func warm_up() -> void:
+	(ring.material_override as ShaderMaterial).set_shader_parameter("amount", 0.0)
+	for n: String in _pools:
+		burst(n, global_position)
+	for i in 3:
+		draw_trail(global_position + Vector3(0, 0, i * 0.1), 0.0, Vector3.UP)
+
 func reset_trail() -> void:
 	_pts.clear()
 
