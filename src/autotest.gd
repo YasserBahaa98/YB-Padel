@@ -62,7 +62,10 @@ func _process(d: float) -> void:
 					m.pl[0].winners + m.pl[1].winners, m.pl[2].winners + m.pl[3].winners, m.pl.map(func(p: Pl) -> int: return p.hits),
 					Net.conn_kind() if role != "host" else str(Net.players.values().map(func(p: Dictionary) -> String: return p.kind)),
 					rtts[rtts.size() / 2] if rtts else 0, Net.roll.corrections, Net.roll.rewinds])
-	if t > float(o.get("max", "900")):
+	if Net.roll and Engine.get_process_frames() % 1800 == 0:
+		var m := Net.roll.sim
+		print("%s at %d s: tick %d ph %d pt %d games %s pts %s rally %d hits %s" % [role, t, m.tick, m.ph, m.pt, m.games, m.pts, m.rally, m.pl.map(func(p: Pl) -> int: return p.hits)])
+	if t > float(o.get("max", "1800")):
 		_finish("TIMEOUT ph %s" % (Net.roll.sim.ph if Net.roll else -1))
 
 func _finish(s: String) -> void:

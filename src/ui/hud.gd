@@ -57,6 +57,7 @@ func _ready() -> void:
 	_sub = _big(34, 0.055)
 	_sub.position.y += 112
 	_sub.add_theme_font_override("font", UI.font(500, 90))
+	_sub.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.88), 0.0, 10, 18))      # the neon sign is right behind it
 	for i in 10:
 		var l := UI.label("", 32, UI.CREAM, 800, 80)
 		l.add_theme_constant_override("outline_size", 10)
@@ -141,6 +142,7 @@ func toast(s: String) -> void:
 func call_out(text: String, sub: String, col: Color) -> void:
 	_call.text = text
 	_sub.text = sub
+	_sub.visible = sub != ""
 	_call.add_theme_color_override("font_color", col)
 	_call_t = 2.1
 	_call.pivot_offset = _call.get_combined_minimum_size() * 0.5
