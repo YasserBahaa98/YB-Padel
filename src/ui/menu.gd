@@ -19,7 +19,7 @@ const HOW := [
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const TRAILS := [["Red", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Green", "power", "Power: smash, kick smash, vibora, rulo"]]
+const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, kick smash, vibora, rulo"]]
 const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
 
 var page := ""

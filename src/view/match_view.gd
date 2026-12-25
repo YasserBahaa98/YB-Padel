@@ -9,7 +9,7 @@ signal popped(text: String, at: Vector3, col: Color, size: int)
 
 const BALL_R := 0.075                          # drawn larger than the real thing so it reads at speed
 ## How hard the ball was hit, told by the colour of its trail. The controls list and the help page use the same colours.
-const TRAIL := {"soft": Color(1.0, 0.13, 0.12), "plain": Color(1.0, 0.98, 0.9), "power": Color(0.2, 1.0, 0.3)}
+const TRAIL := {"soft": Color(0.25, 0.75, 1.0), "plain": Color(1.0, 0.98, 0.9), "power": Color(1.0, 0.13, 0.12)}
 const REC := 420                               # ticks kept for replays
 
 const TALK := {
