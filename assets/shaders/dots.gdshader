@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
-// Dashes along Y, for the line under a ball that has left the cage and its way over the ground.
+// Dashes along Y, for the line under a ball that has left the cage.
 uniform float len = 1.0;          // metres
 uniform float flow = 0.0;         // dashes per second along the line
 uniform vec4 col : source_color = vec4(1.0);
-uniform float amount = 1.0;
+uniform float amount = 0.45;
 void fragment() {
 	float d = fract((1.0 - UV.y) * len / 0.42 - TIME * flow) - 0.5;
 	vec2 p = vec2((UV.x - 0.5) * 2.0, d * 2.6);
