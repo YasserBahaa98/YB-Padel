@@ -254,12 +254,8 @@ const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "
 func smash() -> void:
 	var m := _scene(X4.duplicate(true))
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].charge > 0.8)
-	_want(app.view.power > 0.5, "the racket glows on a kick smash at the net")
+	_want(app.view.power > 0.5, "a kick smash at the net shows its power")
 	await snap("smash_charge")
-	Opt.timing = 1
-	await _frames(1)
-	await snap("smash_charge_ring")
-	Opt.timing = 0
 	await _till(func() -> bool: return m.last_slot == 0 and m.pt == 2)
 	await snap("smash_hit")
 	await _till(func() -> bool: return m.exited == 2)
@@ -315,7 +311,7 @@ func _one(n: String, o: Dictionary, lead := 22, count := 24) -> void:
 		return k >= 0 and k < lead or m.pl[0].st == Pl.SWING)
 	app.hud.process_mode = Node.PROCESS_MODE_DISABLED
 	app.hud.hide()
-	Opt.timing = 2
+	Opt.timing = 1
 	for l: Label3D in app.view.tags:
 		l.pixel_size = 0.0
 	await _strip("strip_" + n, func(c: Camera3D) -> void:
@@ -982,7 +978,7 @@ func effects() -> void:
 	a.hide_back(1)
 	var fx := Fx.new()
 	add_child(fx)
-	for q: MeshInstance3D in [fx.shadow, fx.land, fx.ring, fx.reticle]:
+	for q: MeshInstance3D in [fx.shadow, fx.land, fx.reticle]:
 		q.hide()
 	var ball: Node3D = load("res://assets/models/ball.glb").instantiate()
 	add_child(ball)
@@ -1084,8 +1080,6 @@ func probe() -> void:
 		pop.call("ball", "ball", v.ball.position, at)
 		pop.call("cam", "cam", v._cam_p, at)
 		pop.call("camlook", "camt", v._cam_t, at)
-		if v.fx.ring.visible: pop.call("ring", "ring", v.fx.ring.position, at)
-		else: hist.erase("ring")
 		for i in 4:
 			var f: Fruit = v.fruits[i]
 			if f == null or f._g.is_empty(): continue
@@ -1201,9 +1195,9 @@ func clip() -> void:
 
 	var K := T.K
 	for e: Array in [
-			["TIMING: TOO EARLY", "Let go before the ring closes: weak and wild", ground, {"btn": Inp.FLAT, "off": 6}, K.FLAT],
-			["TIMING: PERFECT", "Let go as the ring closes: full power", ground, {"btn": Inp.FLAT}, K.FLAT],
-			["TIMING: TOO LATE", "Let go after the ring closes", ground, {"btn": Inp.FLAT, "off": -6}, K.FLAT],
+			["TIMING: TOO EARLY", "Let go before the green: weak and wild", ground, {"btn": Inp.FLAT, "off": 6}, K.FLAT],
+			["TIMING: PERFECT", "Let go in the green: full power", ground, {"btn": Inp.FLAT}, K.FLAT],
+			["TIMING: TOO LATE", "Let go after the green", ground, {"btn": Inp.FLAT, "off": -6}, K.FLAT],
 			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
 			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
 			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
@@ -1293,51 +1287,31 @@ func marks() -> void:
 			await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD in range(1, t + 1))
 			await snap("marks_%s_%d" % [v[0], t])
 
-## The timing dial from far to late, over the bright court and the dark glass.
-func ring() -> void:
-	_game()
-	Opt.timing = 1
-	var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
-	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE)
-	var mat := app.view.fx.ring.material_override as ShaderMaterial
-	var ims: Array[Image] = []
-	Net.roll.paused = true
-	for v: float in [34.0, 18.0, 8.0, 0.0, -4.0, -8.0]:
-		await _frames(2)
-		await RenderingServer.frame_pre_draw        # after the match view has set its own
-		mat.set_shader_parameter("t", v)
-		mat.set_shader_parameter("power", clampf(1.0 - v / 34.0, 0.0, 1.0))
-		await RenderingServer.frame_post_draw
-		ims.append(get_viewport().get_texture().get_image())
-	var at := Vector2i(app.view.cam.unproject_position(app.view.fx.ring.position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x)
-	var s := 200
-	var o := Image.create(s * 6, s, false, ims[0].get_format())
-	for i in 6:
-		o.blit_rect(ims[i], Rect2i(at - Vector2i(s, s) / 2, Vector2i(s, s)), Vector2i(i * s, 0))
-	o.resize(s * 12, s * 2, Image.INTERPOLATE_NEAREST)
-	o.save_png("res://shots/ring_strip.png")
-	ims[2].save_png("res://shots/ring_full.png")
-
-## The same moments with the ball as the timer.
-func glow() -> void:
+## The timing bar from far to landed, for a normal ball and for a hard one at the net.
+func beat() -> void:
 	_game()
 	Opt.timing = 0
-	var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
-	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].meet > 0)
-	var ims: Array[Image] = []
-	for v: int in [16, 9, 4, 1]:
-		await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD <= v)
-		await RenderingServer.frame_post_draw
-		ims.append(get_viewport().get_texture().get_image())
-	await _till(func() -> bool: return m.pl[0].st == Pl.SWING)
-	await RenderingServer.frame_post_draw
-	ims.append(get_viewport().get_texture().get_image())
-	var w := ims[0].get_width() / 3
-	var h := ims[0].get_height() * 2 / 3
-	var o := Image.create(w * 5, h, false, ims[0].get_format())
-	for i in 5:
-		o.blit_rect(ims[i], Rect2i(w, h / 3, w, h), Vector2i(i * w, 0))
-	o.save_png("res://shots/glow_strip.png")
+	for o: Array in [["", {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34}], ["_hard", {"btn": Inp.FLAT, "to": Vector3(0.6, 0, 9.0), "at": Vector3(0, 0, 3.0), "from": Vector3(0, 2.7, -4.0), "fk": T.K.SMASH, "pace": 30.0, "clr": 0.1, "hold": 6}]]:
+		var v: MatchView = app.view
+		await _frames(60)                       # the last one is gone
+		var m := _scene(o[1])
+		var ims: Array[Image] = []
+		var at: Array[Vector2i] = []
+		for step: int in [16, 8, 3, 0, -99, -100]:
+			await _till(func() -> bool: return v.beat and v.beat_t <= step if step > -99 else m.pl[0].st == Pl.RECOVER, 400)
+			await _frames(3 if step == -100 else 1)
+			await RenderingServer.frame_post_draw
+			ims.append(get_viewport().get_texture().get_image())
+			at.append(Vector2i(v.cam.unproject_position(m.pl[0].p) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x))
+			print("beat%s: %d wanted, line at %.1f, room %s, power %.2f, shown %s, let go at %d" % [o[0], step, v.beat_t, v.beat_room, v.power, v.beat, m.pl[0].err])
+		_want(absf(v.beat_t - m.pl[0].err) < 0.6, "the line stays where you let go")
+		var strip := Image.create(320 * 6, 400, false, ims[0].get_format())
+		for i in 6:
+			strip.blit_rect(ims[i], Rect2i(at[i] - Vector2i(80, 140), Vector2i(160, 200)), Vector2i(i * 160, 0))
+		strip = strip.get_region(Rect2i(0, 0, 960, 200))
+		strip.resize(1920, 400, Image.INTERPOLATE_NEAREST)
+		strip.save_png("res://shots/beat_strip%s.png" % o[0])
+		ims[2].save_png("res://shots/beat_full%s.png" % o[0])
 
 ## Every camera with the ball on our own back glass, the hardest spot to see.
 func views() -> void:

@@ -5,7 +5,7 @@ static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
 const FACES: Array[String] = ["Simple", "With cheeks", "None"]
-const TIMINGS: Array[String] = ["The ball lights up", "Steady ring", "Off (show-off)"]
+const TIMINGS: Array[String] = ["Timing bar", "Off (show-off)"]
 const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""
@@ -21,7 +21,7 @@ static var music := 0.6
 static var sfx := 1.0
 static var crowd := 0.7
 static var shake := 1.0
-static var timing := 0           # index into TIMINGS: what tells you when to let go, and how loaded the shot is
+static var timing := 0           # index into TIMINGS: what tells you when to let go
 static var time := 0
 static var face := 0             # index into FACES; saved as "faces", because "face" once counted differently
 static var court := 0
@@ -34,14 +34,18 @@ const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "sh
 
 ## The end of "let go when ..."
 static func cue() -> String:
-	return ["the ball turns green", "the ring turns green", "the ball gets to you"][timing]
+	return ["the line is in the green", "the ball gets to you"][timing]
+
+## Names in the file: a setting whose choices changed gets a new one, so that an old number is not read as something else.
+static func _key(k: String) -> String:
+	return {"face": "faces", "timing": "timing_bar"}.get(k, k)
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
 	var s := (Opt as Script)
 	if c.load(path) == OK:
 		for k: String in KEYS:
-			var v: Variant = c.get_value("o", "faces" if k == "face" else k, s.get(k))
+			var v: Variant = c.get_value("o", _key(k), s.get(k))
 			if v is float:                   # volumes and shake
 				v = clampf(v, 0.0, 1.0) if is_finite(v) else s.get(k)
 			if typeof(v) == typeof(s.get(k)):
@@ -58,7 +62,7 @@ static func load_all() -> void:
 static func save_all() -> void:
 	var c := ConfigFile.new()
 	for k: String in KEYS:
-		c.set_value("o", "faces" if k == "face" else k, (Opt as Script).get(k))
+		c.set_value("o", _key(k), (Opt as Script).get(k))
 	c.save(path)
 
 ## Window, viewport and volumes. Arena quality is applied by whoever owns the arena.

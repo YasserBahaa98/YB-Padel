@@ -19,17 +19,17 @@ const GIFT := {"at": Vector3(0, 0, 1.5), "from": Vector3(0, 1, -8), "to": Vector
 const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are five views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
-	{"t": "TIMING", "s": "Hold {flat} when the ball comes over. {show} The moment is settled early and does not move, so take your last step and trust it. Once is enough: mashing the button spoils the shot.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
+	{"t": "TIMING", "s": "Hold {flat} when the ball comes over. Watch the bar under your feet: a white line runs across it, always at the same speed. Let go when it is in the green. Before that is early, after it is late. The line stops where you let go, so you can see how close you were. Once is enough: mashing the button spoils the shot.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
 	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run onto the white footprints first, one step beside the ball. They turn green: now your feet are perfect. Hold {flat}. Loading slows you down, so arrive before you load.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
-	{"t": "POWER", "s": "The longer you hold, the harder it goes: {load} Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
+	{"t": "POWER", "s": "The longer you hold, the harder it goes. The orange line under the bar shows it: full width is full power. Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
 	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
 	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it drops straight down off the glass. Its trail is blue.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
-	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The light waits for you.",
+	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The bar already counts on that: just follow the line.",
 		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
 	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. How long you hold it does not matter, when you let go does: a perfect one catches them flat-footed at the net, dives behind them and jumps up at the glass. A late one hangs there and begs to be smashed. Only a perfect one counts here.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "perfect": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} once, just before the ball reaches you. That tames any normal shot.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
-	{"t": "BLOCK A SMASH", "s": "Now a hard one. From the net back to your service line only a tap that is dead on time stops it: a little early and it flies into their fence, a little late and it drops into the net. Behind that line it gets easier. A good block is easy to return, but nobody knows how high, how deep or how fast it goes.",
+	{"t": "BLOCK A SMASH", "s": "Now a hard one. From the net back to your service line only a tap that is dead on time stops it, so the green is narrower: a little early and it flies into their fence, a little late and it drops into the net. Behind that line it gets easier. A good block is easy to return, but nobody knows how high, how deep or how fast it goes.",
 		"feed": SMASHED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "The slower ball again, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints until they turn green: you meet it well before it would land. Load {flat} and let go when {go}. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
@@ -454,7 +454,7 @@ func _why_in(l: Dictionary) -> String:
 
 ## The tutorial always shows the moment, also to those who switched it off.
 func _cue() -> String:
-	return "the ring turns green" if Opt.timing == 1 else "the ball turns green"
+	return "the line is in the green"
 
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.get("mash", 0) > 0:
@@ -533,9 +533,7 @@ func _later() -> void:
 func _draw_text(l: Dictionary) -> void:
 	_head.text = "TUTORIAL   %d / %d" % [at + 1, LESSONS.size()]
 	_title.text = l.t
-	var ring := Opt.timing == 1
-	var s: String = l.s.replace("{go}", _cue()).replace("{show}", "A ring closes at one steady pace: let go when it turns green. Still outside is early, inside is late." if ring else "It lights up as it comes into reach: let go when it turns green, just as it gets to you. Yellow is early, red is late.")
-	s = s.replace("{load}", "the timing ring gets thicker and redder." if ring else "your racket glows, from yellow to red.")
+	var s: String = l.s.replace("{go}", _cue())
 	for k: String in KEY:
 		s = s.replace("{%s}" % k, "[b][color=#ffd43d]%s[/color][/b]" % _key(k))
 	if _text.text != s:

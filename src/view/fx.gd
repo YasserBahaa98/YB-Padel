@@ -14,12 +14,8 @@ var trail_col := Color(1, 1, 0.6)
 var trail_pow := 0.0
 var shadow: MeshInstance3D
 var land: MeshInstance3D
-var ring: MeshInstance3D
 var drop: MeshInstance3D               # outside the cage: from the ball down to the ground
 var stand: MeshInstance3D              # and where to stand for it
-var glow: MeshInstance3D              # around the ball: time to let go
-var heat: MeshInstance3D              # around your own racket: how loaded the shot is
-var ring2: MeshInstance3D              # the later chance, off the glass
 var reticle: MeshInstance3D
 var arrow: MeshInstance3D
 
@@ -54,19 +50,6 @@ func _ready() -> void:
 	reticle = _quad(1.3, "reticle")
 	arrow = _quad(2.2, "arrow")
 	arrow.visible = false
-	ring = _quad(1.0, "ring")              # its shader sizes it on the screen
-	ring.extra_cull_margin = 2.0
-	(ring.material_override as ShaderMaterial).render_priority = 5
-	ring2 = _quad(1.0, "ring")
-	ring2.extra_cull_margin = 2.0
-	(ring2.material_override as ShaderMaterial).render_priority = 4
-	ring2.visible = false
-	glow = _quad(1.0, "glow")
-	heat = _quad(1.0, "glow")
-	for x: MeshInstance3D in [glow, heat]:
-		x.extra_cull_margin = 2.0
-		(x.material_override as ShaderMaterial).render_priority = 5
-		x.visible = false
 	drop = _quad(1.0, "dots")
 	stand = _quad(0.85, "stand")
 	drop.extra_cull_margin = 4.0
@@ -79,7 +62,7 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	var flat := mode not in ["ring", "wave", "halo", "dots", "glow"]
+	var flat := mode not in ["wave", "halo", "dots"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
 		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand"].find(mode))
@@ -238,18 +221,8 @@ func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, fl
 	s.set_shader_parameter("flow", flow)
 	s.set_shader_parameter("col", col)
 
-## A soft light with a bright rim at p; r is the size of what it surrounds.
-func light(m: MeshInstance3D, p: Vector3, r: float, col: Color, amount: float) -> void:
-	m.visible = amount > 0.01
-	m.position = p
-	var s := m.material_override as ShaderMaterial
-	s.set_shader_parameter("r", r)
-	s.set_shader_parameter("col", col)
-	s.set_shader_parameter("amount", amount)
-
-## One of everything, so that its shader is compiled before the first rally. The ring ignores scale, so it is made clear.
+## One of everything, so that its shader is compiled before the first rally.
 func warm_up() -> void:
-	(ring.material_override as ShaderMaterial).set_shader_parameter("amount", 0.0)
 	dots(drop, global_position, global_position + Vector3.UP, 0.1, Color.WHITE, 0.0)
 	for n: String in _pools:
 		burst(n, global_position)

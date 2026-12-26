@@ -730,7 +730,7 @@ func _plan_jump(i: int) -> bool:
 	q.hx = b.x; q.hy = b.y; q.hz = b.z
 	q.err = js[0] - T.LEAD
 	q.last_q = 1.0 if off < T.JUMP_NEAR else 0.9 * (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR)
-	if absf(q.err) <= roundf(remap(b.y, T.JUMP_LOW, T.JUMP_TOP, T.JUMP_ERR[0], T.JUMP_ERR[1])):
+	if absi(q.err) <= jump_ok(b.y):
 		q.hit_at = tick + js[0]
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true})
 	return true
@@ -830,6 +830,29 @@ static func aim_loss(off: float) -> float:
 static func block_ok(speed: float, dist: float) -> float:
 	var net: float = lerpf(T.HARD_OK[0], T.HARD_OK[1], smoothstep(T.HARD[0], T.HARD[1], speed))
 	return lerpf(net, T.HARD_OK[2], smoothstep(T.SERVICE, T.HARD_BACK, dist))
+
+## How much room the ball that player i meets k ticks from now leaves: perfect from x ticks (late is minus) to y, still good up to z either way.
+func room(i: int, k: int) -> Vector3i:
+	var normal := Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)
+	if ph != Ph.RALLY or k < 1:
+		return normal
+	var q := pl[i]
+	var b := path_at(k)
+	if bounces == 1:
+		var js := jump_spot(i)
+		if js[0] >= 0 and _off_spot(q, js[1]) < T.JUMP_REACH:
+			return Vector3i(-T.PERFECT if js[2].y <= T.JUMP_HARD else 0, T.PERFECT, jump_ok(js[2].y))
+	var over := b.y > T.OVER_MIN
+	var kind: int = (T.K.KICK if q.b & Inp.TOP else T.K.SMASH) if over else (T.K.VOLLEY if path_bounces(k) == 0 else T.K.FLAT)
+	var speed := (path_at(k - 1) - path_at(k - 2)).length() * T.HZ if k > 1 else ball.v.length()      # as it comes in
+	if speed <= T.HARD[0] or absf(q.p.x) > T.half_w or q.st == Pl.CHARGE and loaded(kind, q.charge) >= 0.5:
+		return normal
+	var ok := int(block_ok(speed, b.z * zs(team(i))))
+	return Vector3i(-mini(ok, T.PERFECT), mini(ok, T.PERFECT), mini(ok, T.GOOD))
+
+## Ticks off the beat that still get a racket on a ball jumped at, at this height.
+static func jump_ok(y: float) -> int:
+	return roundi(remap(y, T.JUMP_LOW, T.JUMP_TOP, T.JUMP_ERR[0], T.JUMP_ERR[1]))
 
 ## Ticks of timing error that cost something: a perfect hit has none.
 static func off_beat(err: int) -> float:
@@ -1260,7 +1283,7 @@ func _settle(i: int) -> void:
 		return
 	if q.st == Pl.SWING:
 		return
-	if q.meet > 0 and (q.meet_tr != traj or q.meet - tick < -T.LATE or not (q.st == Pl.CHARGE and q.t > 1) and not _can_meet(q, zs(team(i)))):      # once the button is down it stays
+	if q.meet > 0 and (q.meet_tr != traj or q.meet - tick < -T.LATE or not (q.st == Pl.CHARGE and q.t > 1) and not _gets_to(q, q.meet - tick, zs(team(i)))):      # once the button is down it stays
 		q.meet = 0
 	if bounces == 1:                         # under a ball to jump for: that is the moment
 		var js := jump_spot(i)
@@ -1274,16 +1297,17 @@ func _settle(i: int) -> void:
 			q.meet = tick + k
 			q.meet_tr = traj
 
-## Can they still be where the settled ball is met, in time?
-func _can_meet(q: Pl, z: float) -> bool:
-	var k := q.meet - tick
+## Can they be where the ball is k ticks from now, in time?
+func _gets_to(q: Pl, k: int, z: float) -> bool:
 	var b := path_at(k)
 	var over := b.y > T.OVER_MIN
 	var lat := 0.28 if over else T.LAT * (1.0 if (b.x - q.p.x) * z > -0.12 else -1.0)
-	var d := Vector2(b.x - lat * z - q.p.x, b.z + z * (0.3 if over else T.FWD) - q.p.z).length()
-	return d < (T.REACH_OVER if over else T.REACH) + T.GLIDE * T.LEAD * T.DT + T.SPEED * maxi(0, k - T.LEAD) * T.DT * (T.CHARGE_SLOW if q.st == Pl.CHARGE else 1.0)
+	var gap := Vector2(b.x - lat * z - q.p.x, b.z + z * (0.3 if over else T.FWD) - q.p.z)
+	if over and gap.y * z < 0.0:             # standing too far back is forgiven, just as the swing does
+		gap.y *= T.OVER_BACK[1]
+	return gap.length() < (T.REACH_OVER if over else T.REACH) + T.GLIDE * T.LEAD * T.DT + T.SPEED * maxi(0, k - T.LEAD) * T.DT * (T.CHARGE_SLOW if q.st == Pl.CHARGE else 1.0)
 
-## Ticks until the contact to play for, or -1 when it is gone. Drives the timing ring, and _plan commits to the same one.
+## Ticks until the contact to play for, or -1 when it is gone. Drives the timing bar, and _plan commits to the same one.
 ## Each pass of the ball is one chance: the first good one counts, `second` asks for the next, the one off the glass.
 ## Once settled it is the same tick for good, unless the ball changes its way or can no longer be reached there.
 func best_contact(slot: int, horizon := 80, second := false) -> int:
@@ -1313,7 +1337,7 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 			c = swing_cost(b, on, z, b.y > T.OVER_MIN, bn == 0) if in_reach(q.p, b) else 99.0
 			if bn == 0 and b.y > T.OVER_MIN:
 				if over_reach(b, on, z):
-					over = over or k >= T.LEAD_MIN
+					over = over or k >= T.LEAD_MIN and c < 1.3      # a poor one must not hide the volley after it
 				else:
 					c += 0.9
 			elif bn == 0 and over:

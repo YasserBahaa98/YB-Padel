@@ -26,7 +26,7 @@ var arena: Arena
 var fx: Fx
 var cam: Camera3D
 var controls: Controls
-var power := -1.0                              # how loaded your own shot is, for the glow of your racket or the thickness of the ring; -1 is none
+var power := -1.0                              # how loaded your own shot is; -1 is none
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
@@ -35,10 +35,14 @@ var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
 var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
-const SEE := 1.0                               # ticks between drawing the dial and seeing it on a screen
-var _ring_t := 0.0
+const SEE := 1.0                               # ticks between drawing the timing bar and seeing it on a screen
+const HOLD := 0.4                              # s the line stays where you let go, after the swing
+var beat := false                              # the timing bar is up (Hud draws it) ...
+var beat_t := 0.0                              # ... this many ticks before the moment to let go, minus is late ...
+var beat_room := Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)      # ... and this much room is around it, see MatchSim.room
+var _rest := 0.0
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
-var teach := false                             # tutorial and shot lab: the ring shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
+var teach := false                             # tutorial and shot lab: the timing bar shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -450,32 +454,23 @@ func contact_in(m: MatchSim, slot: int) -> int:
 		return best
 	return m.best_contact(slot, 90)
 
-func ball_after(m: MatchSim, k: int) -> Vector3:
-	if m.ph == MatchSim.Ph.TOSS:
-		_tip.copy_from(m.ball)
-		for i in k * T.SUB:
-			_tip.step(T.DT / T.SUB)
-		return _tip.p
-	return m.path_at(k)
-
-## The ball is the timer: amber as it comes into reach, green while a release is perfect, red once it is late. It keeps the colour you let go at.
-func _ball_light(m: MatchSim, q: Pl, s: int, b: Vector3, dt: float) -> void:
-	var on := 1.0
-	if q.st == Pl.SWING and q.hit_at > 0:
-		_ring_t = move_toward(_ring_t, float(q.err), dt * 60.0) if absf(_ring_t - q.err) < 3.0 else float(q.err)
+## Where the line on the timing bar is. It stops where you let go, so that you see where it landed.
+func _beat(m: MatchSim, q: Pl, s: int, was: bool, dt: float) -> void:
+	if q.st == Pl.SWING:
+		if q.hit_at > 0:
+			beat_t = move_toward(beat_t, float(q.err), dt * 60.0) if absf(beat_t - q.err) < 3.0 else float(q.err)
+		beat = was or q.hit_at > 0
+		_rest = HOLD if beat else 0.0
+	elif _rest > 0.0 and q.st != Pl.CHARGE:
+		_rest -= dt
+		beat = true
 	elif q.st in [Pl.IDLE, Pl.CHARGE]:
-		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1
-		if k < 0:
-			return
-		_ring_t = k - T.LEAD - roll.alpha - SEE
-		on = 1.0 if q.st == Pl.CHARGE else 0.6
-	else:
-		return
-	var t := absf(_ring_t)
-	var hot := smoothstep(T.PERFECT + 1.0, T.PERFECT + 0.2, t)
-	var near := smoothstep(18.0, 4.0, _ring_t) if _ring_t > 0.0 else 1.0
-	var col: Color = (UI.LEMON if _ring_t > 0.0 else UI.CORAL).lerp(UI.MINT, hot)
-	fx.light(fx.glow, b, 0.075 + 0.035 * near + 0.055 * hot, col, on * near * (0.65 + 0.35 * hot))
+		_rest = 0.0
+		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1      # it shows once the moment is settled
+		if k >= 0:
+			beat = true
+			beat_t = k - T.LEAD - roll.alpha - SEE
+			beat_room = m.room(s, k)
 
 var _smash := false              # the smash spot is showing
 
@@ -522,48 +517,18 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var jm := fx.stand.material_override as ShaderMaterial
 		jm.set_shader_parameter("col", UI.MINT if under else UI.LEMON)
 		jm.set_shader_parameter("amount", 1.0)
-	# timing ring: closes on the inner circle at the moment to let go
-	var ring := fx.ring.visible
-	var ring_at := fx.ring.position
-	fx.ring.visible = false
-	fx.ring2.visible = false
-	fx.glow.visible = false
+	var was := beat
+	beat = false
 	fx.drop.visible = false
 	fx.reticle.visible = false
 	power = -1.0
-	fx.heat.visible = false
 	fx.arrow.visible = false
 	if s < 0:
 		return
 	var q := m.pl[s]
 	var serving := m.server() == s and m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]
-	var rm := fx.ring.material_override as ShaderMaterial
-	var how := 0 if teach and Opt.timing == 2 else Opt.timing      # the tutorial always shows it
-	if how == 0:
-		_ball_light(m, q, s, b, dt)
-	elif how == 1 and q.st == Pl.SWING and q.hit_at > 0:
-		fx.ring.visible = true
-		fx.ring.position = Vector3(q.hx, q.hy, q.hz)
-		_ring_t = move_toward(_ring_t, float(q.err), dt * 60.0) if absf(_ring_t - q.err) < 3.0 else float(q.err)      # frozen where you let go
-		rm.set_shader_parameter("t", _ring_t)
-		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 3.0, 0.0, 1.0))
-	elif q.st in [Pl.IDLE, Pl.CHARGE] and how == 1:
-		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1      # it shows once the moment is settled
-		var k2 := m.best_contact(s, 90, true)
-		if k2 >= 0 and m.bounces > 0:                 # it will come back off the glass: show that chance before the first is gone
-			fx.ring2.visible = true
-			fx.ring2.position = ball_after(m, k2)
-			var r2 := fx.ring2.material_override as ShaderMaterial
-			r2.set_shader_parameter("t", k2 - T.LEAD - roll.alpha - SEE)
-			r2.set_shader_parameter("amount", 0.45)
-		if k >= 0:
-			fx.ring.visible = true
-			fx.ring.position = ball_after(m, k)
-			_ring_t = k - T.LEAD - roll.alpha - SEE
-			rm.set_shader_parameter("t", _ring_t)
-			rm.set_shader_parameter("amount", 1.0 if q.st == Pl.CHARGE else 0.55)
-	if ring and fx.ring.visible:                   # another meeting point became the better one: glide there
-		fx.ring.position = ring_at.lerp(fx.ring.position, 1.0 - exp(-dt * 22.0))
+	if Opt.timing == 0 or teach:                  # the tutorial always shows it
+		_beat(m, q, s, was, dt)
 	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
 		controls.point()
 		var a := controls.aim
@@ -610,11 +575,8 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			c = 0.0                       # holding longer does nothing for this shot: no power shown
 		elif q.st == Pl.CHARGE:
 			power = c
-		rm.set_shader_parameter("power", maxf(power, 0.0))
-		if how == 0 and power > 0.02 and fruits[s]:
-			fx.light(fx.heat, fruits[s].racket_pos, 0.0, UI.LEMON.lerp(UI.CORAL, smoothstep(0.3, 1.0, power)), 0.35 + 0.65 * power)
 		var rc := fx.reticle.material_override as ShaderMaterial
-		rc.set_shader_parameter("charge", 0.0)          # power is shown by the racket or the timing ring, this one is only the aim
+		rc.set_shader_parameter("charge", 0.0)          # power is shown under the timing bar, this one is only the aim
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
@@ -1016,7 +978,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.glow.visible = false; fx.heat.visible = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; beat = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

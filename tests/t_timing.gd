@@ -46,6 +46,93 @@ func test_hard_balls_want_precision() -> void:
 	var sp := hold.ball.v.length()
 	h.ok(sp > 12.0 and lands(hold) > 0.0, "a loaded volley still holds: %.1f" % sp)
 
+## What the timing bar promises is what the rules do: every ball let go in its green or yellow comes back, just outside a hard one is lost.
+func test_the_bar_tells_the_truth() -> void:
+	for c: Array in [[2.0, 31.0], [4.0, 24.0], [9.3, 31.0], [4.0, 12.0]]:
+		var m := MatchSim.new()
+		m.replays = false
+		m.ph = MatchSim.Ph.RALLY
+		m.last_team = 1; m.last_slot = 2; m.crossed = true
+		m.ball.p = Vector3(0, 1.3, c[0] - c[1] * 0.1)
+		m.ball.v = Vector3(0, 0, c[1])
+		m.pl[0].p = Vector3(-0.7, 0, c[0] + 0.4)
+		var w := m.room(0, 6)
+		var sp := (m.path_at(6) - m.path_at(5)).length() * T.HZ
+		print("    %.0f km/h at %.1f m: %s" % [c[1] * 3.6, c[0], w])
+		h.ok((w == Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)) == (c[1] < T.HARD[0] or c[0] > 9.0), "only a hard ball at the net is tighter")
+		if c[0] < 9.0:
+			for err in range(-w.z, w.z + 1):
+				h.ok(lands(strike(c[0], sp, err, 3)) > 0.0, "%d inside the bar comes back" % err)
+		if c[1] > T.HARD[0] and c[0] < 7.0:
+			h.ok(lands(strike(c[0], sp, w.z + 1, 3)) < 0.0 and lands(strike(c[0], sp, -w.z - 1, 3)) < 0.0, "outside it is lost")
+
+## The same for smashes flying at you in a live game, tapped at every moment around the right one.
+func test_the_bar_against_smashes() -> void:
+	var hard := 0
+	var lied := 0
+	var lost := 0
+	var warn := []
+	var flick := 0
+	for n in 12:
+		for err in range(-4, 5):
+			var m := MatchSim.new()
+			m.replays = false
+			m.ph = MatchSim.Ph.RALLY
+			m.last_team = 1; m.last_slot = 2; m.rally = 4; m.crossed = false
+			var z := 1.5 + n * 0.45
+			for i in [1, 3]: m.pl[i].on = false
+			m.ball.p = Vector3(0, 2.6, -4.0)
+			m.ball.v = Vector3(0, 0, z + 4.0).normalized() * (24.0 + n % 4 * 3.0) + Vector3(0, -2.0, 0)
+			m.pl[0].p = Vector3(-0.7, 0, z)
+			var room := Vector3i.ZERO
+			var left := -1
+			var up := 0                             # how often the bar comes up for one ball
+			var was := false
+			for t in 60:
+				var k := m.best_contact(0, 90) if m.pl[0].meet > 0 and m.last_team == 1 else -1
+				up += int(k > 0 and not was)
+				was = k > 0
+				var btn := 0
+				if k > 0 and m.pl[0].st in [Pl.IDLE, Pl.CHARGE]:
+					if up == 1 and not left >= 0:
+						left = k - T.LEAD
+						if err == 0: warn.append(left)
+					room = m.room(0, k)
+					if k - T.LEAD > err and k - T.LEAD <= err + 4: btn = Inp.FLAT
+				m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.6), btn), 0, 0, 0])
+				for e in m.events:
+					if e.type == "hit" and e.slot == 0 and e.hard:
+						hard += 1
+						lost += int(e.beaten)
+						lied += int(e.beaten != (absi(e.err) > room.z) and room.z < T.GOOD)
+				m.events.clear()
+				if m.last_team == 0: break
+			flick += int(up > 1)
+	print("    %d hard balls, %d lost, %d not as shown; the bar is up %s ticks ahead and flickers for %d" % [hard, lost, lied, warn, flick])
+	h.ok(hard > 30 and lost > 10 and lied == 0 and flick == 0, "the bar shows what the rules do")
+
+## Wherever you stand, the bar for a fast ball is up right away and stays. Further back it bounces first, and one who stands still does not get to it.
+func test_the_bar_is_up_early() -> void:
+	var worst := 99
+	for n in 40:
+		var z := 1.5 + n * 0.15
+		var m := MatchSim.new()
+		m.replays = false
+		m.ph = MatchSim.Ph.RALLY
+		m.last_team = 1; m.last_slot = 2; m.rally = 4
+		for i in [1, 3]: m.pl[i].on = false
+		m.ball.p = Vector3(0, 2.6, -4.0)
+		m.ball.v = Vector3(0, 0, z + 4.0).normalized() * 24.0 + Vector3(0, -2.0, 0)
+		m.pl[0].p = Vector3(-0.7, 0, z)
+		for t in 3: m.step([0, 0, 0, 0])
+		var due := m.pl[0].meet
+		h.ok(due > 0, "nothing shown at %.2f m" % z)
+		worst = mini(worst, due - m.tick)
+		while m.tick < due - 1:
+			m.step([0, 0, 0, 0])
+			h.ok(m.pl[0].meet == due or z > 5.4, "it moved at %.2f m" % z)
+	print("    settled at least %d ticks before the ball is there" % worst)
+
 func test_mashing_spoils_a_lob() -> void:
 	var a := lands(strike(7.0, 10.0, 0, 4, 0, Inp.LOB))
 	h.ok(a > 5.4 and a < 6.2 and lands(strike(7.0, 10.0, 0, 4, 3, Inp.LOB)) < a - 1.0, "perfect %.1f m, mashed lower" % a)
