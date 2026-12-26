@@ -15,7 +15,7 @@ const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are four views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
 	{"t": "THE RING", "s": "Hold {flat} when the ball comes over. The blades close on the small ring: let go when they meet and turn green. Blades still outside is early, blades inside is late.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
-	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run into the green circle first, one step beside the ball, then hold {flat}. Loading slows you down, so arrive before you load.",
+	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run onto the green footprints first, one step beside the ball, then hold {flat}. Loading slows you down, so arrive before you load.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
 	{"t": "POWER", "s": "The longer you hold, the harder it goes. Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
 	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
@@ -25,7 +25,7 @@ const LESSONS := [
 	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them and jumps up at the glass, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
-	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand in the circle: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
+	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
@@ -243,7 +243,7 @@ func _process(_dt: float) -> void:
 			if l.has("run"):
 				_hold()
 				var to: Vector3 = l.run[_run]
-				_marker(to, 1.5)
+				_marker(to, 1.5, true)
 				if m.pl[0].p.distance_to(to) < 0.8 and (_run < 2 or m.pl[0].dash_cd > 0):
 					_run += 1
 					Sfx.ui("perfect", -10.0, 0.9 + 0.12 * _run)
@@ -259,7 +259,7 @@ func _process(_dt: float) -> void:
 				m.pt = mini(m.pt, 60 if m.ph == MatchSim.Ph.SERVE else 100)
 				m.faults = 0
 			if l.has("foot") and hit.is_empty() and m.ph == MatchSim.Ph.RALLY:
-				_marker(spot, 1.3)
+				_marker(spot, 1.3, true)
 			if l.has("zone"):
 				_marker(_zone(l), 3.4)
 		"watch":                      # until the ball has come down, wherever that is
@@ -298,11 +298,12 @@ func _put(i: int, p: Vector3) -> void:
 	m.pl[i].v = Vector3.ZERO
 	roll.prev_pl[i] = p
 
-func _marker(p: Vector3, size_: float) -> void:
+func _marker(p: Vector3, size_: float, feet := false) -> void:
 	_mark.visible = true
 	_mark.position = Vector3(p.x, 0.016, p.z)
 	_mark.scale = Vector3.ONE * size_ * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.006))
 	var mt := _mark.material_override as ShaderMaterial
+	mt.set_shader_parameter("mode", 5 if feet else 2)
 	mt.set_shader_parameter("col", UI.MINT)
 	mt.set_shader_parameter("amount", 1.0)
 

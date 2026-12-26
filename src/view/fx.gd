@@ -62,7 +62,7 @@ func _ready() -> void:
 	ring2.visible = false
 	drop = _quad(1.0, "dots")
 	way = _quad(1.0, "dots")
-	stand = _quad(1.0, "land")
+	stand = _quad(1.0, "stand")
 	for x: MeshInstance3D in [drop, way]:
 		x.extra_cull_margin = 4.0
 	for x: MeshInstance3D in [drop, way, stand]:
@@ -77,7 +77,7 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	var flat := mode not in ["ring", "wave", "halo", "dots"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
-		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow"].find(mode))
+		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand"].find(mode))
 		m.rotation.x = -PI / 2
 	m.material_override = s
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -43,5 +43,5 @@ void fragment() {
 	float al = max(light, dark * (1.0 - light));
 	al = max(al, glow);
 	ALBEDO = mix(ink, mix(hc, c, max(blade, hot)) * (1.0 + 0.35 * hot), clamp(max(light, glow * 1.6), 0.0, 1.0));
-	ALPHA = clamp(al * amount, 0.0, 1.0);
+	ALPHA = clamp(al * amount * show, 0.0, 1.0);                      // no dial at all until the blades are on their way
 }

@@ -122,6 +122,7 @@ func _face() -> void:
 	_seat = roll.seat
 	side = MatchSim.zs(MatchSim.team(_seat)) if _seat >= 0 else 1.0
 	controls.side = side
+	fx.stand.rotation.y = 0.0 if side > 0.0 else PI      # toes to the net
 	if not in_replay:
 		arena.hide_back(int(side))
 
@@ -518,7 +519,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		fx.stand.position = Vector3(sp[1].x, 0.018, sp[1].z)
 		fx.stand.scale = Vector3.ONE * (1.3 if there else 1.3 + 0.08 * sin(_t * 9.0))
 		var hs := fx.stand.material_override as ShaderMaterial
-		hs.set_shader_parameter("col", UI.MINT if there else UI.CORAL)
+		hs.set_shader_parameter("col", UI.MINT if there else UI.CREAM)
 		hs.set_shader_parameter("amount", 1.0)
 	# timing ring: closes on the inner circle at the moment to let go
 	var ring := fx.ring.visible
