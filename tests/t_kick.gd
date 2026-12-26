@@ -42,7 +42,7 @@ func test_kick_smash_scale() -> void:
 func test_rulo_needs_a_good_hit() -> void:
 	var why := {}
 	for i in 200:
-		var err: int = [0, 2, 3, 4, 6, -4, -6][i % 7]
+		var err: int = [0, 2, 3, 4, 7, -6, -8][i % 7]
 		var m := strike(Vector3(-3.0 + 0.02 * i, 2.7, 2.0 + 0.01 * i), Inp.TOP, 1.0, err, Vector2(0.95 if i % 2 else -0.95, 0.3))
 		if m.last_kind != T.K.RULO:
 			continue
@@ -52,7 +52,7 @@ func test_rulo_needs_a_good_hit() -> void:
 			fence = fence or m.events.any(func(e: Dictionary) -> bool: return e.type == "ball" and e.hit == Ball.MESH and m.bounces == 1)
 			m.events.clear()
 			if m.ph != MatchSim.Ph.RALLY: break
-		var good := absi(err) <= 3
+		var good := absi(err) <= T.GOOD
 		h.ok((m.winner == 0) == good and fence == good, "err %d: team %d, fence %s" % [err, m.winner, fence])
 		var w: String = MatchSim.WHY_TXT[m.why]
 		why[w] = why.get(w, 0) + 1
@@ -308,6 +308,6 @@ func test_jump_smash() -> void:
 			if g >= T.tune.kick_finish: h.ok(not r.hit, "the best ones are out of reach")
 			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
 			if absi(err) >= 6: h.ok(not r.hit, "far off is a miss")
-			if absi(err) in [2, 3, 4]: h.ok(not r.gone, "only perfect leaves")
+			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
 	h.ok(jump(0.78, 0, 0.35).side == -1 and jump(0.78, 0, -0.35).side == 1, "backhand and forehand")

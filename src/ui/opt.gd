@@ -5,6 +5,7 @@ static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
 const FACES: Array[String] = ["Simple", "With cheeks", "None"]
+const TIMINGS: Array[String] = ["The ball lights up", "Steady ring", "Off (show-off)"]
 const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""
@@ -20,8 +21,7 @@ static var music := 0.6
 static var sfx := 1.0
 static var crowd := 0.7
 static var shake := 1.0
-static var ring := true
-static var meter := 0            # how loaded your shot is: 0 an arc beside you, 1 a bar under your feet
+static var timing := 0           # index into TIMINGS: what tells you when to let go, and how loaded the shot is
 static var time := 0
 static var face := 0             # index into FACES; saved as "faces", because "face" once counted differently
 static var court := 0
@@ -30,7 +30,11 @@ static var tilt := true          # the camera looks up after a lob, which also m
 static var bots := 0             # Bot.LEVELS; the host's counts
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "meter", "time", "face", "court", "view", "tilt", "bots", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "timing", "time", "face", "court", "view", "tilt", "bots", "last_code"]
+
+## The end of "let go when ..."
+static func cue() -> String:
+	return ["the ball turns green", "the ring turns green", "the ball gets to you"][timing]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()
@@ -46,7 +50,7 @@ static func load_all() -> void:
 	quality = clampi(quality, 0, 2)
 	time = clampi(time, 0, 2)
 	face = clampi(face, 0, 2)
-	meter = clampi(meter, 0, 1)
+	timing = clampi(timing, 0, TIMINGS.size() - 1)
 	court = clampi(court, 0, COURTS.size() - 1)
 	bots = clampi(bots, 0, 2)
 	view = clampi(view, 0, MatchView.VIEWS.size() - 1)

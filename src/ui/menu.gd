@@ -9,12 +9,12 @@ var teaching := false             # a tutorial is running behind the menu
 var lesson := -1                  # the one being practised, for "keep going" and "next"
 
 const HOW := [
-	["Swing", "Hold a shot button to charge, let go to swing. The ball is struck a beat later: let go when the blades meet the ring and it turns green. Blades outside is early, blades inside is late."],
-	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
+	["Swing", "Hold a shot button to charge, let go to swing. The moment is settled well ahead and never moves. Pick in Settings what shows it: the ball lights up and turns green when it gets to you, or a ring closes at one steady pace and turns green."],
+	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs: your racket glows redder, or the ring gets thicker. Press once: mashing the button spoils the shot."],
 	["Feet", "Stand one step beside the ball: from a bad spot even perfect timing gives a soft shot. It takes time to get going and to turn, so move early, and load only when you are there."],
-	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
+	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the light: it knows about the wall."],
 	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Flat is the hardest and jumps off the glass. E or A is the kick smash: done well it comes back to you or jumps out over the side (x3). Right at the net, tap it down under you and it flies out over the back (x4). Wide and short is a rulo into the fence. Slice is a bandeja or, charged, a vibora. Yellow footprints at the net: jump for their kick smash on its way home."],
-	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
+	["Hold the line", "A tap blocks a normal ball. A hard one, from the net back to your service line, wants a tap that is dead on time, or it is lost in the net or the fence. Further back it gets easier. A block is always slow, and nobody knows how high it goes."],
 	["Defend", "Lob to win the net back: a perfect one catches them flat-footed and dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. On their half any button plays it where you aim."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
@@ -531,8 +531,7 @@ func _settings() -> void:
 	v.add_child(UI.pick("Camera", MatchView.VIEWS.map(func(x: Array) -> String: return x[0]), Opt.view, func(i: int) -> void: _opt("view", i)))
 	v.add_child(UI.pick("Camera looks up at lobs", ["Off", "On"], int(Opt.tilt), func(i: int) -> void: _opt("tilt", i == 1)))
 	v.add_child(UI.pick("Faces", Opt.FACES, Opt.face, func(i: int) -> void: _opt("face", i)))
-	v.add_child(UI.pick("Timing ring", ["Off (show-off)", "On"], int(Opt.ring), func(i: int) -> void: _opt("ring", i == 1)))
-	v.add_child(UI.pick("Power meter", ["Arc beside you", "Bar under you"], Opt.meter, func(i: int) -> void: _opt("meter", i)))
+	v.add_child(UI.pick("When to let go", Opt.TIMINGS, Opt.timing, func(i: int) -> void: _opt("timing", i)))
 	v.add_child(UI.slider("Screen shake", Opt.shake, func(x: float) -> void: _opt("shake", x)))
 	v.add_child(UI.slider("Master volume", Opt.master, func(x: float) -> void: _opt("master", x)))
 	v.add_child(UI.slider("Music", Opt.music, func(x: float) -> void: _opt("music", x)))

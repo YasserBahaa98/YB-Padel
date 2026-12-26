@@ -17,6 +17,8 @@ var land: MeshInstance3D
 var ring: MeshInstance3D
 var drop: MeshInstance3D               # outside the cage: from the ball down to the ground
 var stand: MeshInstance3D              # and where to stand for it
+var glow: MeshInstance3D              # around the ball: time to let go
+var heat: MeshInstance3D              # around your own racket: how loaded the shot is
 var ring2: MeshInstance3D              # the later chance, off the glass
 var reticle: MeshInstance3D
 var arrow: MeshInstance3D
@@ -59,6 +61,12 @@ func _ready() -> void:
 	ring2.extra_cull_margin = 2.0
 	(ring2.material_override as ShaderMaterial).render_priority = 4
 	ring2.visible = false
+	glow = _quad(1.0, "glow")
+	heat = _quad(1.0, "glow")
+	for x: MeshInstance3D in [glow, heat]:
+		x.extra_cull_margin = 2.0
+		(x.material_override as ShaderMaterial).render_priority = 5
+		x.visible = false
 	drop = _quad(1.0, "dots")
 	stand = _quad(0.85, "stand")
 	drop.extra_cull_margin = 4.0
@@ -71,7 +79,7 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	var flat := mode not in ["ring", "wave", "halo", "dots"]
+	var flat := mode not in ["ring", "wave", "halo", "dots", "glow"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
 		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand"].find(mode))
@@ -229,6 +237,15 @@ func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, fl
 	s.set_shader_parameter("len", l)
 	s.set_shader_parameter("flow", flow)
 	s.set_shader_parameter("col", col)
+
+## A soft light with a bright rim at p; r is the size of what it surrounds.
+func light(m: MeshInstance3D, p: Vector3, r: float, col: Color, amount: float) -> void:
+	m.visible = amount > 0.01
+	m.position = p
+	var s := m.material_override as ShaderMaterial
+	s.set_shader_parameter("r", r)
+	s.set_shader_parameter("col", col)
+	s.set_shader_parameter("amount", amount)
 
 ## One of everything, so that its shader is compiled before the first rally. The ring ignores scale, so it is made clear.
 func warm_up() -> void:

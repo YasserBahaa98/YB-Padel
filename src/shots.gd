@@ -10,6 +10,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://shots")
 	get_window().size = Vector2i(1920, 1080)
 	Opt.path = "user://settings_test.cfg"
+	TimingLog.path = "user://timing_test.csv"
 	for n in a.slice(1):
 		for c in get_children():
 			c.free()
@@ -253,19 +254,12 @@ const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "
 func smash() -> void:
 	var m := _scene(X4.duplicate(true))
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].charge > 0.8)
-	_want(app.view.power > 0.5, "the power arc fills on a kick smash at the net")
+	_want(app.view.power > 0.5, "the racket glows on a kick smash at the net")
 	await snap("smash_charge")
-	Opt.meter = 1
+	Opt.timing = 1
 	await _frames(1)
-	await snap("smash_charge_bar")
-	Opt.meter = 0
-	app.view.set_process(false)          # hold the picture and put the ball behind the arc
-	app.view.ball.visible = true
-	app.view.ball.global_position = app.view.fruits[0].global_position + Vector3(0.95, 0.9, 0)
-	await _frames(20)
-	_want(app.hud._fade < 0.5, "the meter is see-through over the ball")
-	await snap("smash_charge_fade")
-	app.view.set_process(true)
+	await snap("smash_charge_ring")
+	Opt.timing = 0
 	await _till(func() -> bool: return m.last_slot == 0 and m.pt == 2)
 	await snap("smash_hit")
 	await _till(func() -> bool: return m.exited == 2)
@@ -321,7 +315,7 @@ func _one(n: String, o: Dictionary, lead := 22, count := 24) -> void:
 		return k >= 0 and k < lead or m.pl[0].st == Pl.SWING)
 	app.hud.process_mode = Node.PROCESS_MODE_DISABLED
 	app.hud.hide()
-	Opt.ring = false
+	Opt.timing = 2
 	for l: Label3D in app.view.tags:
 		l.pixel_size = 0.0
 	await _strip("strip_" + n, func(c: Camera3D) -> void:
@@ -1302,15 +1296,17 @@ func marks() -> void:
 ## The timing dial from far to late, over the bright court and the dark glass.
 func ring() -> void:
 	_game()
+	Opt.timing = 1
 	var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE)
 	var mat := app.view.fx.ring.material_override as ShaderMaterial
 	var ims: Array[Image] = []
 	Net.roll.paused = true
-	for v: float in [15.0, 9.0, 4.0, 0.0, -4.0, -8.0]:
+	for v: float in [34.0, 18.0, 8.0, 0.0, -4.0, -8.0]:
 		await _frames(2)
 		await RenderingServer.frame_pre_draw        # after the match view has set its own
 		mat.set_shader_parameter("t", v)
+		mat.set_shader_parameter("power", clampf(1.0 - v / 34.0, 0.0, 1.0))
 		await RenderingServer.frame_post_draw
 		ims.append(get_viewport().get_texture().get_image())
 	var at := Vector2i(app.view.cam.unproject_position(app.view.fx.ring.position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x)
@@ -1321,6 +1317,27 @@ func ring() -> void:
 	o.resize(s * 12, s * 2, Image.INTERPOLATE_NEAREST)
 	o.save_png("res://shots/ring_strip.png")
 	ims[2].save_png("res://shots/ring_full.png")
+
+## The same moments with the ball as the timer.
+func glow() -> void:
+	_game()
+	Opt.timing = 0
+	var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
+	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].meet > 0)
+	var ims: Array[Image] = []
+	for v: int in [16, 9, 4, 1]:
+		await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD <= v)
+		await RenderingServer.frame_post_draw
+		ims.append(get_viewport().get_texture().get_image())
+	await _till(func() -> bool: return m.pl[0].st == Pl.SWING)
+	await RenderingServer.frame_post_draw
+	ims.append(get_viewport().get_texture().get_image())
+	var w := ims[0].get_width() / 3
+	var h := ims[0].get_height() * 2 / 3
+	var o := Image.create(w * 5, h, false, ims[0].get_format())
+	for i in 5:
+		o.blit_rect(ims[i], Rect2i(w, h / 3, w, h), Vector2i(i * w, 0))
+	o.save_png("res://shots/glow_strip.png")
 
 ## Every camera with the ball on our own back glass, the hardest spot to see.
 func views() -> void:
@@ -1469,7 +1486,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		var up: int = app.view.contact_in(m, 0)
 		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or (m.ph == MatchSim.Ph.TOSS and (up < 0 or up > T.LEAD)) else 0)
 	var mv := Vector2.ZERO
-	var hold := 3 if T.K.BLOCK in l.kind and l.t == "BLOCK" else 34
+	var hold := 3 if l.kind == [T.K.BLOCK] else 34
 	if T.K.SAVE in l.kind:
 		var go: Vector3 = Vector3(6.4, 0, 0.5) if l.has("want") and st.run.size() == 1 else st.run[0]      # stay on their half: only from there is there a net drive
 		if st.run.size() == 1 and m.exited > 0:

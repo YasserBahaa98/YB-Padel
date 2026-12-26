@@ -34,7 +34,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		aim = Vector2(-m.serve_x() * (0.35 + r * 0.5), 0.5 + r2 * 0.4)
 		if m.ph == MatchSim.Ph.SERVE:
 			return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt > 40 else 0)
-		return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt < 20 + roundi((r2 - 0.5) * 20.0 * (1.0 - skill)) else 0)
+		return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt < 30 - T.LEAD + roundi((r2 - 0.5) * 20.0 * (1.0 - skill)) else 0)
 	if m.ph != MatchSim.Ph.RALLY or m.last_team == tm or (m.must_bounce and i != m.receiver()):
 		return Inp.pack(_to(q.p, home), aim, 0)
 
@@ -99,6 +99,15 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 				break
 	if pick < 0:
 		return Inp.pack(_to(q.p, Vector3(m.ball.p.x, 0, home.z)), aim, 0)
+	if q.meet > m.tick and q.meet_tr == m.traj and absi(q.meet - m.tick - pick) <= 14:      # go where it is going to be met
+		var b := m.path_at(q.meet - m.tick)
+		var sd := 1.0 if b.y > T.OVER_MIN or b.x * z > -1.5 else -1.0
+		var s := Vector3(b.x - (0.28 if b.y > T.OVER_MIN else T.LAT) * sd * z, 0, b.z + z * (0.3 if b.y > T.OVER_MIN and smart else 0.4))
+		if absf(b.x) < w:
+			s.x = clampf(s.x, 0.4 - w, w - 0.4)
+		if s.z * z <= 9.5 and MatchSim.in_reach(s, b):
+			pick = q.meet - m.tick
+			stand = s
 	var mate := m.pl[i ^ 1]
 	if mate.on and q.st == Pl.IDLE and not m.must_bounce:                 # leave it to whoever is closer
 		var dm := (m.path_at(pick) - mate.p).length()
@@ -136,7 +145,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		best = pick
 	if q.st == Pl.CHARGE:
 		btn = kind if best > T.LEAD + off else 0
-	elif slack and best <= T.LEAD + (36 + int(r2 * 6.0) if smart and (stand - q.p).length() < 0.5 else (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0)):
+	elif slack and best <= pick + 14 and best >= pick - 14 and best <= T.LEAD + (36 + int(r2 * 6.0) if smart and (stand - q.p).length() < 0.5 else (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0)):
 		btn = kind
 	if q.dash_cd == 0 and q.st == Pl.IDLE and (go - q.p).length() > 2.5:
 		btn |= Inp.DASH

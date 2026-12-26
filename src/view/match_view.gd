@@ -26,7 +26,7 @@ var arena: Arena
 var fx: Fx
 var cam: Camera3D
 var controls: Controls
-var power := -1.0                              # how loaded your own shot is, for the arc beside you; -1 hides it
+var power := -1.0                              # how loaded your own shot is, for the glow of your racket or the thickness of the ring; -1 is none
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
@@ -227,6 +227,7 @@ func advance(dt: float) -> void:
 	for e in roll.events:
 		_event(e)
 	roll.events.clear()
+	_log.flush(m, who)
 	_record()
 	var hot := m.ph == MatchSim.Ph.POINT and m.hot > 0 and m.replays
 	if m.ph != MatchSim.Ph.POINT:
@@ -241,6 +242,8 @@ func advance(dt: float) -> void:
 	else:
 		_live(dt)
 	_smash_glow = maxf(0.0, _smash_glow - dt * 1.6)
+
+var _log := TimingLog.new()
 
 func _live(dt: float) -> void:
 	var m := roll.sim
@@ -455,6 +458,25 @@ func ball_after(m: MatchSim, k: int) -> Vector3:
 		return _tip.p
 	return m.path_at(k)
 
+## The ball is the timer: amber as it comes into reach, green while a release is perfect, red once it is late. It keeps the colour you let go at.
+func _ball_light(m: MatchSim, q: Pl, s: int, b: Vector3, dt: float) -> void:
+	var on := 1.0
+	if q.st == Pl.SWING and q.hit_at > 0:
+		_ring_t = move_toward(_ring_t, float(q.err), dt * 60.0) if absf(_ring_t - q.err) < 3.0 else float(q.err)
+	elif q.st in [Pl.IDLE, Pl.CHARGE]:
+		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1
+		if k < 0:
+			return
+		_ring_t = k - T.LEAD - roll.alpha - SEE
+		on = 1.0 if q.st == Pl.CHARGE else 0.6
+	else:
+		return
+	var t := absf(_ring_t)
+	var hot := smoothstep(T.PERFECT + 1.0, T.PERFECT + 0.2, t)
+	var near := smoothstep(18.0, 4.0, _ring_t) if _ring_t > 0.0 else 1.0
+	var col: Color = (UI.LEMON if _ring_t > 0.0 else UI.CORAL).lerp(UI.MINT, hot)
+	fx.light(fx.glow, b, 0.075 + 0.035 * near + 0.055 * hot, col, on * near * (0.65 + 0.35 * hot))
+
 var _smash := false              # the smash spot is showing
 
 func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
@@ -505,23 +527,28 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var ring_at := fx.ring.position
 	fx.ring.visible = false
 	fx.ring2.visible = false
+	fx.glow.visible = false
 	fx.drop.visible = false
 	fx.reticle.visible = false
 	power = -1.0
+	fx.heat.visible = false
 	fx.arrow.visible = false
 	if s < 0:
 		return
 	var q := m.pl[s]
 	var serving := m.server() == s and m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]
 	var rm := fx.ring.material_override as ShaderMaterial
-	if q.st == Pl.SWING and q.hit_at > 0:
+	var how := 0 if teach and Opt.timing == 2 else Opt.timing      # the tutorial always shows it
+	if how == 0:
+		_ball_light(m, q, s, b, dt)
+	elif how == 1 and q.st == Pl.SWING and q.hit_at > 0:
 		fx.ring.visible = true
 		fx.ring.position = Vector3(q.hx, q.hy, q.hz)
 		_ring_t = move_toward(_ring_t, float(q.err), dt * 60.0) if absf(_ring_t - q.err) < 3.0 else float(q.err)      # frozen where you let go
 		rm.set_shader_parameter("t", _ring_t)
 		rm.set_shader_parameter("amount", clampf(float(q.hit_at - m.tick) / 3.0, 0.0, 1.0))
-	elif q.st in [Pl.IDLE, Pl.CHARGE] and (Opt.ring or teach):
-		var k := contact_in(m, s)
+	elif q.st in [Pl.IDLE, Pl.CHARGE] and how == 1:
+		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1      # it shows once the moment is settled
 		var k2 := m.best_contact(s, 90, true)
 		if k2 >= 0 and m.bounces > 0:                 # it will come back off the glass: show that chance before the first is gone
 			fx.ring2.visible = true
@@ -580,11 +607,14 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
 		var c := MatchSim.loaded(T.K.KICK if q.b == Inp.TOP and _smash else T.K.FLAT, q.charge) if q.st == Pl.CHARGE else 0.0
 		if js[0] >= 0 or m.exited > 0 and controls.to_net and not kill and MatchSim.over_fence(b, side, a) or not controls.to_net and (q.b & Inp.LOB or q.b & Inp.TOUCH and not m.exited):
-			c = 0.0                       # holding longer does nothing for this shot: no power arc
+			c = 0.0                       # holding longer does nothing for this shot: no power shown
 		elif q.st == Pl.CHARGE:
 			power = c
+		rm.set_shader_parameter("power", maxf(power, 0.0))
+		if how == 0 and power > 0.02 and fruits[s]:
+			fx.light(fx.heat, fruits[s].racket_pos, 0.0, UI.LEMON.lerp(UI.CORAL, smoothstep(0.3, 1.0, power)), 0.35 + 0.65 * power)
 		var rc := fx.reticle.material_override as ShaderMaterial
-		rc.set_shader_parameter("charge", 0.0)          # power is shown beside your own player, the ring is only the aim
+		rc.set_shader_parameter("charge", 0.0)          # power is shown by the racket or the timing ring, this one is only the aim
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
@@ -694,6 +724,8 @@ func _event(e: Dictionary) -> void:
 	if _rec_ev.size() > 60:
 		_rec_ev.pop_front()
 	happened.emit(e)
+	if not teach and roll.sim.replays:
+		_log.note(e)
 	var m := roll.sim
 	match e.type:
 		"hit": _on_hit(e, false)
@@ -820,6 +852,10 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
 		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
 			tx += "  · too hot for a tap"
+		if e.get("beaten", false):
+			tx += "  · that one wants it dead on time"
+		elif e.get("mash", 0) > 0:
+			tx += "  · one press only"
 		if e.get("dig", 0.0) > 0.4:
 			tx += "  · at your feet"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
@@ -980,7 +1016,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.glow.visible = false; fx.heat.visible = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

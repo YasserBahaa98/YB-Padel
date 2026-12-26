@@ -107,7 +107,7 @@ func test_net_shot_from_outside() -> void:
 			print("    %s, %s: net %s, up to %.1f, lands %.1f, %.1f, won by %d" % [x[0], "lob" if btn == Inp.LOB else "flat", net, top, first.x, first.z, won])
 			h.ok(net == (x[4] and btn == Inp.FLAT), "into the net only from the right place, on time: %s" % x[0])
 			h.ok(won == 0 or x[0] == "late" and btn == Inp.FLAT, "a legal shot")
-			h.ok(btn != Inp.LOB or top > 4.3, "a lob goes high over the fence")
+			h.ok(btn != Inp.LOB or top > 4.2, "a lob goes high over the fence")
 
 func test_kick_smash_comes_home() -> void:
 	for z in [1.8, 2.8, 4.2]:

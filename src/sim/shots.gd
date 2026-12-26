@@ -17,8 +17,10 @@ static func _fly(p: Vector3, v: Vector3, s: Vector3, tf: float) -> Array:
 			var y := lerpf(p.y, q.y, p.z / (p.z - q.z))
 			if absf(q.x) < T.half_w + 0.35:      # the post counts too
 				clear = minf(clear, y - Ball.net_h(q.x))
-		if from_out and (absf(p.x) < T.half_w) != (absf(q.x) < T.half_w) and absf(q.z) > T.DOOR and absf(q.z) < T.HALF_L and i < cnt - 1:
-			clear = minf(clear, minf(p.y, q.y) - Ball.wall_h(q.z) - 0.15)
+		if from_out and absf(p.x) >= T.half_w and absf(q.x) < T.half_w and absf(q.z) > T.DOOR and absf(q.z) < T.HALF_L and i < cnt - 1:
+			var over := minf(p.y, q.y) - Ball.wall_h(q.z) - 0.25      # over the fence is enough, the height a lob wants is for the net
+			if over < 0.0:
+				clear = minf(clear, over - 9.0)
 		v += a * h
 		p = q
 	return [p, clear]
@@ -85,7 +87,7 @@ static func solve(p: Vector3, target: Vector3, top: float, side: float, pace: fl
 			r = _fly(p, v, s, tf)
 			v += (target - r[0]) / tf
 		hit_net_y = r[1]
-		if r[1] >= clearance or tf >= air:
+		if r[1] >= clearance and v.length() <= T.TOP or tf >= air or tf > 3.0:
 			break
 		var tf2 := minf(tf * 1.07, air)
 		v = Vector3(v.x * tf / tf2, v.y + 0.5 * T.G * (tf2 - tf), v.z * tf / tf2)

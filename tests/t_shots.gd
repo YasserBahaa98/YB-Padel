@@ -132,7 +132,7 @@ func test_exit_save() -> void:
 func test_timing_direction() -> void:
 	var a := scenario(BASE.merged({"btn": Inp.FLAT, "off": 0}))
 	var e := scenario(BASE.merged({"btn": Inp.FLAT, "off": 6}))
-	var l := scenario(BASE.merged({"btn": Inp.FLAT, "off": -6}))
+	var l := scenario(BASE.merged({"btn": Inp.FLAT, "off": -5}))
 	h.ok(a.hit.perfect, "on-time is perfect: %s" % a.hit)
 	h.ok(e.hit.err >= 4 and l.hit.err <= -4, "early %s late %s" % [e.hit.err, l.hit.err])
 	h.ok(e.point.team == 1 or l.point.team == 1, "bad timing at full power is punished")

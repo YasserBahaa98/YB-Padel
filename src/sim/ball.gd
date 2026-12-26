@@ -81,6 +81,7 @@ func step(dt: float) -> int:
 	var a := v * (-T.DRAG * v.length()) + s.cross(v) * T.MAGNUS
 	a.y -= T.G
 	var o := p
+	v = v.limit_length(T.TOP)
 	p += v * dt + a * (0.5 * dt * dt)
 	v += a * dt
 	var ev := NONE

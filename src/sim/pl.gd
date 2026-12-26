@@ -30,6 +30,10 @@ var last_q := 0.0
 var rec := 0
 var jump := false            # this swing is a jump at the net
 var flat := 0                # ticks on the wrong foot, caught by a perfect lob
+var meet := 0                # tick at which the ball is to be met, 0 while that is open; settled T.SHOW ahead, it does not move any more
+var meet_tr := 0             # MatchSim.traj it was settled for
+var mash := 0                # presses too many since the last own shot
+var tap_at := -99            # tick of the last press
 # stats
 var winners := 0
 var errors := 0
@@ -40,9 +44,9 @@ var saves := 0
 
 func save(a: PackedFloat64Array) -> void:
 	a.append_array([float(on), p.x, p.y, p.z, v.x, v.z, prev, st, t, b, charge, hit_at, err, float(over), side, ax, az, hx, hy, hz,
-		dash, dash_cd, split, emote, emote_t, last_k, last_q, rec, winners, errors, perfects, hits, outs, saves, float(jump), flat])
+		dash, dash_cd, split, emote, emote_t, last_k, last_q, rec, winners, errors, perfects, hits, outs, saves, float(jump), flat, meet, meet_tr, mash, tap_at])
 
-const SIZE := 36
+const SIZE := 40
 
 func load(a: PackedFloat64Array, i: int) -> void:
 	on = a[i] > 0.5
@@ -53,3 +57,4 @@ func load(a: PackedFloat64Array, i: int) -> void:
 	dash = int(a[i + 20]); dash_cd = int(a[i + 21]); split = int(a[i + 22]); emote = int(a[i + 23]); emote_t = int(a[i + 24])
 	last_k = int(a[i + 25]); last_q = a[i + 26]; rec = int(a[i + 27])
 	winners = int(a[i + 28]); errors = int(a[i + 29]); perfects = int(a[i + 30]); hits = int(a[i + 31]); outs = int(a[i + 32]); saves = int(a[i + 33]); jump = a[i + 34] > 0.5; flat = int(a[i + 35])
+	meet = int(a[i + 36]); meet_tr = int(a[i + 37]); mash = int(a[i + 38]); tap_at = int(a[i + 39])
