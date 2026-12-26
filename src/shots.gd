@@ -246,7 +246,7 @@ func rally() -> void:
 	await _till(func() -> bool: return Net.roll.sim.ph == MatchSim.Ph.POINT and Net.roll.sim.pt == 30, 6000)
 	await snap("rally_point")
 
-const X4 := {"btn": Inp.TOP, "to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.4), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
+const X4 := {"btn": Inp.TOP, "to": Vector3(0.35, 0, 3.6), "at": Vector3(0, 0, 2.3), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.16), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
 const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "fk": T.K.KICK, "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4,
 	"at": Vector3(3.2, 0, 5.5), "run": [Vector3(4.4, 0, 1.4), Vector3(5.6, 0, 1.4), Vector3(7.6, 0, 5.0)], "hold": 30, "aim": Vector2(0, 0.6), "opp": Vector3(-2.0, 0, -3), "opp2": Vector3(2.4, 0, -3)}
 
@@ -1243,7 +1243,7 @@ func clip() -> void:
 			["VIBORA", "Right mouse on a high ball, full hold", over, {"btn": Inp.SLICE, "hold": 40}, K.VIBORA],
 			["SMASH", "Left mouse on a high ball", over, {"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, K.SMASH],
 			["", "", 3, 2],
-			["KICK SMASH x4", "Loaded and on time: off the glass and out over the back wall", X4, {}, K.KICK, 2],
+			["KICK SMASH x4", "Right at the net, tapped straight down: out over the back wall", X4, {}, K.KICK, 2],
 			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4), "opp": Vector3(-4, 0, -1), "opp2": Vector3(-3.4, 0, -4)}, K.KICK, 1],
 			["", "", 0, 1],
 			["EXIT SAVE", "Dash out of the side door and bring it back", SAVE, {}, K.SAVE, 1]]:
@@ -1657,14 +1657,14 @@ func drill_x4() -> void:
 	app.menu.tutorial.emit(i)
 	await _frames(5)
 	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
-	var o := {"aim": Vector2(0, 0.44), "hold": 34}
+	var o := {"aim": Vector2(0, 0.16), "hold": 34}
 	Net.local_input = func() -> int:
 		if t.phase == "home":
 			return t._input_now()
 		var p := _pupil(t, t.m, {"run": []})
 		var best := t.m.best_contact(0, 90)
 		return Inp.pack(Vector2.ZERO, o.aim, Inp.btn(p) if best <= T.LEAD + o.hold else 0)
-	for c: Array in [[Vector2(0, 0.6), 34, "deep"], [Vector2(0, 0.33), 34, "short"], [Vector2(0, 0.44), 10, "loaded"], [Vector2(0, 0.44), 34, ""], [Vector2(0.1, 0.46), 34, ""]]:
+	for c: Array in [[Vector2(0, 0.6), 34, "deep"], [Vector2(0, 0.44), 34, "deep"], [Vector2(0, 0.16), 10, "loaded"], [Vector2(0, 0.16), 34, ""], [Vector2(0.1, 0.24), 34, ""]]:
 		o.aim = c[0]
 		o.hold = c[1]
 		var had := t.n
@@ -1697,16 +1697,37 @@ func lab() -> void:
 	await _click("Shot lab")
 	await _frames(20)
 	var l: Lab = app.find_children("*", "Lab", true, false)[0]
-	l.placed = true
 	T.tune.kick_h0 = 2.0
-	for q: float in [0.5, 0.66, 0.8, 1.0]:
-		l._quality = q
+	# real clicks on the court choose the two spots
+	for g: Vector3 in [Vector3(-1.5, 0, 2.0), Vector3(-2.0, 0, -6.0)]:
+		await _frames(60)
+		for down: bool in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = get_viewport().get_screen_transform() * app.view.cam.unproject_position(g)
+			e.global_position = e.position
+			Input.parse_input_event(e)
+			await _frames(3)
+	print("    from ", l._from, " to ", l._to)
+	_want(l._from.distance_to(Vector3(-1.5, T.Y_OVER, 2.0)) < 0.3 and l._to.distance_to(Vector3(-2.0, 0, -6.0)) < 0.4, "a click on either half sets the spot")
+	await _frames(20)
+	await snap("lab_idle")
+	for c: Array in [[0.5, Vector3(-2, 0, -6)], [0.66, Vector3(0.5, 0, -7)], [0.8, Vector3(3, 0, -5)], [1.0, Vector3(-1.4, 0, -1.8)], [1.0, Vector3(4.5, 0, -7)]]:
+		l._quality = c[0]
+		l._to = c[1]
+		await _frames(2)
 		l.fire()
-		await _frames(30)
+		var b := l.m.ball
+		var d := Shots.lands(b.p, b.v, b.s)
+		_want(l.m.last_kind == T.K.KICK and is_equal_approx(l.hit.get("grade", c[0]), c[0]), "a kick smash of %d%%" % (c[0] * 100))
+		await _till(func() -> bool: return l._landed, 200)
+		_want(Vector2(d.x - c[1].x, d.z - c[1].z).length() < 0.15, "lands on the spot: %s for %s" % [d, c[1]])
+		await _frames(15)
 		print("    kick: ", l._say.text)
-		if q == 0.66: await snap("lab")
-		await _till(func() -> bool: return l.phase == "home", 700)
-		_want(l.phase == "home", "the next ball comes")
+		if c[0] == 0.66: await snap("lab")
+		await _till(func() -> bool: return l.phase == "idle", 700)
+		_want(l.phase == "idle", "ready for the next one")
 	T.tune.kick_h0 = T.TUNE.kick_h0[1]
 	l._open(1)
 	for q: float in [0.0, 0.5, 1.0]:

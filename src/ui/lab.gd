@@ -1,6 +1,6 @@
 class_name Lab extends Tutor
 ## A court to try out the numbers of the kick smash and the lob: sliders, a machine that hits one of any quality, and what
-## the ball did in figures. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
+## the ball did in figures. The kick smash is all machine: click where it is struck and where it lands, then hit it as often as you like. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
 
 static var file := "user://lab.cfg"
 const TABS := [["Kick smash", "KICK SMASH", "kick_"], ["Lob", "THE LOB", "lob_"]]
@@ -10,6 +10,10 @@ var _side: PanelContainer
 var _box: VBoxContainer
 var _quality := 0.8
 var _aim := Vector2(0.1, 0.6)
+var _from := Vector3(0.4, T.Y_OVER, 3.0)      # the kick smash: struck here ...
+var _to := Vector3(0.4, 0, -5.7)              # ... and landing here
+var _mine := false
+var _to_mark: MeshInstance3D
 var _held := false                # a press that began on the panel stays off the racket
 
 func _init(v: MatchView, h: Hud) -> void:
@@ -27,12 +31,16 @@ func _ready() -> void:
 	_side.offset_top = 24
 	add_child(_side)
 	hud.quiet = true
+	_to_mark = view.fx._quad(1.0, "land")
+	(_to_mark.material_override as ShaderMaterial).set_shader_parameter("col", UI.MINT)
 	super()
 	_open(0)
 
 func _exit_tree() -> void:
 	super()
 	hud.quiet = false
+	if is_instance_valid(_to_mark):
+		_to_mark.queue_free()
 	T.tune = T.defaults()
 
 func _save() -> void:
@@ -59,14 +67,15 @@ func _button(text: String, cb: Callable, col: Color) -> Button:
 
 func _row(title: String, a: float, b: float, at_: float, show: Callable, cb: Callable) -> void:
 	var r := UI.slider(title, 0.0, func(_x: float) -> void: pass)
-	(r.get_child(0) as Label).add_theme_font_size_override("font_size", 22)
+	(r.get_child(0) as Label).add_theme_font_size_override("font_size", 20)
+	(r.get_child(0) as Label).custom_minimum_size.x = 268
 	var s: HSlider = r.get_child(1)
 	s.min_value = a; s.max_value = b; s.step = (b - a) / 200.0
 	s.value = at_
-	s.custom_minimum_size.x = 210
+	s.custom_minimum_size.x = 130
 	s.focus_mode = FOCUS_NONE
-	var v := UI.label(show.call(at_), 22, UI.CREAM, 700, 90)
-	v.custom_minimum_size.x = 62
+	var v := UI.label(show.call(at_), 20, UI.CREAM, 700, 90)
+	v.custom_minimum_size.x = 48
 	r.add_child(v)
 	s.value_changed.connect(func(x: float) -> void:
 		v.text = show.call(x)
@@ -78,7 +87,7 @@ func _build() -> void:
 		_side.remove_child(_box)
 		_box.queue_free()
 	_box = UI.vbox(7)
-	_box.custom_minimum_size.x = 610
+	_box.custom_minimum_size.x = 470        # narrow: their whole half has to stay in sight
 	_side.add_child(_box)
 	var top := UI.hbox(10)
 	for i in TABS.size():
@@ -107,17 +116,17 @@ func _build() -> void:
 	_box.add_child(low)
 	_box.add_child(UI.label("Machine", 25, UI.LEMON, 700, 85))
 	_row("Quality of its shot", 0.0, 1.0, _quality, func(x: float) -> String: return "%d%%" % roundi(x * 100.0), func(x: float) -> void: _quality = x)
-	_box.add_child(_button("Hit one", fire, UI.MINT))
+	_box.add_child(_button("Hit one" if _tab == 1 else "Hit it", fire, UI.MINT))
 	_side.reset_size.call_deferred()
 
-## The machine plays the shot from where the lobs come down, aimed where the pupil last pointed.
+## The machine plays the shot: a kick smash from and to where the pupil clicked, a lob aimed where they last pointed.
 func fire() -> void:
 	hit = {}
 	_landed = false
 	_passed = false
 	var q := m.pl[0]
-	var p := Vector3(0.4, 0.9, 8.2) if _tab == 1 else (Vector3(drop.x, T.Y_OVER, clampf(drop.z - 1.4, 1.5, 8.0)) if placed else Vector3(0.4, T.Y_OVER, 3.0))
-	_put(0, Vector3(p.x - (T.LAT if _tab == 1 else 0.28), 0, p.z + 0.3))
+	var p := Vector3(0.4, 0.9, 8.2) if _tab == 1 else _from
+	_put(0, _feet())
 	_put(2, Vector3(-2.9, 0, -8.2))
 	m.ph = MatchSim.Ph.RALLY
 	m.pt = 0
@@ -142,8 +151,8 @@ func fire() -> void:
 	q.charge = 1.0
 	q.err = 0
 	q.last_q = 1.0
-	q.ax = clampf(_aim.x, -0.75, 0.75)             # a rulo has nothing to tune here
-	q.az = _aim.y
+	q.ax = _aim.x if _tab == 1 else _to.x / (T.half_w * 0.93)
+	q.az = _aim.y if _tab == 1 else -_to.z / T.HALF_L
 	q.hx = p.x; q.hy = p.y; q.hz = p.z
 	q.b = Inp.LOB if _tab == 1 else Inp.TOP
 	m.machine = _quality
@@ -154,7 +163,42 @@ func fire() -> void:
 		roll.events.append(e)
 	m.events.clear()
 
+## Where the player stands for the machine's shot.
+func _feet() -> Vector3:
+	return Vector3(0.4 - T.LAT, 0, 8.5) if _tab == 1 else Vector3(_from.x - 0.28, 0, _from.z + 0.3)
+
+## Their half: where it lands. The own half: where it is struck.
+func _point(at_: Vector2, first: bool) -> void:
+	var o := view.cam.project_ray_origin(at_)
+	var d := view.cam.project_ray_normal(at_)
+	if d.y > -0.001:
+		return
+	var g := o - d * (o.y / d.y)
+	if first:                        # a drag stays with the spot it began on
+		_mine = g.z > 0.0
+	if _mine:
+		_from = Vector3(clampf(g.x, 0.5 - T.half_w, T.half_w - 0.5), T.Y_OVER, clampf(g.z, 1.0, 8.5))
+	else:
+		_to = Vector3(clampf(g.x, -T.half_w * 0.93, T.half_w * 0.93), 0, g.z)
+	_to.z = -clampf(-_to.z, MatchSim.kick_min(_from.z), T.SHOT[T.K.KICK][6])      # the shortest one that clears the net
+
+func _process(dt: float) -> void:
+	if _tab == 0 and phase in ["home", "place", "feed"]:      # nobody feeds here: it waits for the button
+		_phase("idle")
+	super(dt)
+	_to_mark.visible = _tab == 0
+	if _tab == 1 or Net.roll != roll:
+		return
+	if phase == "idle":
+		_hold()
+		_put(0, _feet())
+	_to_mark.position = Vector3(_to.x, 0.018, _to.z)
+	_to_mark.scale = Vector3.ONE * 1.1
+
 func _input_now() -> int:
+	if _tab == 0:
+		view.controls.sample()
+		return Inp.pack(Vector2.ZERO, view.controls.aim, 0)
 	if phase == "home":
 		return super()
 	var i := view.controls.sample()
@@ -190,6 +234,8 @@ static func report(ball: Ball, kind: int, grade: float) -> String:
 		if bn > 0:
 			top = maxf(top, b.p.y)
 		if e == Ball.EXIT and bn == 1:
+			if absf(b.p.z) <= T.DOOR:
+				return out + "Jumps to %.1f m and rolls out of the open door." % top
 			return out + "Leaves the court over the %s." % ("side" if absf(b.p.x) >= T.half_w else "back")
 		if e == Ball.NET:
 			return out + ("Jumps to %.1f m and comes back into the net." % top if bn > 0 else "Into the net.")
@@ -220,14 +266,20 @@ func _miss(why: String) -> void:
 func _draw_text(_l: Dictionary) -> void:
 	_head.text = "SHOT LAB"
 	_title.text = TABS[_tab][0].to_upper()
-	_text.text = "Move the sliders on the right, then hit it with [b][color=#ffd43d]%s[/color][/b] or let the machine do it. Your changes are kept, but only in here." % _key(LESSONS[at].key)
+	var key := "[b][color=#ffd43d]%s[/color][/b]" % _key(LESSONS[at].key)
+	_text.text = ("Move the sliders on the right, then hit it with %s or let the machine do it. Your changes are kept, but only in here." if _tab == 1 else "Click on their half: it lands there. Click on your half: it is hit from there. Pick the quality on the right and press Hit it, or %s.") % key
 	_dots.text = ""
-	_foot.text = "%s%s menu" % [_key("place") + " move the lob     " if _tab == 0 else "", "Start" if view.controls.pad else "Esc"]
-	if phase == "place":
-		_say.add_theme_color_override("font_color", UI.LEMON)
-		_say.text = "Where should the lobs come down? Click on your half of the court."
+	_foot.text = "%s menu" % ("Start" if view.controls.pad else "Esc")
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.physical_keycode in [KEY_N, KEY_P] or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK:
 		return                          # no lessons to skip here
+	if _tab == 0:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_point(e.position, true)
+		elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_point(e.position, false)
+		elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A:
+			fire()
+		return
 	super(e)

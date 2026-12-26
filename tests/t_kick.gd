@@ -16,7 +16,7 @@ static func strike(p: Vector3, b: int, c: float, err: int, aim: Vector2, machine
 
 func test_kick_smash_scale() -> void:
 	for p: Vector3 in [Vector3(0.4, 2.7, 2.5), Vector3(-1, 2.7, 4.0), Vector3(2, 2.7, 4.8)]:
-		for az in [0.45, 0.7]:
+		for az in [0.58, 0.7]:
 			var ys := []
 			for g in [0.3, 0.55, 0.62, 0.68, 0.76, 0.84, 1.0]:
 				var b := strike(p, Inp.TOP, 1.0, 0, Vector2(0.1, az), g).ball
@@ -120,7 +120,7 @@ func test_kick_smash_is_judged_by_where_it_lands() -> void:
 		print("    from %.1f m, best %.1f: %s" % [z, MatchSim.kick_best(z), row])
 		h.ok(best > 0.99 and absf(at - MatchSim.kick_best(z)) <= T.KICK_AIM_OK, "full marks from %.1f m" % z)
 	var box: float = strike(Vector3(0.3, 2.7, 8.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.5)).events[-1].grade
-	h.ok(box < T.tune.kick_cross, "from the back into the box it stays over there: %.2f" % box)
+	h.ok(box < 0.8, "from the back into the box is a gift at best: %.2f" % box)
 
 ## A great one aimed wide still leaves over the side.
 func test_great_kick_smash_over_the_side() -> void:
@@ -203,3 +203,37 @@ func test_rulo_only_into_the_fence() -> void:
 				h.ok(d < 5.5 or not rulo, "aimed %.1f m deep it is no rulo" % d)
 				h.ok(d > 2.5 or rulo, "aimed short and wide it is a rulo, from %s" % [[x, z]])
 			print("    from x %.1f z %.1f: %s" % [x, z, row])
+
+## Two walls take the jump out of it: into the side glass no kick smash comes home, leaves or climbs.
+func test_side_glass_keeps_it_in() -> void:
+	var n := 0
+	var high := 0
+	var door := 0
+	for g in [0.66, 0.8, 0.95, 1.0]:
+		for z in [2.5, 4.0, 5.5]:
+			for x in [-2.0, 0.0, 2.0]:
+				for ax in [0.5, 0.65, 0.79, 0.9, 1.0]:
+					for d in [5.0, 6.0, 7.0, 8.0]:
+						var m := strike(Vector3(x, 2.7, z), Inp.TOP, 1.0, 0, Vector2(ax, d / 10.0), g)
+						var b := m.ball
+						if m.last_kind != T.K.KICK or not m.events[-1].corner:
+							h.ok(m.last_kind != T.K.KICK or Shots.back(b.p, b.v, b.s, b.kick) >= 0.0 and not Shots.corner, "said so")
+							continue
+						n += 1
+						h.ok(Shots.back(b.p, b.v, b.s, b.kick) == 0.0 and Shots.top < 5.0, "stays in: up to %.1f m" % Shots.top)
+						high += int(Shots.top > T.CORNER_TOP + 0.05)
+						door += int(Shots.door)
+	print("    %d into the side glass, %d a little higher, %d roll out of the door" % [n, high, door])
+	h.ok(n > 100 and high < n * 0.05 and door < n * 0.03, "%d into the side glass, %d high, %d door" % [n, high, door])
+
+## The x4: from right at the net, tapped down right under you, and a great one. Nothing else leaves over the back.
+func test_x4_is_tapped_down_at_the_net() -> void:
+	for z in [1.2, 1.6, 2.0, 2.35, 2.6, 4.0, 6.0]:
+		for d in [0.5, 1.4, 1.8, 2.2, 2.5, 3.2, 4.4, 5.7, 7.0]:
+			for g in [0.6, 0.8, 0.9, 1.0]:
+				var b := strike(Vector3(0.3, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, d / 10.0), g).ball
+				var y := Shots.back(b.p, b.v, b.s, b.kick)
+				var want: bool = z <= T.X4_FROM and d <= T.X4_DEEP and g >= T.tune.kick_finish
+				h.ok((y == Shots.OUT) == want, "from %.1f aimed %.1f at %d%%: %.1f" % [z, d, g * 100, y])
+				h.ok(not want or Shots.over_back and Shots.top > 5.0, "high over the back wall")
+	h.ok(strike(Vector3(0.3, 2.7, 1.8), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")

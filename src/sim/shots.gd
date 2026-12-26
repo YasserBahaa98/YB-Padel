@@ -28,15 +28,28 @@ static func escapes(p: Vector3, v: Vector3, s: Vector3, kick: float) -> bool:
 	return back(p, v, s, kick) > 0.0
 
 const OUT := 99.0
+static var over_back := false   # of the last back(): it left over the back wall ...
+static var corner := false      # ... it met the side glass after its bounce ...
+static var door := false        # ... it left through the open doorway ...
+static var top := 0.0           # ... and how high it climbed after it
 
 ## How high it comes back over the net after one bounce over there: 0 if it does not, OUT if it leaves over the walls.
 static func back(p: Vector3, v: Vector3, s: Vector3, kick: float) -> float:
 	var b := Ball.new()
 	b.p = p; b.v = v; b.s = s; b.kick = kick
 	var bn := 0
+	over_back = false
+	corner = false
+	door = false
+	top = 0.0
 	for i in 360 * T.SUB:
 		var e := b.step(T.DT / T.SUB)         # the same steps as the match, or it would judge another bounce
+		if bn == 1:
+			top = maxf(top, b.p.y)
+			corner = corner or e == Ball.GLASS and absf(b.n.x) > 0.5
 		if e == Ball.EXIT:
+			over_back = absf(b.p.x) < T.half_w
+			door = absf(b.p.z) <= T.DOOR
 			return OUT if bn == 1 and absf(b.p.z) > T.DOOR else 0.0      # rolling out of the open doorway is anybody's shot
 		if e == Ball.NET:
 			return 0.0
@@ -47,6 +60,16 @@ static func back(p: Vector3, v: Vector3, s: Vector3, kick: float) -> float:
 		if bn == 1 and b.p.z * p.z > 0.0:
 			return maxf(b.p.y, 0.1)
 	return 0.0
+
+## Where it first meets the floor.
+static func lands(p: Vector3, v: Vector3, s: Vector3) -> Vector3:
+	var b := Ball.new()
+	b.p = p; b.v = v; b.s = s
+	for i in 360 * T.SUB:
+		var o := b.p
+		if b.step(T.DT / T.SUB) == Ball.FLOOR:
+			return b.p if o.y <= T.R else o.lerp(b.p, 0.5)
+	return b.p
 
 static func solve(p: Vector3, target: Vector3, top: float, side: float, pace: float, clearance: float, air := 99.0) -> Array:
 	var d := target - p

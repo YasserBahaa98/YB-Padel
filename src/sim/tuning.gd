@@ -107,7 +107,7 @@ const TUNE := {
 	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],
 	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
 	"kick_time": ["Quality lost per tick off", 0.10, 0.02, 0.25],
-	"kick_aim": ["Quality lost per m off target", 0.17, 0.0, 0.4],
+	"kick_aim": ["Quality lost per m off target", 0.11, 0.0, 0.4],
 	"kick_tap": ["Quality with no charge", 0.6, 0.2, 1.0],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
 	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
@@ -144,7 +144,11 @@ const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most thi
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home
 const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
-const KICK_AIM_OK := 1.0           # m off the best depth that cost nothing
+const KICK_AIM_OK := 1.25          # m off the best depth that cost nothing
+const X4_FROM := 2.4               # only a kick smash struck this close to the net can leave over their back wall ...
+const X4_AIM := 1.6                # ... tapped down right under you, about here ...
+const X4_DEEP := 2.6               # ... and no deeper than this
+const CORNER_TOP := 3.0            # m: a kick smash into the side glass stays in and climbs no higher than this (1 in 100 a little more)
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a bad one finds the net or lands too deep, it never balloons
 const QUICK_LOAD := 1.6            # there is no time to load at the net or under a lob: a volley, kick smash or rulo loads this much faster

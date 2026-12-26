@@ -29,9 +29,9 @@ const LESSONS := [
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
-	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there, and remember it, a match does not show it. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
-	{"t": "THE X4 CHALLENGE", "s": "Por cuatro: off their glass and out over the back wall. It only works right at the net. Load {top} fully, let go on time, and land it in the green circle, straight ahead and shorter than a normal kick smash.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -4.4)], "out": true, "aim": Vector2(0, 0.44), "n": 1},
-	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
+	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there, and remember it, a match does not show it. Close to the net that is by their service line, from the back it is near their glass. Not into the side glass: that kills the jump. From about 65 percent it comes back over the net, from 86 it flies over everybody or out over the side.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "THE X4 CHALLENGE", "s": "Por cuatro: up into the sky and out over their back wall. Get as close to the net as you can, load {top} fully, and tap it down right under you, into the green circle just behind the net. On time it is gone.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
+	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it, but only here: in a match you do it by feel. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora that skids low and off sideways.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
@@ -268,7 +268,7 @@ func _process(_dt: float) -> void:
 			if l.has("zone"):
 				_marker(_zone(l), 1.6 if l.has("out") else 3.4)
 			if l.has("out"):
-				view.fx.land.visible = false      # that ring is where it jumps highest, which is too deep for this
+				view.fx.land.visible = false      # the green circle is enough
 		"watch":                      # until the ball has come down, wherever that is
 			if m.ph == MatchSim.Ph.POINT:
 				m.pt = mini(m.pt, 60)
@@ -415,9 +415,10 @@ func _on(e: Dictionary) -> void:
 
 ## Why a kick smash that landed well did not leave over the back wall.
 func _why_in(l: Dictionary) -> String:
-	var off := absf(_zone(l).z) - MatchSim.kick_best(absf(hit.p.z)) - float(hit.aim_off)      # by where it was aimed, + is too short: a poor one is carried deeper than that
-	if absf(off) > 0.5:
-		return "Too %s. Land it in the green circle." % ("short" if off > 0.0 else "deep")
+	if absf(hit.p.z) > T.X4_FROM:
+		return "Too far from the net. Get right up to it, then tap it down."
+	if hit.aimed > T.X4_DEEP:
+		return "Too deep. Right under you, into the green circle just behind the net."
 	if absf(_land.x) > 2.0:
 		return "Too wide. Straight ahead is the shortest way out."
 	return "Good spot, but only %d%%. It takes %d%%: full load, perfect timing, both feet on the marker." % [roundi(hit.grade * 100.0), roundi(T.tune.kick_finish * 100.0)]

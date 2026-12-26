@@ -37,7 +37,7 @@ var in_replay := false
 const SEE := 1.0                               # ticks between drawing the dial and seeing it on a screen
 var _ring_t := 0.0
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
-var teach := false                             # tutorial and shot lab: the ring shows even when it is switched off, and so does the best aim of a kick smash
+var teach := false                             # tutorial and shot lab: the ring shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -582,13 +582,17 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			tgt.y = lerpf(T.tune.lob_d0, T.tune.lob_d1, 0.75 + 0.25 * q.charge)      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
-		elif q.b == Inp.TOP and q.st == Pl.CHARGE and _smash:                       # wide enough for a rulo: the marker jumps to the fence
-			var rd := MatchSim.rulo_depth(m.path_at(m.smash_spot(s)[0]), side, a)
-			if rd > 0.0:
+		elif q.b == Inp.TOP and q.st == Pl.CHARGE and _smash:
+			var c0 := m.path_at(m.smash_spot(s)[0])
+			var far := absf(c0.z)
+			controls.to_net = far <= T.X4_FROM                                     # the stick has to reach right under you for an x4
+			tgt.y = clampf(a.y * T.HALF_L, MatchSim.kick_min(far), 9.3)
+			var rd := MatchSim.rulo_depth(c0, side, a) if teach else 0.0
+			if rd > 0.0:                                                           # wide enough for a rulo: the marker jumps to the fence
 				kill = true
 				tgt = Vector2(signf(a.x) * (T.half_w - T.RULO_IN), rd)
-			elif teach:                                                            # where it has to land to jump highest; green when aimed there. In a match you have to know it
-				var best := MatchSim.kick_best(absf(m.path_at(m.smash_spot(s)[0]).z))
+			elif teach:                                                            # where it has to land to jump highest; green when aimed there. In a match there is no help, for the rulo neither
+				var best := MatchSim.kick_best(far, tgt.y)
 				on_spot = MatchSim.aim_loss(tgt.y - best) <= 0.0
 				fx.land.visible = true
 				fx.land.position = Vector3(tgt.x, 0.016, -side * best)
@@ -843,6 +847,8 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			pct = "  %d%%" % roundi(e.grade * 100.0)
 			if maxf(by_load, by_aim) > 0.04:
 				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% loaded" % roundi(e.load * 100.0)
+			if e.corner:
+				pct += "  · into the side glass"
 		popped.emit(T.K_NAME[k] + pct + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
 		if controls.pad:
 			for j in Input.get_connected_joypads():

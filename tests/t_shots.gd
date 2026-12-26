@@ -99,8 +99,10 @@ func test_overheads() -> void:
 	_is({"btn": Inp.SLICE, "hold": 40}, OVERH, T.K.VIBORA)
 	_is({"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, OVERH, T.K.SMASH)
 
+const X4 := {"btn": Inp.TOP, "aim": Vector2(0, 0.16), "to": Vector3(0.35, 0, 3.6), "at": Vector3(0, 0, 2.3), "pace": 6.0, "clr": 3.0}
+
 func test_x4_over_the_back() -> void:
-	var r := _is({"btn": Inp.TOP, "aim": Vector2(0, 0.4)}, OVERH, T.K.KICK)
+	var r := _is(X4, OVERH, T.K.KICK)
 	h.ok(r.x == 2 and r.point.why == MatchSim.Why.X4, "x4: exit %s, %s" % [r.x, r.point])
 
 func test_x3_over_the_side() -> void:
@@ -108,10 +110,12 @@ func test_x3_over_the_side() -> void:
 	h.ok(r.x == 1 and r.point.why == MatchSim.Why.X3, "x3: exit %s, %s" % [r.x, r.point])
 
 func test_x4_needs_skill() -> void:
-	var r := scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4), "off": 5}))
+	var r := scenario(OVERH.merged(X4, true).merged({"off": 5}, true))
 	h.ok(r.x != 2, "a badly timed smash must not go x4")
-	r = scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4), "hold": 4}))
+	r = scenario(OVERH.merged(X4, true).merged({"hold": 4}, true))
 	h.ok(r.x != 2, "an uncharged smash must not go x4")
+	r = scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4)}))
+	h.ok(r.x != 2, "nor one aimed at the middle of their court")
 
 func test_wall_returns() -> void:
 	var r := _is({"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, BASE, T.K.FLAT)

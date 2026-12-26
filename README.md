@@ -38,7 +38,7 @@ Settings has the graphics presets, time of day, camera, whether the camera looks
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
 - **Faces**: Simple (two dots and a line), With cheeks (the same, rosy, and it laughs with an open mouth) or None. The crowd is always simple, or none.
 
-**Shot lab** in the main menu has sliders for the kick smash and the lob, a machine that hits one of any quality, and "Copy numbers" to share what you found. Changes stay in the lab.
+**Shot lab** in the main menu has sliders for the kick smash and the lob, and a machine that hits one of any quality. For the kick smash, click where it is hit from and where it lands, pick the quality, and press "Hit it" as often as you like. There is also "Copy numbers" to share what you found. Changes stay in the lab.
 
 ## How it works
 
@@ -66,7 +66,8 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
 | Vibora | The same with a full charge: side spin that bites on the glass, and it stays low |
 | Smash | Flat on a high ball: the fastest shot, jumps off the glass but stays on their side |
-| Kick smash | The kick smash button on a high ball: slower, jumps much higher. Its quality is shown in percent, made of timing, feet, load (about 0.45 s is full) and aim, and the text says what cost the most. It jumps highest from one depth on their side, and only the tutorial and the shot lab mark it with a ring: just short of the service line when you are at the net, closer to their back glass the further back you stand. Quality: from 65% it comes back over the net, a gift just above that and only reachable right at the net near 85%. From 86% it leaves over the side (aimed wide, x3), over the back wall (short and straight from right at the net, x4) or flies home over everybody |
+| Kick smash | The kick smash button on a high ball: slower, jumps much higher. Its quality is shown in percent, made of timing, feet, load (about 0.45 s is full) and aim, and the text says what cost the most. It jumps highest from one depth on their side, and only the tutorial marks it with a ring: just short of the service line when you are at the net, closer to their back glass the further back you stand. Quality: from 65% it comes back over the net, a gift just above that and only reachable right at the net near 85%. From 86% it leaves over the side (aimed wide, x3) or flies home over everybody. Into the side glass it always stays in and stays low |
+| x4 | A kick smash from as close to the net as you can get (2.4 m at most), tapped down right under you, 1 to 2.5 m behind the net. From 86% it goes up into the sky and out over the back wall. Less, and it jumps high but stays in for them |
 | Rulo | A kick smash aimed wide and short, so that its line meets the side fence. If it meets the side glass it is a normal kick smash. The wire takes most of the pace, so the ball never leaves the court off it, but it goes where nobody expects, the harder the wilder, and about once in twelve it just drops. Needs 75%: less ends in the net or the wire |
 | Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. As soon as it bounces on its way out, the green footprints show where to stand; once it is outside, a white line shows what is under the ball. Flat drives it, slice is softer, lob goes high over the fence. Once you stand on their half, close to the net, you can aim right at the net and drive it in there, but only a perfect hit works; anything else sits up for them |
 
