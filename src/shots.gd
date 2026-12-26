@@ -1365,7 +1365,7 @@ func steady() -> void:
 		var bad: bool = not snapped or not seen or looks != (tilt > 0.05) or (MatchView.VIEWS[i][5] == 0.0 and drift.length() > 0.001)
 		print("%s %s, looks up %s: aim drifts %.2f m across, %.2f m deep, tilt %.2f deg, ball up to %.1f m, in the picture %s" % ["FAIL" if bad else "ok  ", MatchView.VIEWS[i][0], Opt.tilt, drift.x, drift.y, tilt, top, seen])
 	Opt.view = 0
-	Opt.tilt = false
+	Opt.tilt = true
 
 ## Plays the whole tutorial through the menu button, as a decent pupil, and photographs every lesson.
 func tutorial() -> void:
