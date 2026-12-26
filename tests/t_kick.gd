@@ -183,6 +183,22 @@ func test_side_glass_is_the_back_glass() -> void:
 		h.ok(side.step(T.DT / T.SUB) == Ball.GLASS and back.step(T.DT / T.SUB) == Ball.GLASS, "both hit glass")
 		h.ok(absf(side.v.x + back.v.z) < 0.001 and absf(side.v.y - back.v.y) < 0.001 and absf(side.v.z - back.v.x) < 0.001, "%.0f m/s: side %s, back %s" % [sp, side.v, back.v])
 
+## The second glass in one flight takes far more than the first, a floor in between makes it fresh again.
+func test_second_glass_costs_more() -> void:
+	for sp in [6.0, 10.0, 16.0]:
+		var out := []
+		for tired in [false, true]:
+			var b := Ball.new()
+			b.p = Vector3(0, 1.5, -9.99)
+			b.v = Vector3(2.0, 1.0, -sp)
+			b.tired = tired
+			h.ok(b.step(T.DT / T.SUB) == Ball.GLASS and b.tired, "glass")
+			out.append(b.v.length())
+			b.p.y = 0.03
+			b.v.y = -2.0
+			h.ok(b.step(T.DT / T.SUB) == Ball.FLOOR and not b.tired, "fresh after the floor")
+		h.ok(out[1] < out[0] * (0.96 if sp < 8.0 else 0.75), "%.0f m/s in: %s out" % [sp, out])
+
 ## Aimed at the side glass it is a normal kick smash and meets the glass, aimed at the fence in front of it a rulo.
 func test_rulo_only_into_the_fence() -> void:
 	for x in [-2.5, 0.0, 2.0]:

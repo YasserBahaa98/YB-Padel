@@ -103,7 +103,7 @@ func save() -> PackedFloat64Array:
 	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
 		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
 		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel) + float(narrow), games_to, sets_to, float(replays),
-		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), 0, 0])
+		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), 0])
 	for q in pl:
 		q.save(a)
 	return a
@@ -116,7 +116,7 @@ func load(a: PackedFloat64Array) -> void:
 	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
 	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
 	traj = int(a[30]); duel = a[31] > 0.5; narrow = a[31] > 1.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
-	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5
+	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5
 	for i in 4:
 		pl[i].load(a, 48 + i * Pl.SIZE)
 	_path_traj = -1
@@ -198,6 +198,7 @@ func _hold_ball() -> void:
 	ball.v = Vector3.ZERO
 	ball.s = Vector3.ZERO
 	ball.kick = 0.0
+	ball.tired = false
 	if pt > T.SERVE_CLOCK:       # nobody home: the serve plays itself so a match can never stall
 		q.charge = 0.3
 		q.b = Inp.FLAT
@@ -866,6 +867,7 @@ func _hit(i: int) -> void:
 	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	ball.v = r[0]
 	ball.s = r[1]
+	ball.tired = false
 	ball.kick = T.LOB_BOUNCE if lob else float(d[7]) * (0.35 + 0.65 * c) * good
 	# back over the net off their glass, or out over the walls, is a finisher: a loaded, well-timed kick smash, or a perfect flat one from up close
 	var may := full or k == T.K.RULO or k == T.K.SMASH and perfect and ball.p.z * z < T.KICK_FROM

@@ -53,6 +53,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 - **Ball trail.** Its colour tells how hard the ball was hit. Blue: slow (slice, bandeja, drop shot, chiquita). White: normal (flat, volley, block, serve, lob). Red: power (smash, vibora, rulo, and a hard hit after the glass). Green: kick smash, jumps high.
 - **Tap.** A very short press is a block. It tames normal balls. A hard smash only pops up off it, and a badly timed tap loses the point: load the volley, or step back and use the glass. A volley met late loses pace and is pulled off line, the later the more.
 - **A bad contact is a weak ball.** A mistimed drive or slice floats back short. It never turns into a high lob.
+- **Double glass.** The first glass a ball meets takes a little pace, the second one in the same flight about half of what is left, the more the faster it comes. Out of the corner nothing flies back to the net.
 - **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a loaded and nearly perfect kick smash, or a perfect flat smash from close to the net.
 
 | Shot | How |

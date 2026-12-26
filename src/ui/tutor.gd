@@ -353,6 +353,7 @@ func _feed(f: Dictionary) -> void:
 	m.ball.v = r[0]
 	m.ball.s = r[1]
 	m.ball.kick = f.get("kick", 0.0)
+	m.ball.tired = false
 	for k in 150:
 		var b := m.path_at(k)
 		if b.z > f.at.z - T.FWD:

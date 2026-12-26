@@ -26,6 +26,7 @@ const MAGNUS := 0.021
 const E_FLOOR := 0.77
 const E_GLASS := 0.73
 const GLASS_SOAK := [11.0, 17.0, 0.35]      # hit faster than this (m/s) the glass, back or side, swallows up to this share: a kick smash comes home, not over the house
+const GLASS_TWICE := [4.0, 13.0, 0.55]     # the same for the second glass in one flight, side and back, on top of that: out of the corner a ball is tired
 const E_MESH := 0.42
 const MU_FLOOR := 0.24
 const MU_GLASS := 0.16

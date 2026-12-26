@@ -7,11 +7,12 @@ var p := Vector3(0, 1, 0)
 var v := Vector3.ZERO
 var s := Vector3.ZERO
 var kick := 0.0
+var tired := false           # it has met a glass since the floor or a racket: the next one takes far more
 var n := Vector3.UP          # normal of the last collision
 var wild := false            # the ball in play: a side fence does something nobody can foresee, look-aheads get the average
 
 func copy_from(b: Ball) -> void:
-	p = b.p; v = b.v; s = b.s; kick = b.kick
+	p = b.p; v = b.v; s = b.s; kick = b.kick; tired = b.tired
 
 static func wall_h(z: float) -> float:
 	return T.WALL_HIGH if absf(z) > 8.0 else T.WALL_LOW
@@ -42,6 +43,15 @@ func _surf(normal: Vector3, e: float, mu: float) -> void:
 ## What the glass leaves of a ball that hits it with this speed. The side glass and the back glass are the same.
 static func _soak(into: float) -> float:
 	return 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(into))
+
+## Every glass costs pace, the second one in the same flight a lot more.
+func _glass(into: float) -> void:
+	v *= _soak(into)
+	if tired:
+		var left := 1.0 - T.GLASS_TWICE[2] * smoothstep(T.GLASS_TWICE[0], T.GLASS_TWICE[1], absf(into))
+		v *= left
+		s *= left
+	tired = true
 
 static func _h(a: int, b: int) -> float:       # 0..1, the same on every computer
 	var x := (a * 73856093) ^ (b * 19349663) ^ 0x5bd1e995
@@ -100,7 +110,7 @@ func step(dt: float) -> int:
 			_surf(Vector3(-sx if was_in else sx, 0, 0), T.E_GLASS if gl else T.E_MESH, T.MU_GLASS if gl else T.MU_MESH)
 			ev = GLASS if gl else MESH
 			if gl:
-				v *= _soak(into.x)
+				_glass(into.x)
 			else:
 				_fence(into)
 		elif was_in:
@@ -116,9 +126,12 @@ func step(dt: float) -> int:
 			var gl2 := p.y < 3.0
 
 			p.z = sz * (lim - 0.03 if was_in else lim + 0.03)
-			var soak := _soak(v.z)
+			var into := v.z
 			_surf(Vector3(0, 0, -sz if was_in else sz), T.E_GLASS if gl2 else T.E_MESH, T.MU_GLASS if gl2 else T.MU_MESH)
-			v *= soak
+			if gl2:
+				_glass(into)
+			else:
+				v *= _soak(into)
 			ev = GLASS if gl2 else MESH
 
 		elif was_in:
@@ -140,5 +153,6 @@ func step(dt: float) -> int:
 		elif kick != 0.0:            # a kick smash jumps, a flat one skids
 			v = Vector3(v.x * (1.0 - kick * 0.25), v.y * (1.0 + kick), v.z * (1.0 - kick * 0.25))
 			kick = 0.0
+		tired = false
 		ev = FLOOR
 	return ev
