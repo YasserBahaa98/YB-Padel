@@ -106,7 +106,7 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 	h.ok(hit(p, Inp.FLAT, 0.0, 0, aim, 15.0, 1.0, 0).apex < 1.7, "a normal ball is blocked low")
 	var r := hit(p, Inp.FLAT, 0.0, 0, aim, FAST, 1.0, 0)
 	h.ok(r["in"] and r.apex > 2.2, "a perfect tap only pops a smash up: %s" % r)
-	for err: int in [4, -4]:
+	for err: int in [5, -5]:
 		h.ok(not hit(p, Inp.FLAT, 0.0, err, aim, FAST, 1.0, 0)["in"], "an off-beat tap loses it (%d)" % err)
 	var v := hit(p, Inp.FLAT, 1.0, 0, aim, FAST, 1.0, 0)
 	h.ok(v["in"] and v.apex < r.apex - 0.4, "a loaded, perfect volley holds it: %s" % v)

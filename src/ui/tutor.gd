@@ -11,14 +11,14 @@ const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Ve
 const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 4.7), "pace": 6.0, "clr": 3.0}
 
 ## A short lob: only right at the net can a kick smash leave over the back wall.
-const GIFT := {"at": Vector3(0, 0, 2.3), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 3.6), "pace": 6.0, "clr": 3.0}
+const GIFT := {"at": Vector3(0, 0, 1.5), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 2.4), "pace": 6.0, "clr": 3.0}
 
 ## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. out: it must leave over the back wall. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
 const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are five views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
 	{"t": "THE RING", "s": "Hold {flat} when the ball comes over. The blades close on the small ring: let go when they meet and turn green. Blades still outside is early, blades inside is late.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
-	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run onto the green footprints first, one step beside the ball, then hold {flat}. Loading slows you down, so arrive before you load.",
+	{"t": "STAND RIGHT", "s": "Good timing is worth little from a bad spot. Run onto the white footprints first, one step beside the ball. They turn green: now your feet are perfect. Hold {flat}. Loading slows you down, so arrive before you load.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
 	{"t": "POWER", "s": "The longer you hold, the harder it goes. Press {flat} early, load up, and still let go on time.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.7, "n": 2},
 	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
@@ -28,9 +28,9 @@ const LESSONS := [
 	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them and jumps up at the glass, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
-	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
+	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints until they turn green: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there, and remember it, a match does not show it. Close to the net that is by their service line, from the back it is near their glass. Not into the side glass: that kills the jump. From about 65 percent it comes back over the net, from 86 it flies over everybody or out over the side.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
-	{"t": "THE X4 CHALLENGE", "s": "Por cuatro: up into the sky and out over their back wall. Get as close to the net as you can, load {top} fully, and tap it down right under you, into the green circle just behind the net. On time it is gone.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
+	{"t": "THE X4 CHALLENGE", "s": "Por cuatro: up into the sky and out over their back wall. Get as close to the net as you can, every step away from it costs quality. Load {top} fully, and tap it down right under you, into the green circle just behind the net. On time it is gone.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it, but only here: in a match you do it by feel. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
@@ -39,7 +39,7 @@ const LESSONS := [
 	{"t": "CHIQUITA", "s": "{touch} with {top}: slow and low, at the feet of the net players. Hit it well and whoever takes it in the air has to lift it. That is your chance.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
 	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage, on one side and then the other. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence.",
 		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "flat", "n": 2},
-	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. {lob} brings it back over the fence. Or aim right down at the net: when the marker turns yellow, a perfect {flat} goes straight into it.",
+	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. {lob} brings it back over the fence. From here every ball goes where you aim. Aim right down at the net: when the marker turns yellow, a good {flat} goes straight into it. A bad one finds the fence, or misses the court.",
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go as the ring closes. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
 ]
@@ -311,7 +311,7 @@ func _marker(p: Vector3, size_: float, feet := false) -> void:
 	_mark.scale = Vector3.ONE * size_ * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.006))
 	var mt := _mark.material_override as ShaderMaterial
 	mt.set_shader_parameter("mode", 5 if feet else 2)
-	mt.set_shader_parameter("col", UI.MINT)
+	mt.set_shader_parameter("col", UI.CREAM if feet and m.pl[0].p.distance_to(p) > T.LIT else UI.MINT)      # as in a match: they light up under you
 	mt.set_shader_parameter("amount", 1.0)
 
 func _wind_up(f: Dictionary) -> void:
@@ -416,7 +416,7 @@ func _on(e: Dictionary) -> void:
 
 ## Why a kick smash that landed well did not leave over the back wall.
 func _why_in(l: Dictionary) -> String:
-	if absf(hit.p.z) > T.X4_FROM:
+	if absf(hit.p.z) > T.X4_FROM or hit.far_net > 0.08:
 		return "Too far from the net. Get right up to it, then tap it down."
 	if hit.aimed > T.X4_DEEP:
 		return "Too deep. Right under you, into the green circle just behind the net."

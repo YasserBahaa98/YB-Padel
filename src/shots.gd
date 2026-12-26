@@ -1489,7 +1489,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if T.K.SAVE in l.kind:
 		var go: Vector3 = st.run[0]
 		if st.run.size() == 1 and m.exited > 0:
-			var c: Array = app.view.chase_spot(m, 0)
+			var c: Array = m.chase_spot(0)
 			go = c[1] if c[0] >= 0 else go
 		go.x = absf(go.x) * (1.0 if t._feed_of(l).to.x > 0.0 else -1.0)
 		var d := go - q.p

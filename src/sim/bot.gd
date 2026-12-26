@@ -64,6 +64,10 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			s.x = clampf(s.x, 0.4 - w, w - 0.4)
 		if s.z * z > 9.5 or absf(b.x) > w - 0.1 and absf(b.x) < w + 0.3:
 			continue
+		if not MatchSim.in_reach(s, b):             # the fence is in between: take it on the other hand
+			s.x = b.x + signf(b.x) * T.LAT
+			if not MatchSim.in_reach(s, b):
+				continue
 		var dist := (s - q.p).length()
 		if absf(b.x) > w and absf(q.p.x) < w:
 			dist = (Vector3(w * signf(b.x), 0, z) - q.p).length() + (s - Vector3(w * signf(b.x), 0, z)).length()
@@ -151,7 +155,7 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 		if ready and near < T.KICK_FROM - 0.6:
 			if r < 0.2:
 				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
-			if near < T.X4_FROM and r < 0.35:
+			if near < T.X4_FROM and MatchSim.x4_loss(near) < 0.1 and r < 0.35:
 				return [Inp.TOP, Vector2(gap * 0.2, T.X4_AIM / T.HALF_L)]
 			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)] if r < 0.65 else [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
 		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts

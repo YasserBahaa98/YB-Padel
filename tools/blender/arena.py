@@ -67,11 +67,13 @@ def court(name, HW):                             # HW: half the width, 5 m or 3 
             # door jamb pads
             bx(C, pad, (X, 0.95, s * 1.96), (0.13, 1.9, 0.05), 0.02)
             # floodlights
-            px, pz = sx * (HW + 0.9), s * 6.0
-            tb(C, steel, [(px, 0, pz), (px, 3, pz), (px, 6.2, pz), (px - sx * 0.25, 6.75, pz), (px - sx * 0.9, 6.9, pz)], 0.055, 10)
-            for dz in (-0.42, 0.42):
-                bx(C, paint, (px - sx * 1.0, 6.86, pz + dz), (0.50, 0.10, 0.70), 0.03)
-                bx(C, lamp, (px - sx * 1.0, 6.80, pz + dz), (0.42, 0.03, 0.62))
+            # fence post 4 m from the back wall that goes on up, a crossbar and two lamps on top: T.LAMP in tuning.gd
+            px, pz = X, s * 6.0
+            tb(C, steel, [(px, 2.9, pz), (px, 6.6, pz)], 0.055, 10)
+            bx(C, steel, (px, 6.6, pz), (0.08, 0.08, 1.7), 0.01)
+            for dz in (-0.5, 0.5):
+                bx(C, paint, (px - sx * 0.12, 6.72, pz + dz), (0.42, 0.10, 0.70), 0.03)
+                bx(C, lamp, (px - sx * 0.12, 6.66, pz + dz), (0.35, 0.03, 0.62))
     # net
     for sx in (1, -1):
         tb(C, steel, [(sx * HW, 0, 0), (sx * HW, 0.98, 0)], 0.045, 14)

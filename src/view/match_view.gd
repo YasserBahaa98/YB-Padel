@@ -445,42 +445,6 @@ func contact_in(m: MatchSim, slot: int) -> int:
 		return best
 	return m.best_contact(slot, 90)
 
-## Which way a ball that has bounced is about to leave the cage: 0 not at all, 1 over the side, 2 over the back.
-func leaving(m: MatchSim) -> int:
-	if m.exited > 0:
-		return m.exited
-	for k in range(0, 150) if m.bounces > 0 else []:
-		if m.path_bounces(k) > 1:
-			break
-		var p := m.path_at(k)
-		if absf(p.x) > T.half_w + 0.05:
-			return 1
-		if absf(p.z) > T.HALF_L + 0.05:
-			return 2
-	return 0
-
-## Where to play a ball that leaves the cage: [ticks, place to stand]. The easiest height we can still run to, or the last chance.
-func chase_spot(m: MatchSim, s: int) -> Array:
-	var z := MatchSim.zs(MatchSim.team(s))
-	var q := m.pl[s]
-	var out := [-1, Vector3.ZERO]
-	var bc := 99.0
-	for k in range(4, 190):
-		if m.path_bounces(k) > 1:
-			break
-		var c := m.path_at(k)
-		if c.y > 1.9 or c.y < 0.3 or absf(c.x) < T.half_w + 0.5 and absf(c.z) < T.HALF_L + 0.5:
-			continue
-		var st := Vector3(c.x - T.LAT * z, 0, c.z + T.FWD * z)
-		if absf(st.x) < T.half_w + T.P_RADIUS and absf(st.z) < T.HALF_L + T.P_RADIUS:      # that side is the fence: take it on the other hand
-			st.x = c.x + T.LAT * z
-		var miss := maxf(0.0, st.distance_to(q.p) - T.SPEED * T.ADRENALINE * maxi(k - 8, 0) * T.DT)      # a standing start costs about 8 ticks
-		var cost := absf(c.y - T.Y_GROUND) + miss * 4.0
-		if cost < bc:
-			bc = cost
-			out = [k, st]
-	return out
-
 func ball_after(m: MatchSim, k: int) -> Vector3:
 	if m.ph == MatchSim.Ph.TOSS:
 		_tip.copy_from(m.ball)
@@ -516,7 +480,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var way_to := (sp[1] as Vector3) - m.pl[s].p if mine else Vector3.ZERO
 	_smash = sp[0] >= 0 and way_to.length() < T.SPEED * (T.BACKPEDAL if way_to.z * MatchSim.zs(MatchSim.team(s)) > 0.0 else 1.0) * sp[0] * T.DT + (0.9 if _smash else 0.5)
 	if _smash:
-		var there := way_to.length() < 0.4
+		var there := m.lit(s)
 		fx.land.visible = false
 		fx.stand.visible = true
 		fx.stand.position = Vector3(sp[1].x, 0.018, sp[1].z)
@@ -569,16 +533,16 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var on_spot := false
 		controls.to_net = false
 		if mine and m.exited > 0:
-			controls.to_net = MatchSim.net_kill(m.pl[s].p, side, Vector2(a.x, 0.0))
+			controls.to_net = m.pl[s].p.z * side < 0.0 and absf(m.pl[s].p.x) > T.half_w      # from their half it goes where it is aimed
 			kill = MatchSim.net_kill(m.pl[s].p, side, a) and not q.b & Inp.LOB
 			if controls.to_net:
-				tgt.y = a.y * T.HALF_L
+				tgt.y = clampf(a.y * T.HALF_L, T.SAVE_MIN, 9.0)
 			if kill:
 				tgt.y = 0.12
 		if serving:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * T.half_w, 0.35, T.half_w - 0.25), clampf(a.y * T.HALF_L, 4.2, 6.6))
-		elif q.b & Inp.LOB and q.st == Pl.CHARGE:
+		elif q.b & Inp.LOB and q.st == Pl.CHARGE and not controls.to_net:
 			tgt.y = lerpf(T.tune.lob_d0, T.tune.lob_d1, 0.75 + 0.25 * q.charge)      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
@@ -608,18 +572,19 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
 	# from its bounce on, not only once it is over the wall: every step counts
-	var way := leaving(m) if mine else 0
+	var way := m.leaving() if mine else 0
 	if way > 0:
 		if m.exited > 0:
 			fx.dots(fx.drop, Vector3(b.x, 0.03, b.z), b, 0.075, UI.CREAM, 0.0)
-		var at := chase_spot(m, s)
+		var at := m.chase_spot(s)
 		if at[0] >= 0:
 			var st: Vector3 = at[1]
 			fx.stand.visible = true
 			fx.stand.position = Vector3(st.x, 0.02, st.z)
-			fx.stand.scale = Vector3.ONE * 1.25 * (1.0 + 0.06 * sin(_t * 9.0))
+			var there := m.lit(s)
+			fx.stand.scale = Vector3.ONE * (1.3 if there else 1.3 + 0.08 * sin(_t * 9.0))
 			var sm := fx.stand.material_override as ShaderMaterial
-			sm.set_shader_parameter("col", UI.MINT)
+			sm.set_shader_parameter("col", UI.MINT if there else UI.CREAM)
 			sm.set_shader_parameter("amount", 1.0)
 	# out of the side door, now
 	if way == 1 and absf(m.pl[s].p.x) < T.half_w:
@@ -845,7 +810,9 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			var by_load: float = 1.0 - lerpf(T.tune.kick_tap, 1.0, e.load)
 			var by_aim := MatchSim.aim_loss(e.aim_off)
 			pct = "  %d%%" % roundi(e.grade * 100.0)
-			if maxf(by_load, by_aim) > 0.04:
+			if e.far_net > maxf(0.04, maxf(by_load, by_aim)):
+				pct += "  · closer to the net"
+			elif maxf(by_load, by_aim) > 0.04:
 				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% loaded" % roundi(e.load * 100.0)
 			if e.corner:
 				pct += "  · into the side glass"

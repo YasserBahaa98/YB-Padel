@@ -252,4 +252,14 @@ func test_x4_is_tapped_down_at_the_net() -> void:
 				var want: bool = z <= T.X4_FROM and d <= T.X4_DEEP and g >= T.tune.kick_finish
 				h.ok((y == Shots.OUT) == want, "from %.1f aimed %.1f at %d%%: %.1f" % [z, d, g * 100, y])
 				h.ok(not want or Shots.over_back and Shots.top > 5.0, "high over the back wall")
-	h.ok(strike(Vector3(0.3, 2.7, 1.8), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
+	h.ok(strike(Vector3(0.3, 2.7, 1.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
+
+## An x4 is at its best right at the net and gets worse with every step away from it.
+func test_x4_wants_the_net() -> void:
+	var g := []
+	for z in [0.5, 1.0, 1.5, 1.9, 2.3]:
+		var m := strike(Vector3(0.2, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, 0.16))
+		g.append(m.events.back().grade)
+		h.ok((Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) > 0.0 and Shots.over_back) == (z < 2.0), "%.1f m from the net: %.2f" % [z, g[-1]])
+	print("    ", g)
+	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2] and g[4] < g[3], "%s" % [g])

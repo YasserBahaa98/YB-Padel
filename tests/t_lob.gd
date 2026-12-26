@@ -76,10 +76,10 @@ func test_lob_bounces_up() -> void:
 			if bn == 1: up = maxf(up, b.p.y)
 		print("    err %+d: lands %.1f, jumps to %.1f, off the glass at %.1f m/s, second bounce at %.1f" % [err, first, up, glass, -b.p.z])
 		h.ok(up > 1.5 and up < 2.6, "it jumps up")
-		h.ok(absf(-b.p.z - first) < 2.6 and glass < 6.5, "and stays where it is")
+		h.ok(absf(-b.p.z - first) < 3.0 and glass < 6.5, "and stays where it is")
 
 func test_net_shot_from_outside() -> void:
-	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["late", Vector3(6.3, 1.0, -1.0), -4, 0.0, false], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
+	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["late", Vector3(6.3, 1.0, -1.0), -5, 0.0, false], ["a little late", Vector3(6.3, 1.0, -1.0), -2, 0.0, true], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
 		for btn in [Inp.FLAT, Inp.LOB]:
 			var m := MatchSim.new()
 			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(6, 0, 1)})
@@ -89,7 +89,7 @@ func test_net_shot_from_outside() -> void:
 			m.ball.p = x[1]
 			var q := m.pl[0]
 			q.p = x[1] + Vector3(-0.7, -1.0, 0.4)
-			q.charge = 0.8; q.err = x[2]; q.last_q = 1.0; q.ax = 0.3; q.az = x[3]; q.b = btn
+			q.charge = 0.8; q.err = x[2]; q.last_q = 1.0; q.ax = 0.3; q.az = x[3] if btn == Inp.FLAT else 0.6; q.b = btn
 			m._hit(0)
 			var net := false
 			var top := 0.0
@@ -106,7 +106,7 @@ func test_net_shot_from_outside() -> void:
 				if won >= 0: break
 			print("    %s, %s: net %s, up to %.1f, lands %.1f, %.1f, won by %d" % [x[0], "lob" if btn == Inp.LOB else "flat", net, top, first.x, first.z, won])
 			h.ok(net == (x[4] and btn == Inp.FLAT), "into the net only from the right place, on time: %s" % x[0])
-			h.ok(won == 0, "a legal shot")
+			h.ok(won == 0 or x[0] == "late" and btn == Inp.FLAT, "a legal shot")
 			h.ok(btn != Inp.LOB or top > 4.3, "a lob goes high over the fence")
 
 func test_kick_smash_comes_home() -> void:

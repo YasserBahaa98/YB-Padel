@@ -121,7 +121,7 @@ func _environment() -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var l := SpotLight3D.new()
-			l.position = Vector3(sx * 4.95, 6.75, sz * 6.0)
+			l.position = Vector3(sx * (T.half_w - 0.15), 6.6, sz * 6.0)
 			add_child(l)
 			l.look_at(Vector3(-sx * 1.2, 0, sz * 3.2))
 			l.spot_range = 17.0

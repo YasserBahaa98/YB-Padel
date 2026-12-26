@@ -215,3 +215,57 @@ func test_net_aim_goes_by_the_player() -> void:
 			m.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
 			if m.ph != MatchSim.Ph.RALLY: break
 		h.ok(m.winner == 0, "feet at %.1f, ball at %.1f wins the point: %s" % [x[0], x[1], MatchSim.WHY_TXT[m.why]])
+
+## Balls on their way out, and players anywhere near the fence on both sides of it: no racket ever goes through it.
+func test_no_shot_through_the_fence() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var hits := 0
+	var bad := []
+	for n in 1500:
+		var m := MatchSim.new()
+		var out := n % 2 == 0
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(rng.randf_range(5.4, 6.4) if out else rng.randf_range(3.6, 4.6), 0, rng.randf_range(0.6, 8.0))})
+		m.bounces = 1
+		m.crossed = true
+		m.exited = int(rng.randf() < 0.7)
+		m.ball.p = Vector3(rng.randf_range(5.1, 6.4) if m.exited else rng.randf_range(3.6, 4.9), rng.randf_range(0.8, 2.2), m.pl[0].p.z + rng.randf_range(-1.6, 0.6))
+		m.ball.v = Vector3(rng.randf_range(-1, 1), rng.randf_range(0, 3), rng.randf_range(-2, 2))
+		m.traj += 1
+		for k in 40:
+			m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.7), Inp.FLAT if k < 8 else 0), Inp.none(), Inp.none(), Inp.none()])
+			for e in m.events:
+				if e.type == "hit":
+					hits += 1
+					var a := m.pl[0].p
+					if (absf(a.x) < 5.0) != (absf(e.p.x) < 5.0) and absf(lerpf(a.z, e.p.z, (5.0 - a.x) / (e.p.x - a.x))) > T.DOOR:
+						bad.append([a, e.p])
+			m.events.clear()
+			if m.last_team == 0 or m.ph != MatchSim.Ph.RALLY: break
+	print("    %d hits, %d through the fence" % [hits, bad.size()])
+	h.ok(hits > 150 and bad.is_empty(), "through the fence: %s" % [bad.slice(0, 3)])
+
+## Lit footprints mean perfect footwork, wherever on them you stand.
+func test_lit_is_perfect() -> void:
+	var n := 0
+	for i in 40:
+		var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": 2.0 + 0.05 * i, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": 34}
+		var m := MatchSim.new()
+		S.setup(m, o)
+		var sp: Vector3 = m.smash_spot(0)[1]
+		o.at = sp + Vector3(cos(i), 0, sin(i)) * 0.38
+		var r := S.scenario(o)
+		n += int(r.hit != null and not r.hit.is_empty() and r.hit.foot == 1.0)
+	h.ok(n == 40, "%d of 40" % n)
+
+## The light posts stand on the side fence 4 m from the back wall and stop a ball from any side.
+func test_light_posts_are_solid() -> void:
+	for i in 400:
+		var b := Ball.new()
+		var c := Vector3(5.06 if i % 4 < 2 else -5.06, 4.5, 6.0 if i % 2 else -6.0)
+		b.p = c + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * 0.55
+		b.v = (c - b.p).normalized() * (5.0 + i % 36)
+		var hit := false
+		for k in 30:
+			hit = hit or b.step(T.DT / T.SUB) == Ball.MESH
+		h.ok(hit, "through a post at %.0f m/s" % (5 + i % 36))

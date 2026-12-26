@@ -17,6 +17,7 @@ const OUT_X := 12.0                # how far out players may run
 const OUT_Z := 13.0
 const WALL_LOW := 3.0
 const WALL_HIGH := 4.0
+const LAMP := [6.0, 0.06, 6.6, 0.055]      # the four light posts are fence posts that go on up: |z|, how far outside the side wall, top, radius
 
 # --- ball ---
 const R := 0.04
@@ -58,12 +59,14 @@ const LEAD_MIN := 2
 const LEAD_MAX := 17
 const PERFECT := 1                 # |err| in ticks
 const GOOD := 3
+const TIMING := 0.9                # share of a timing error that counts, on every shot
 const CHARGE_T := 40               # ticks to full charge
 const TAP := 7                     # shorter than this is a block
 const GLIDE := 2.4                 # m/s of the last small step into the ball
 const REACH := 0.90                # leftover distance to the ideal spot that still makes contact
 const REACH_OVER := 1.1            # the same for a high ball: a full arm and a racket
 const SET := 0.15                  # leftover distance that still counts as standing right
+const LIT := 0.4                   # this close to the footprints they light up, and the footwork is perfect
 const FOOT_OK := 0.65              # footwork needed for a perfect hit or a finisher
 const OVER_BACK := [0.7, 0.42]     # standing too far behind a high ball: how much of the gap counts against the quality, and against reaching it at all
 const FWD := 0.42                  # ideal contact: this far in front ...
@@ -142,11 +145,14 @@ const FENCE_WILD := [5.0, 17.0]    # m/s straight into the fence: from here it i
 const DIG := [1.05, 0.6]           # a good chiquita taken in the air below this height has to be lifted, at the second one fully
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
 
+const SAVE_MIN := 0.8              # an exit save from their half lands where it is aimed, down to this close to the net
+const SAVE_NET := 0.25             # and a drive into the net from there gets there with an error up to this, about 50 ms off with good feet and a full load
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home
 const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
 const KICK_AIM_OK := 1.25          # m off the best depth that cost nothing
 const X4_FROM := 2.4               # only a kick smash struck this close to the net can leave over their back wall ...
+const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...
 const X4_DEEP := 2.6               # ... and no deeper than this
 const CORNER_TOP := 3.0            # m: a kick smash into the side glass stays in and climbs no higher than this (1 in 100 a little more)
