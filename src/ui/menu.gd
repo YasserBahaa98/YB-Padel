@@ -9,10 +9,10 @@ var teaching := false             # a tutorial is running behind the menu
 var lesson := -1                  # the one being practised, for "keep going" and "next"
 
 const HOW := [
-	["Swing", "Hold a shot button to charge, let go to swing. A white line runs across the bar under your feet at one steady speed: let go when it is in the green. It is narrower for a hard ball."],
-	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs. The orange line under the bar shows how loaded it is. Press once: mashing the button spoils the shot."],
+	["Swing", "Hold a shot button to charge, let go to swing. A white line climbs the arc beside you at one steady speed: let go when it is in the green. It is narrower for a hard ball."],
+	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs. The orange line inside the arc shows how loaded it is. Press once: mashing the button spoils the shot."],
 	["Feet", "Stand one step beside the ball: from a bad spot even perfect timing gives a soft shot. It takes time to get going and to turn, so move early, and load only when you are there."],
-	["Glass", "Let it bounce, let it come off the glass, then play it. The bar counts on that."],
+	["Glass", "Let it bounce, let it come off the glass, then play it. The arc counts on that."],
 	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Flat is the hardest and jumps off the glass. E or A is the kick smash: done well it comes back to you or jumps out over the side (x3). Right at the net, tap it down under you and it flies out over the back (x4). Wide and short is a rulo into the fence. Slice is a bandeja or, charged, a vibora. Yellow footprints at the net: jump for their kick smash. From far off it is only a weak touch."],
 	["Hold the line", "A tap blocks a normal ball. A hard one, from the net back to your service line, wants a tap that is dead on time, or it is lost in the net or the fence. Further back it gets easier. A block is easy to return, but nobody knows how high or how deep it goes."],
 	["Defend", "Lob to win the net back: a perfect one catches them flat-footed and dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],

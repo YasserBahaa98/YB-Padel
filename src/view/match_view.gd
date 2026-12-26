@@ -35,14 +35,14 @@ var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
 var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
-const SEE := 1.0                               # ticks between drawing the timing bar and seeing it on a screen
+const SEE := 1.0                               # ticks between drawing the timing arc and seeing it on a screen
 const HOLD := 0.4                              # s the line stays where you let go, after the swing
-var beat := false                              # the timing bar is up (Hud draws it) ...
+var beat := false                              # the timing arc is up (Hud draws it) ...
 var beat_t := 0.0                              # ... this many ticks before the moment to let go, minus is late ...
 var beat_room := Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)      # ... and this much room is around it, see MatchSim.room
 var _rest := 0.0
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
-var teach := false                             # tutorial and shot lab: the timing bar shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
+var teach := false                             # tutorial and shot lab: the timing arc shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -454,7 +454,7 @@ func contact_in(m: MatchSim, slot: int) -> int:
 		return best
 	return m.best_contact(slot, 90)
 
-## Where the line on the timing bar is. It stops where you let go, so that you see where it landed.
+## Where the line on the timing arc is. It stops where you let go, so that you see where it landed.
 func _beat(m: MatchSim, q: Pl, s: int, was: bool, dt: float) -> void:
 	if q.st == Pl.SWING:
 		if q.hit_at > 0:
@@ -576,7 +576,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		elif q.st == Pl.CHARGE:
 			power = c
 		var rc := fx.reticle.material_override as ShaderMaterial
-		rc.set_shader_parameter("charge", 0.0)          # power is shown under the timing bar, this one is only the aim
+		rc.set_shader_parameter("charge", 0.0)          # power is shown under the timing arc, this one is only the aim
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait

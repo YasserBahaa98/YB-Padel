@@ -1307,7 +1307,7 @@ func _gets_to(q: Pl, k: int, z: float) -> bool:
 		gap.y *= T.OVER_BACK[1]
 	return gap.length() < (T.REACH_OVER if over else T.REACH) + T.GLIDE * T.LEAD * T.DT + T.SPEED * maxi(0, k - T.LEAD) * T.DT * (T.CHARGE_SLOW if q.st == Pl.CHARGE else 1.0)
 
-## Ticks until the contact to play for, or -1 when it is gone. Drives the timing bar, and _plan commits to the same one.
+## Ticks until the contact to play for, or -1 when it is gone. Drives the timing arc, and _plan commits to the same one.
 ## Each pass of the ball is one chance: the first good one counts, `second` asks for the next, the one off the glass.
 ## Once settled it is the same tick for good, unless the ball changes its way or can no longer be reached there.
 func best_contact(slot: int, horizon := 80, second := false) -> int:

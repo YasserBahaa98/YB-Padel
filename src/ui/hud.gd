@@ -35,10 +35,8 @@ var _keys_l: Array[Label] = []   # the buttons
 var _toast: Label
 var _toast_t := 0.0
 var _board: Control
-var _beat: Control                # the timing bar under your feet
+var _beat: Control                # the timing arc beside you
 var _beat_a := 0.0
-var _pill := StyleBoxFlat.new()
-var _rim := StyleBoxFlat.new()
 var _rally: Label
 var _rep := 0.0
 var _hint_t := 0.0
@@ -59,9 +57,6 @@ func _ready() -> void:
 	_beat.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_beat.mouse_filter = MOUSE_FILTER_IGNORE
 	_beat.draw.connect(_draw_beat)
-	_rim.draw_center = false
-	_rim.set_border_width_all(1)
-	_rim.set_corner_radius_all(5)
 	add_child(_beat)
 	_board = Control.new()
 	_board.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -341,50 +336,57 @@ const SHOTS := [["Left click", "X", "Flat", "plain"], ["   high ball", "   high 
 
 const PT := ["0", "15", "30", "40"]
 
-const BEAT := Vector2(52, 4)      # half its size
+const BEAT := 4.0                 # half its width
+const BEAT_A := 0.84              # half its length, as an angle
 const BEAT_T := 20.0              # ticks from either end to the middle; before that the line waits at the start
 const BEAT_RED := Color(0.93, 0.27, 0.24)
 const BEAT_YELLOW := Color(0.98, 0.80, 0.25)
 const BEAT_GREEN := Color(0.22, 0.80, 0.46)
 const BEAT_POWER := Color(1.0, 0.55, 0.12)
 
-## The line runs from left to right at one steady pace for every ball: let go in the green. Orange below is how loaded the shot is.
+## The line climbs the arc beside you at one steady pace for every ball: let go in the green. Orange on the inside is how loaded the shot is.
 func _draw_beat() -> void:
 	var s := view.roll.seat if view and view.roll else -1
 	var f: Fruit = view.fruits[s] if s >= 0 else null
 	var dt := get_process_delta_time()
-	if f == null or view.in_replay or not view.beat and _beat_a <= 0.0:
+	if f == null or view.in_replay or not view.beat and _beat_a <= 0.0 or view.cam.is_position_behind(f.global_position):
 		_beat_a = 0.0
 		return
-	var o := _to_ui(f.global_position * Vector3(1, 0, 1)) + Vector2(0, 34)
-	o = o.clamp(Vector2(BEAT.x + 20, 160), size - Vector2(BEAT.x + 20, 76)).round()
+	var feet := _to_ui(f.global_position * Vector3(1, 0, 1))
+	var head := _to_ui(f.global_position * Vector3(1, 0, 1) + Vector3.UP * 1.6)
+	var r := clampf(feet.distance_to(head) * 0.6, 56.0, 120.0)
+	var o := feet.lerp(head, 0.5).clamp(Vector2(20, 160), size - Vector2(r + 20, r + 20))
 	var ball := _to_ui(view.ball.global_position) - o
-	var behind := view.ball.visible and absf(ball.x) < BEAT.x + 14 and absf(ball.y) < BEAT.y + 16
+	var behind := view.ball.visible and absf(ball.length() - r) < 20.0 and absf(ball.angle()) < BEAT_A + 0.2
 	_beat_a = move_toward(_beat_a, 0.0 if not view.beat else (0.3 if behind else 1.0), dt * (20.0 if view.beat and not behind else 8.0))
 	if _beat_a <= 0.0:
 		return
-	var x := func(t: float) -> float: return roundf(o.x - BEAT.x * clampf(t / BEAT_T, -1.0, 1.0))
-	var part := func(from: float, to: float, col: Color, a: float, l := 0, r := 0) -> void:
-		if to > from:
-			_pill.bg_color = Color(col, a * _beat_a)
-			_pill.corner_radius_top_left = l; _pill.corner_radius_bottom_left = l
-			_pill.corner_radius_top_right = r; _pill.corner_radius_bottom_right = r
-			_beat.draw_style_box(_pill, Rect2(from, o.y - BEAT.y, to - from, BEAT.y * 2.0))
+	var strong := maxf(_beat_a, minf(_beat_a * 2.4, 0.7))      # the green and the line stay readable: the ball flies past just when they matter
+	var at := func(t: float) -> float: return BEAT_A * clampf(t / BEAT_T, -1.0, 1.0)
+	var part := func(from: float, to: float, col: Color, a: float) -> void:
+		if from > to:
+			_beat.draw_arc(o, r, from, to, 24, Color(col, a * _beat_a), BEAT * 2.0, true)
 	var w := view.beat_room
 	var good := w.z + 0.5
-	var g0: float = x.call(w.y + 0.5)
-	var g1: float = x.call(w.x - 0.5)
-	_rim.border_color = Color(UI.INK, 0.6 * _beat_a)
-	_beat.draw_style_box(_rim, Rect2(o - BEAT - Vector2.ONE, BEAT * 2.0 + Vector2(2, 2)))
-	part.call(o.x - BEAT.x, x.call(good), BEAT_RED, 0.55, 4, 0)
-	part.call(x.call(good), g0, BEAT_YELLOW, 0.55)
-	part.call(g0, g1, BEAT_GREEN, 0.92)
-	part.call(g1, x.call(-good), BEAT_YELLOW, 0.55)
-	part.call(x.call(-good), o.x + BEAT.x, BEAT_RED, 0.55, 0, 4)
+	var g0: float = at.call(w.y + 0.5)
+	var g1: float = at.call(w.x - 0.5)
+	part.call(BEAT_A, at.call(good), BEAT_RED, 0.55)
+	part.call(at.call(good), g0, BEAT_YELLOW, 0.55)
+	_beat.draw_arc(o, r, g0, g1, 24, Color(BEAT_GREEN, 0.92 * strong), BEAT * 2.0, true)
+	part.call(g1, at.call(-good), BEAT_YELLOW, 0.55)
+	part.call(at.call(-good), -BEAT_A, BEAT_RED, 0.55)
+	var rim := Color(UI.INK, 0.6 * _beat_a)
+	var edge := PackedVector2Array()
+	for i in 25:
+		edge.append(o + Vector2.from_angle(lerpf(BEAT_A, -BEAT_A, i / 24.0)) * (r + BEAT + 0.5))
+	for i in 25:
+		edge.append(o + Vector2.from_angle(lerpf(-BEAT_A, BEAT_A, i / 24.0)) * (r - BEAT - 0.5))
+	edge.append(edge[0])
+	_beat.draw_polyline(edge, rim, 1.0, true)
 	if view.power > 0.02:
-		var h := (BEAT.x - 3.0) * minf(view.power, 1.0)
-		_beat.draw_rect(Rect2(o.x - h, o.y + BEAT.y, h * 2.0, 2), Color(BEAT_POWER, _beat_a))
-	_beat.draw_rect(Rect2(o.x - clampf(view.beat_t / BEAT_T * BEAT.x, 1.1 - BEAT.x, BEAT.x - 1.1) - 1.1, o.y - BEAT.y, 2.2, BEAT.y * 2.0), Color(1, 1, 1, maxf(_beat_a, minf(_beat_a * 2.0, 0.6))))
+		_beat.draw_arc(o, r - BEAT - 3.0, BEAT_A, lerpf(BEAT_A, -BEAT_A, minf(view.power, 1.0)), 24, Color(BEAT_POWER, _beat_a), 2.5, true)
+	var d := Vector2.from_angle(at.call(view.beat_t))
+	_beat.draw_line(o + d * (r - BEAT), o + d * (r + BEAT), Color(1, 1, 1, strong), 2.6, true)
 
 func _draw_board() -> void:
 	if view == null or view.roll == null:

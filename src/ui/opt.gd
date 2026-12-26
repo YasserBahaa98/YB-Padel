@@ -5,7 +5,7 @@ static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
 const FACES: Array[String] = ["Simple", "With cheeks", "None"]
-const TIMINGS: Array[String] = ["Timing bar", "Off (show-off)"]
+const TIMINGS: Array[String] = ["Timing arc", "Off (show-off)"]
 const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""

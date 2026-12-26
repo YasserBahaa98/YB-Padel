@@ -1287,7 +1287,7 @@ func marks() -> void:
 			await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD in range(1, t + 1))
 			await snap("marks_%s_%d" % [v[0], t])
 
-## The timing bar from far to landed, for a normal ball and for a hard one at the net.
+## The timing arc from far to landed, for a normal ball and for a hard one at the net.
 func beat() -> void:
 	_game()
 	Opt.timing = 0
@@ -1307,7 +1307,7 @@ func beat() -> void:
 		_want(absf(v.beat_t - m.pl[0].err) < 0.6, "the line stays where you let go")
 		var strip := Image.create(320 * 6, 400, false, ims[0].get_format())
 		for i in 6:
-			strip.blit_rect(ims[i], Rect2i(at[i] - Vector2i(80, 140), Vector2i(160, 200)), Vector2i(i * 160, 0))
+			strip.blit_rect(ims[i], Rect2i(at[i] - Vector2i(25, 150), Vector2i(160, 200)), Vector2i(i * 160, 0))
 		strip = strip.get_region(Rect2i(0, 0, 960, 200))
 		strip.resize(1920, 400, Image.INTERPOLATE_NEAREST)
 		strip.save_png("res://shots/beat_strip%s.png" % o[0])

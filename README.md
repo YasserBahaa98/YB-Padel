@@ -47,7 +47,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 - **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.1 s later. The moment is settled up to 0.6 s ahead and then stays put, unless the ball changes its way or you cannot get there any more.
 - **Timing.** Perfect is within 33 ms, good within 67. The game tells you PERFECT, GOOD, or how many milliseconds EARLY or LATE you were. Early pulls the ball across you, late pushes it wide and lower over the net. More charge makes a bad release cost more.
 - **Power.** The longer you hold, the harder it goes, for shots that get harder that way: drive, slice, volley, smashes, serve, exit save. For a lob, drop shot or chiquita holding longer does nothing and shows nothing. No ball ever flies faster than 130 km/h.
-- **When to let go.** A small bar under your feet shows it. A white line runs from left to right at the same speed for every ball: let go while it is in the green. Green is perfect, yellow is good, red is early or late, exactly as the rules have it, so the green gets narrower for a hard ball at the net. When you let go, the line stops for half a second to show where you landed. The orange line under the bar is the power. The bar fades when the ball is behind it, and can be switched off in Settings.
+- **When to let go.** A thin arc beside your player shows it. A white line climbs it at the same speed for every ball: let go while it is in the green. Green is perfect, yellow is good, red is early or late, exactly as the rules have it, so the green gets narrower for a hard ball at the net. When you let go, the line stops for half a second to show where you landed. The orange line inside the arc is the power. The arc fades when the ball is behind it, and can be switched off in Settings.
 - **One press.** Every extra press within half a second spoils the next shot a little more, and a missed swing takes longer to recover from.
 - **Timing record.** In every match the game writes down how early or late each real player let go, bots left out, to `timing.csv` in `%APPDATA%\Godot\app_userdata\YB Padel`. The file never leaves your computer.
 - **Feet.** Nothing pulls you to the ball. Stand one step beside it: from a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and load second. Standing still as the opponent hits gives you a fast first step.
@@ -65,7 +65,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 | Volley | Any shot button before the ball bounces |
 | Chiquita | Touch + kick smash button: slow, at the feet of the net players. A good one has to be lifted by whoever volleys it |
 | Drop shot | Touch + slice |
-| Off the glass | Let it bounce and come off the wall, then play it. The timing bar already knows about the wall |
+| Off the glass | Let it bounce and come off the wall, then play it. The timing arc already knows about the wall |
 | Bajada | Hit a high ball coming off your back glass |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
 | Vibora | The same with a full charge: side spin that bites on the glass, and it stays low |
@@ -105,7 +105,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 "Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
 "Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
 "Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events
-"Godot.exe" --fixed-fps 60 -- shot faces faces_cheeks faces_none watch sizes presets views beat      faces, motion, window shapes, presets, cameras, timing bar
+"Godot.exe" --fixed-fps 60 -- shot faces faces_cheeks faces_none watch sizes presets views beat      faces, motion, window shapes, presets, cameras, timing arc
 "Godot.exe" --fixed-fps 60 -- shot tutorial      plays the whole tutorial
 ```
 
