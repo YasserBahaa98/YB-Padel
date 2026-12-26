@@ -253,6 +253,7 @@ const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "
 func smash() -> void:
 	var m := _scene(X4.duplicate(true))
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].charge > 0.8)
+	_want(app.view.power > 0.5, "the power arc fills on a kick smash at the net")
 	await snap("smash_charge")
 	await _till(func() -> bool: return m.last_slot == 0 and m.pt == 2)
 	await snap("smash_hit")
@@ -1434,7 +1435,7 @@ func tutorial() -> void:
 		return _pupil(t, m, st)
 	var last := -1
 	var took := 0
-	for k in 60 * 240:
+	for k in 60 * 360:
 		await get_tree().process_frame
 		took += 1
 		if t.at != last:
@@ -1477,6 +1478,8 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if l.has("touch"):
 		btn |= Inp.TOUCH
 	aim = l.get("aim", aim)
+	if l.has("want"):
+		aim = Vector2(0, 0.02) if l.want[t.n % 2] == "net" else Vector2(0, 0.75)
 	if l.has("foot"):
 		var to := t.spot - q.p
 		if t.phase == "live" and t.hit.is_empty():
@@ -1487,7 +1490,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	var mv := Vector2.ZERO
 	var hold := 3 if T.K.BLOCK in l.kind and l.t == "BLOCK" else 34
 	if T.K.SAVE in l.kind:
-		var go: Vector3 = st.run[0]
+		var go: Vector3 = Vector3(6.4, 0, 0.5) if l.has("want") and st.run.size() == 1 else st.run[0]      # stay on their half: only from there is there a net drive
 		if st.run.size() == 1 and m.exited > 0:
 			var c: Array = m.chase_spot(0)
 			go = c[1] if c[0] >= 0 else go
@@ -1504,7 +1507,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		hold = 12
 	var best := m.best_contact(0, 90)
 	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0) and (T.K.JUMP not in l.kind or m.bounces == 1)
-	var on := best > T.LEAD if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
+	var on := best > T.LEAD + int(T.K.JUMP in l.kind) if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
 	return Inp.pack(mv, aim, btn if on else btn & Inp.DASH)
 
 ## A ball that passes, comes back off the glass and is played: the body turns side-on and the eyes stay on it.

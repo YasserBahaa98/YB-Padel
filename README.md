@@ -46,7 +46,7 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 
 - **Swing.** Hold a shot button to charge and let go to swing. The racket meets the ball 0.15 s later, so let go when the blades close on the small ring and it turns green.
 - **Timing.** The game tells you PERFECT, GOOD, or how many milliseconds EARLY or LATE you were. Early pulls the ball across you, late pushes it wide and lower over the net. More charge makes a bad release cost more.
-- **Power.** The ring at the aim marker fills up while you hold, but only for shots that get harder that way: drive, slice, volley, smashes, serve, exit save. For a lob, drop shot or chiquita it stays plain: holding longer does nothing.
+- **Power.** A thin arc beside your own player fills while you hold, but only for shots that get harder that way: drive, slice, volley, smashes, serve, exit save. For a lob, drop shot or chiquita it stays plain: holding longer shows no arc and does nothing.
 - **The dial.** Blades outside the ring: early. On it: now. Inside it: late. A second, faint dial shows the chance after the glass.
 - **Feet.** Nothing pulls you to the ball. Stand one step beside it: from a bad spot even perfect timing gives a short, soft shot, and too far away is a miss. Loading a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and load second. Standing still as the opponent hits gives you a fast first step.
 - **Overheads.** A high ball is met long before it lands, so a circle shows where to stand for the smash. It turns green when you are there. Too far back still gives an overhead, only a weaker one. No circle means you cannot get there: let it bounce.

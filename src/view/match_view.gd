@@ -26,6 +26,7 @@ var arena: Arena
 var fx: Fx
 var cam: Camera3D
 var controls: Controls
+var power := -1.0                              # how loaded your own shot is, for the arc beside you; -1 hides it
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
@@ -506,6 +507,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	fx.ring2.visible = false
 	fx.drop.visible = false
 	fx.reticle.visible = false
+	power = -1.0
 	fx.arrow.visible = false
 	if s < 0:
 		return
@@ -577,11 +579,13 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
 		var c := MatchSim.loaded(T.K.KICK if q.b == Inp.TOP and _smash else T.K.FLAT, q.charge) if q.st == Pl.CHARGE else 0.0
-		if js[0] >= 0 or controls.to_net and not kill and MatchSim.over_fence(b, side, a) or not controls.to_net and (q.b & Inp.LOB or q.b & Inp.TOUCH and not m.exited):
-			c = 0.0                       # holding longer does nothing for this shot: the ring stays plain
+		if js[0] >= 0 or m.exited > 0 and controls.to_net and not kill and MatchSim.over_fence(b, side, a) or not controls.to_net and (q.b & Inp.LOB or q.b & Inp.TOUCH and not m.exited):
+			c = 0.0                       # holding longer does nothing for this shot: no power arc
+		elif q.st == Pl.CHARGE:
+			power = c
 		var rc := fx.reticle.material_override as ShaderMaterial
-		rc.set_shader_parameter("charge", c)
-		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM.lerp(UI.CORAL, c * c)))
+		rc.set_shader_parameter("charge", 0.0)          # power is shown beside your own player, the ring is only the aim
+		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
 	# from its bounce on, not only once it is over the wall: every step counts

@@ -333,6 +333,7 @@ func _draw_board() -> void:
 		return
 	if _rep < 0.5 and not lesson:
 		_draw_score()
+		_draw_power()
 	if _rep > 0.0:
 		var h := 92.0 * _rep
 		_board.draw_rect(Rect2(0, 0, size.x, h), Color(0.02, 0.01, 0.03))
@@ -340,6 +341,25 @@ func _draw_board() -> void:
 		if _rep > 0.6:
 			_board.draw_circle(Vector2(54, 47), 9, UI.CORAL if fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6 else Color(UI.CORAL, 0.25))
 			_board.draw_string(UI.font(800, 80), Vector2(76, 60), "REPLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, UI.CREAM)
+
+## A thin arc beside your own player while a shot that gets harder is loading. It fills from the bottom up.
+func _draw_power() -> void:
+	var s := view.roll.seat
+	if view.power < 0.0 or s < 0 or view.fruits[s] == null or view.in_replay:
+		return
+	var p: Vector3 = view.fruits[s].global_position
+	if view.cam.is_position_behind(p):
+		return
+	var feet := _to_ui(p)
+	var head := _to_ui(p + Vector3.UP * 1.6)
+	var at := feet.lerp(head, 0.5)
+	var r := clampf(feet.distance_to(head) * 0.6, 44.0, 120.0)
+	var from := deg_to_rad(48.0)
+	for l: Array in [[1.0, 9.0, Color(0.08, 0.04, 0.1, 0.5)], [view.power, 5.0, Color(UI.CREAM.lerp(UI.CORAL, view.power * view.power), 0.9)]]:
+		var to: float = from - 2.0 * from * l[0]
+		_board.draw_arc(at, r, from, to, 32, l[2], l[1], true)
+		for end: float in [from, to]:
+			_board.draw_circle(at + Vector2.from_angle(end) * r, l[1] * 0.5, l[2])
 
 func _draw_score() -> void:
 	var m := view.roll.sim
