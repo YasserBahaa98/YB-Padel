@@ -1278,6 +1278,19 @@ func clip() -> void:
 	Opt.court = 0
 	print("CLIP done")
 
+## Where the ball lands, where to stand, and the dial staying away until its blades move.
+func marks() -> void:
+	for v: Array in [["land", S.BASE], ["stand", S.OVERH]]:
+		var o: Dictionary = v[1].duplicate(true)
+		o.merge({"btn": Inp.FLAT, "hold": 60}, true)
+		if v[0] == "stand":                     # starts a few steps off and runs onto the pad
+			o.run = [o.at]
+			o.at = o.at + Vector3(1.9, 0, 0.6)
+		var m := _scene(o)
+		for t: int in [50, 24, 14, 3]:
+			await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD in range(1, t + 1))
+			await snap("marks_%s_%d" % [v[0], t])
+
 ## The timing dial from far to late, over the bright court and the dark glass.
 func ring() -> void:
 	_game()

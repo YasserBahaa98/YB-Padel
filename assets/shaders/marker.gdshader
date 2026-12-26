@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-// Flat court markers. mode: 0 ball shadow, 1 bounce mark, 2 landing spot, 3 aim reticle, 4 chevrons pointing +x
+// Flat court markers. mode: 0 ball shadow, 1 bounce mark, 2 landing spot, 3 aim reticle, 4 chevrons pointing +x, 5 where to stand
 uniform int mode = 0;
 uniform float amount = 1.0;
 uniform float charge = 0.0;
@@ -20,6 +20,14 @@ void fragment() {
 	} else if (mode == 4) {
 		float x = p.x + abs(p.y) * 0.45, s = fract(x * 1.5 - TIME * 1.8);
 		a = smoothstep(0.0, 0.08, s) * smoothstep(0.52, 0.44, s) * step(abs(p.y), 0.72) * smoothstep(1.0, 0.7, abs(p.x)) * amount;
+	} else if (mode == 5) {              // a square pad with two footprints: nothing like the round marks of the ball
+		vec2 q = abs(p) - 0.66, s = vec2(abs(p.x) - 0.27, p.y);
+		float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.24;
+		float foot = min(length((s - vec2(0.0, -0.20)) / vec2(0.18, 0.30)), length((s - vec2(-0.02, 0.33)) / vec2(0.14, 0.17)));
+		float fw = fwidth(foot) * 1.2;
+		float lit = max(1.0 - smoothstep(0.05, 0.05 + w, abs(d + 0.06)), 1.0 - smoothstep(1.0 - fw, 1.0, foot));
+		c *= lit;                        // bright on a dark pad, so the feet read from the far end too
+		a = max(0.5 * (1.0 - smoothstep(-w, 0.0, d)), lit) * amount;
 	} else {
 		float an = atan(p.y, p.x);
 		float seg = step(0.35, abs(sin(an * 2.0 + 0.785)));
