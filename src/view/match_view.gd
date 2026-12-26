@@ -515,7 +515,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	# a kick smash that will fly home over the net, low enough to jump at: the same footprints, in yellow, right at the net
 	var js: Array = m.jump_spot(s) if mine and not _smash else [-1]
 	if js[0] >= 0:
-		var under := Vector2(js[1].x - m.pl[s].p.x, js[1].z - m.pl[s].p.z).length() < T.LIT
+		var under := Vector2(js[1].x - m.pl[s].p.x, js[1].z - m.pl[s].p.z).length() < T.JUMP_NEAR
 		fx.stand.visible = true
 		fx.stand.position = Vector3(js[1].x, 0.018, js[1].z)
 		fx.stand.scale = Vector3.ONE * (1.3 if under else 1.3 + 0.08 * sin(_t * 9.0))
@@ -843,13 +843,13 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		var c := UI.MINT if e.perfect else (UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL)
 		var tx := "PERFECT" if e.perfect else ("GOOD" if absi(e.err) <= T.GOOD else ("EARLY" if e.err > 0 else "LATE"))
 		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
-			c = UI.CORAL if e.foot < 0.35 else UI.LEMON
+			c = UI.CORAL if e.foot < 0.35 and k != T.K.JUMP else UI.LEMON
 			if absi(e.err) <= T.GOOD:
 				tx = "ON TIME"
 		if not e.perfect and absi(e.err) > T.PERFECT:
 			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
 		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
-			tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
+			tx += "  · just reached it" if k == T.K.JUMP else "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
 		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
 			tx += "  · too hot for a tap"
 		if e.get("beaten", false):

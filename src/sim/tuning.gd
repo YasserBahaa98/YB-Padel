@@ -168,7 +168,9 @@ const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a ba
 const JUMP_LOW := 2.0              # a kick smash on its way home over the net can be jumped at from right behind the net, between this height ...
 const JUMP_TOP := 3.6              # ... and this: nobody jumps higher, so the best kick smashes stay out of reach
 const JUMP_Z := 0.6                # it is met this far from the net ...
-const JUMP_REACH := 1.0            # ... from no further off the footprints than this
+const JUMP_REACH := 2.0            # ... from no further off the footprints than this: they leap the rest of the way ...
+const JUMP_NEAR := 0.75            # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
+const JUMP_LEAP := 12.0            # m/s
 const JUMP_HARD := 2.5             # up to this height the perfect moment is 3 ticks long as for any shot, above it 2
 const JUMP_ERR := [5.0, 3.0]       # ticks off that still get a racket on it, at the lowest and at the highest
 const JUMP_REC := 34               # ticks until the feet are back and ready
@@ -182,8 +184,9 @@ const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets 
 const HARD := [21.0, 27.0]         # m/s: a ball this fast met with less than half a load is a block, whatever the button; from the second speed on it is as hard as it gets
 const HARD_OK := [4.0, 1.0, 5.0]   # ticks off that still block it: at the first speed, at the second one anywhere up to their service line, and far behind it
 const HARD_BACK := 9.0             # m from the net where "far behind" begins
-const HARD_UP := [1.5, 5.2]        # m: a block goes up to anywhere between these ...
-const HARD_PACE := [8.5, 1.25]     # ... and along the ground it is never faster than this, unless it has so far to go that it would take longer than this many seconds
+const HARD_UP := [1.3, 4.4]        # m: a block goes up to anywhere between these, more often low than high ...
+const HARD_PACE := [8.0, 14.0]     # ... no faster along the ground than anywhere between these, m/s ...
+const HARD_DEEP := [4.5, 8.5]      # ... and lands anywhere between these, m behind the net
 
 
 # --- match flow (ticks) ---

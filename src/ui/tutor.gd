@@ -29,7 +29,7 @@ const LESSONS := [
 		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
 	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. How long you hold it does not matter, when you let go does: a perfect one catches them flat-footed at the net, dives behind them and jumps up at the glass. A late one hangs there and begs to be smashed. Only a perfect one counts here.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "perfect": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} once, just before the ball reaches you. That tames any normal shot.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
-	{"t": "BLOCK A SMASH", "s": "Now a hard one. From the net back to your service line only a tap that is dead on time stops it: a little early and it flies into their fence, a little late and it drops into the net. Behind that line it gets easier. A good block is slow, and nobody knows how high it goes.",
+	{"t": "BLOCK A SMASH", "s": "Now a hard one. From the net back to your service line only a tap that is dead on time stops it: a little early and it flies into their fence, a little late and it drops into the net. Behind that line it gets easier. A good block is easy to return, but nobody knows how high, how deep or how fast it goes.",
 		"feed": SMASHED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "The slower ball again, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints until they turn green: you meet it well before it would land. Load {flat} and let go when {go}. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
@@ -38,9 +38,9 @@ const LESSONS := [
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it, but only here: in a match you do it by feel. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
-	{"t": "JUMP AT THE NET", "s": "The coach hits a kick smash that flies home over the net. Run to the yellow footprints right at the net, hold {flat} or any other shot, and let go when {go}: you jump and hammer it down. Perfect sends it out over their back wall, a little off only touches it back into play, and too far off misses. The higher it comes, the tighter the timing, and the best kick smashes fly over any jump.",
+	{"t": "JUMP AT THE NET", "s": "The coach hits a kick smash that flies home over the net. Get near the yellow footprints right at the net, hold {flat} or any other shot, and let go when {go}: you jump and hammer it down. Your timing is what counts: perfect sends it out over their back wall, a little off only touches it back into play, and too far off misses. You leap for a ball up to two metres away, but from far off it is only a weak, wild touch. The higher it comes, the tighter the timing, and the best kick smashes fly over any jump.",
 		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "n": 2},
-	{"t": "THE JUMP CHALLENGE", "s": "Same ball, but now only the perfect one counts: jump and put it out over their back wall. Stand on the yellow footprints, hold {flat} and let go exactly when {go}.",
+	{"t": "THE JUMP CHALLENGE", "s": "Same ball, but now only the perfect one counts: jump and put it out over their back wall. Stay near the yellow footprints, hold {flat} and let go exactly when {go}.",
 		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "out": true, "n": 2},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora that skids low and off sideways.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "DROP SHOT", "s": "Hold {touch} together with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
@@ -53,6 +53,8 @@ const LESSONS := [
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "want": ["net", "over"], "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go when {go}. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
 ]
+
+const TOSS := 66                 # ticks the coach's ball is up in the air before it is hit: time to get ready
 
 const NICE := ["Clean.", "That's the one.", "Look at you.", "The coach nodded. He never nods.", "Again. Same thing. Lovely.", "Textbook. Tear out the page."]
 
@@ -252,7 +254,12 @@ func _process(_dt: float) -> void:
 					_phase("live")
 		"feed":
 			_hold()
-			if m.tick >= m.pl[2].hit_at:
+			var c := m.pl[2]
+			if since >= TOSS - 12 and c.st != Pl.SWING:
+				c.st = Pl.SWING
+				c.t = 0
+				c.hit_at = _t + TOSS
+			if since >= TOSS:
 				_feed(_feed_of(l))
 		"live":
 			if l.has("run"):
@@ -333,9 +340,16 @@ func _wind_up(f: Dictionary) -> void:
 	q.charge = 0.4
 	q.b = Inp.FLAT
 	q.hx = b.x; q.hy = b.y; q.hz = b.z
-	q.st = Pl.SWING
-	q.t = 0
-	q.hit_at = m.tick + T.LEAD
+	q.st = Pl.IDLE
+	q.hit_at = 0
+	var t := TOSS * T.DT                       # tossed so that it is back down at b when it is hit
+	var hand := minf(b.y, 1.1)
+	m.ball.p = Vector3(b.x, hand, b.z)
+	m.ball.v = Vector3(0, (b.y - hand) / t + 0.5 * T.G * t, 0)
+	m.ball.s = Vector3.ZERO
+	m.ball.kick = 0.0
+	m.traj += 1
+	roll.prev_ball = m.ball.p
 	_phase("feed")
 
 func _feed(f: Dictionary) -> void:
@@ -420,7 +434,7 @@ func _on(e: Dictionary) -> void:
 			_miss("Fault. Into the box diagonally across, and over the net first.")
 		"point":
 			if hit.is_empty():
-				_miss("Missed it. " + ("Stand on the yellow footprints and let go when %s." % _cue() if T.K.JUMP in l.kind else "Stand one step to the side of the ball, then press %s." % _key(l.key)))
+				_miss("Missed it. " + ("Get near the yellow footprints and let go when %s." % _cue() if T.K.JUMP in l.kind else "Stand one step to the side of the ball, then press %s." % _key(l.key)))
 			elif not _landed:
 				_miss("Out. " + _why_out())
 			elif l.has("out"):
@@ -429,7 +443,7 @@ func _on(e: Dictionary) -> void:
 ## Why a smash that landed well did not leave over the back wall.
 func _why_in(l: Dictionary) -> String:
 	if T.K.JUMP in l.kind:
-		return "Only a touch: " + ("you let go a little early." if hit.err > 0 else "you let go a little late." if hit.err < 0 else "stand right on the footprints.")
+		return "Only a touch: " + ("you let go a little early." if hit.err > 0 else "you let go a little late." if hit.err < 0 else "stand closer to the footprints.")
 	if absf(hit.p.z) > T.X4_FROM or hit.far_net > 0.08:
 		return "Too far from the net. Get right up to it, then tap it down."
 	if hit.aimed > T.X4_DEEP:

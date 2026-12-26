@@ -472,6 +472,7 @@ func _player(i: int, inp: int) -> void:
 					q.rec = T.RECOVER + T.MASH_REC * q.mash
 				if q.jump:
 					q.rec = T.JUMP_REC
+					q.v = q.v.limit_length(1.5)
 				q.st = Pl.RECOVER
 				q.t = 0
 			elif q.hit_at == 0 and q.t > T.LEAD + 3:
@@ -515,7 +516,7 @@ func _player(i: int, inp: int) -> void:
 		if q.hit_at > tick:
 			var ideal := _stand(q, Vector3(q.hx, q.hy, q.hz), z)
 			var d := ideal - q.p
-			q.v = (d * T.HZ / float(q.hit_at - tick)).limit_length(T.GLIDE)
+			q.v = (d * T.HZ / float(q.hit_at - tick)).limit_length(T.JUMP_LEAP if q.jump else T.GLIDE)
 		else:
 			q.v *= 0.8
 	else:
@@ -728,7 +729,7 @@ func _plan_jump(i: int) -> bool:
 	q.side = 1 if (b.x - q.p.x) * zs(team(i)) > -0.12 else -1
 	q.hx = b.x; q.hy = b.y; q.hz = b.z
 	q.err = js[0] - T.LEAD
-	q.last_q = 1.0 if off < T.LIT + 0.1 else clampf((T.JUMP_REACH - off) / (T.JUMP_REACH - T.LIT), 0.0, 0.9)
+	q.last_q = 1.0 if off < T.JUMP_NEAR else 0.9 * (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR)
 	if absf(q.err) <= roundf(remap(b.y, T.JUMP_LOW, T.JUMP_TOP, T.JUMP_ERR[0], T.JUMP_ERR[1])):
 		q.hit_at = tick + js[0]
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true})
@@ -978,11 +979,11 @@ func _hit(i: int) -> void:
 		lob = false
 		perfect = false
 	elif hard:
-		var up := maxf(lerpf(T.HARD_UP[0], T.HARD_UP[1], Ball._h(tick * 7 + i, rally)), ball.p.y + 0.3)
-		tgt.z = -z * lerpf(3.0, 6.0, Ball._h(tick * 3 + i, rally + 5))
+		var up := maxf(lerpf(T.HARD_UP[0], T.HARD_UP[1], Ball._h(tick * 7 + i, rally) ** 2), ball.p.y + 0.1)
+		tgt.z = -z * lerpf(T.HARD_DEEP[0], T.HARD_DEEP[1], Ball._h(tick * 3 + i, rally + 5))
 		tgt.x = clampf(tgt.x, 0.6 - T.half_w, T.half_w - 0.6)
 		var way := Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length()
-		pace = way / maxf(way / maxf(T.HARD_PACE[0], way / T.HARD_PACE[1]), sqrt(2.0 * (up - ball.p.y) / T.G) + sqrt(2.0 * up / T.G))
+		pace = way / maxf(way / lerpf(T.HARD_PACE[0], T.HARD_PACE[1], Ball._h(tick * 5 + i, rally + 9)), sqrt(2.0 * (up - ball.p.y) / T.G) + sqrt(2.0 * up / T.G))
 		clr = 0.2
 		air = 99.0
 		top = 0.0
@@ -997,6 +998,8 @@ func _hit(i: int) -> void:
 			clr = 0.1
 		else:
 			tgt = Vector3(q.ax * T.half_w * 0.6, T.R, -z * lerpf(d[5], d[6], minf(absf(q.err) / T.JUMP_ERR[0], 1.0)))
+			tgt.x = clampf(tgt.x + (Ball._h(tick * 3 + i, rally + 5) - 0.5) * 7.0 * far, 0.8 - T.half_w, T.half_w - 0.8)      # a leap from far off only just gets there
+			pace *= 1.0 - 0.3 * far
 	if k == T.K.SAVE and absf(ball.p.x) > T.half_w:
 		top = minf(top, 4.0)
 		if lob:                                  # still a lob: up there for a while

@@ -25,14 +25,19 @@ static func lands(m: MatchSim) -> float:        # its highest point, or -1 when 
 func test_hard_balls_want_precision() -> void:
 	for z in [1.5, 4.0, 6.9]:
 		var tops := []
+		var pace := []
 		for n in 20:
 			for err in [-1, 0, 1]:
 				var m := strike(z, 31.0, err, n)
-				h.ok(Vector2(m.ball.v.x, m.ball.v.z).length() < 11.6, "a block is slow: %.1f" % Vector2(m.ball.v.x, m.ball.v.z).length())
+				var sp := Vector2(m.ball.v.x, m.ball.v.z).length()
+				pace.append(sp)
+				h.ok(sp < 14.5, "a block is no counter-attack: %.1f" % sp)
 				tops.append(lands(m))
 			for err in [-3, -2, 2, 3]:
 				h.ok(lands(strike(z, 31.0, err, n)) < 0.0, "not dead on time at %.1f m is lost" % z)
 			h.ok(lands(strike(z, 31.0, 0, n, 2)) < 0.0, "mashing does not block it")
+		tops.sort(); pace.sort()
+		print("    from %.1f m: up to %.1f / %.1f / %.1f m, %.0f / %.0f / %.0f km/h (lowest, middle, highest)" % [z, tops[0], tops[30], tops[-1], pace[0] * 3.6, pace[30] * 3.6, pace[-1] * 3.6])
 		h.ok(tops.min() > 0.0 and tops.max() - tops.min() > 1.5, "in, at any height: %.1f to %.1f" % [tops.min(), tops.max()])
 	for err in [-4, 4]:
 		h.ok(lands(strike(9.3, 31.0, err, 3)) > 0.0, "kinder at the back")

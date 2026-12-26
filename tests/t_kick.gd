@@ -310,4 +310,11 @@ func test_jump_smash() -> void:
 			if absi(err) >= 6: h.ok(not r.hit, "far off is a miss")
 			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
+	for off in [-0.7, 0.7]:
+		h.ok(jump(0.78, 0, off).gone, "near the footprints is good enough")
+	for off in [-1.8, -1.2, 1.2, 1.8]:
+		for err in [-2, 0, 2]:
+			var r := jump(0.78, err, off)
+			h.ok(r.hit and r["in"] and not r.gone, "a leap from %.1f m saves the point and no more: %s" % [off, r])
+	h.ok(not jump(0.78, 0, 2.4).hit, "nobody leaps further")
 	h.ok(jump(0.78, 0, 0.35).side == -1 and jump(0.78, 0, -0.35).side == 1, "backhand and forehand")
