@@ -295,6 +295,7 @@ func _live(dt: float) -> void:
 		else:
 			d.over = q.over
 			d.side = q.side
+		d.jump = q.jump and q.st in [Pl.SWING, Pl.RECOVER]
 		d.contact = Vector3(q.hx, q.hy, q.hz)
 		d.btn = q.b
 		d.look = shown if live else d.pos + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
@@ -350,7 +351,7 @@ func _wind_up(m: MatchSim, i: int, d: Dictionary) -> void:
 	var rel := (b.x - m.pl[i].p.x) * MatchSim.zs(MatchSim.team(i))
 	d.over = b.y > T.OVER_MIN
 	if d.over:
-		d.side = 1
+		d.side = -1 if rel < -0.12 and m.bounces == 1 and m.jump_spot(i)[0] == k else 1
 	elif absf(rel + 0.12) > 0.2 or m.pl[i].t < 2:              # do not dither on a ball at the body
 		d.side = 1 if rel > -0.12 else -1
 
@@ -488,6 +489,16 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var hs := fx.stand.material_override as ShaderMaterial
 		hs.set_shader_parameter("col", UI.MINT if there else UI.CREAM)
 		hs.set_shader_parameter("amount", 1.0)
+	# a kick smash that will fly home over the net, low enough to jump at: the same footprints, in yellow, right at the net
+	var js: Array = m.jump_spot(s) if mine and not _smash else [-1]
+	if js[0] >= 0:
+		var under := Vector2(js[1].x - m.pl[s].p.x, js[1].z - m.pl[s].p.z).length() < T.LIT
+		fx.stand.visible = true
+		fx.stand.position = Vector3(js[1].x, 0.018, js[1].z)
+		fx.stand.scale = Vector3.ONE * (1.3 if under else 1.3 + 0.08 * sin(_t * 9.0))
+		var jm := fx.stand.material_override as ShaderMaterial
+		jm.set_shader_parameter("col", UI.MINT if under else UI.LEMON)
+		jm.set_shader_parameter("amount", 1.0)
 	# timing ring: closes on the inner circle at the moment to let go
 	var ring := fx.ring.visible
 	var ring_at := fx.ring.position
@@ -534,7 +545,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		controls.to_net = false
 		if mine and m.exited > 0:
 			controls.to_net = m.pl[s].p.z * side < 0.0 and absf(m.pl[s].p.x) > T.half_w      # from their half it goes where it is aimed
-			kill = MatchSim.net_kill(m.pl[s].p, side, a) and not q.b & Inp.LOB
+			kill = MatchSim.net_kill(m.pl[s].p, side, a)
 			if controls.to_net:
 				tgt.y = clampf(a.y * T.HALF_L, T.SAVE_MIN, 9.0)
 			if kill:
@@ -543,7 +554,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * T.half_w, 0.35, T.half_w - 0.25), clampf(a.y * T.HALF_L, 4.2, 6.6))
 		elif q.b & Inp.LOB and q.st == Pl.CHARGE and not controls.to_net:
-			tgt.y = lerpf(T.tune.lob_d0, T.tune.lob_d1, 0.75 + 0.25 * q.charge)      # where a clean one lands
+			tgt.y = T.tune.lob_d1      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
 		elif q.b == Inp.TOP and q.st == Pl.CHARGE and _smash:
@@ -566,6 +577,8 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
 		var c := MatchSim.loaded(T.K.KICK if q.b == Inp.TOP and _smash else T.K.FLAT, q.charge) if q.st == Pl.CHARGE else 0.0
+		if js[0] >= 0 or controls.to_net and not kill and MatchSim.over_fence(b, side, a) or not controls.to_net and (q.b & Inp.LOB or q.b & Inp.TOUCH and not m.exited):
+			c = 0.0                       # holding longer does nothing for this shot: the ring stays plain
 		var rc := fx.reticle.material_override as ShaderMaterial
 		rc.set_shader_parameter("charge", c)
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM.lerp(UI.CORAL, c * c)))
@@ -668,7 +681,7 @@ func _place(dt: float) -> void:
 
 static func family(k: int, b := 0) -> String:
 	if k == T.K.KICK: return "kick"
-	if k in [T.K.SMASH, T.K.VIBORA, T.K.RULO, T.K.BAJADA]: return "power"
+	if k in [T.K.SMASH, T.K.VIBORA, T.K.RULO, T.K.BAJADA, T.K.JUMP]: return "power"
 	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP, T.K.CHIQUITA] or k == T.K.SAVE and b & (Inp.SLICE | Inp.LOB) == Inp.SLICE: return "soft"
 	return "plain"
 
@@ -681,6 +694,8 @@ func _event(e: Dictionary) -> void:
 	match e.type:
 		"hit": _on_hit(e, false)
 		"ball": _on_ball(e, false)
+		"flat":
+			popped.emit("FLAT-FOOTED", roll.pl_pos(e.slot) + Vector3(0, 2.2, 0), UI.CORAL, 26)
 		"exit":
 			arena.cheer(0.9)
 			Sfx.crowd("ooh", -3.0)
@@ -752,7 +767,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	var z := MatchSim.zs(MatchSim.team(i))
 	var fam := family(k, e.get("btn", 0))
 	var pitch := 0.62 if rp else 1.0
-	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO] and e.charge > 0.3
+	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO] and e.charge > 0.3 or k == T.K.JUMP and e.perfect
 	Sfx.at("hit_hard" if pw > 0.52 or heavy else ("hit_mid" if pw > 0.2 else "hit_soft"), p, lerpf(-5.0, 4.0, pw), pitch * lerpf(1.08, 0.92, pw))
 	if e.perfect:
 		Sfx.at("perfect", p, 0.0 if mine else -8.0, pitch)
@@ -820,7 +835,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		if controls.pad:
 			for j in Input.get_connected_joypads():
 				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)
-	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO]:
+	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO, T.K.JUMP]:
 		popped.emit(T.K_NAME[k], p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
 	if k == T.K.SAVE:
 		arena.cheer(1.0)

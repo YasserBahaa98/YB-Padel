@@ -25,7 +25,7 @@ const LESSONS := [
 	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it drops straight down off the glass. Its trail is blue.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
 	{"t": "OFF THE GLASS", "s": "This one is too deep. Leave it: let it bounce, come off your back glass, and hit it on the way out. The ring waits for you.",
 		"feed": {"at": Vector3(0, 0, 7.9), "from": Vector3(0, 1.2, -7), "to": Vector3(0.65, 0, 6.6), "pace": 16.0, "clr": 0.4}, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK], "key": "flat", "wall": true, "n": 2},
-	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them and jumps up at the glass, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
+	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. How long you hold it does not matter, when you let go does: a perfect one catches them flat-footed at the net, dives behind them and jumps up at the glass. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints until they turn green: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
@@ -34,12 +34,14 @@ const LESSONS := [
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it, but only here: in a match you do it by feel. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
+	{"t": "JUMP AT THE NET", "s": "The coach hits a kick smash that flies home over the net. Run to the yellow footprints right at the net, hold {flat} or any other shot, and let go as the ring closes: you jump and hammer it down. Perfect sends it out over their back wall, a little off only touches it back into play, and too far off misses. The higher it comes, the tighter the timing, and the best kick smashes fly over any jump.",
+		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "n": 2},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora that skids low and off sideways.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "DROP SHOT", "s": "Hold {touch} together with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
 	{"t": "CHIQUITA", "s": "{touch} with {top}: slow and low, at the feet of the net players. Hit it well and whoever takes it in the air has to lift it. That is your chance.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
 	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage, on one side and then the other. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence.",
 		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "flat", "n": 2},
-	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. {lob} brings it back over the fence. From here every ball goes where you aim. Aim right down at the net: when the marker turns yellow, a good {flat} goes straight into it. A bad one finds the fence, or misses the court.",
+	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. From here every button does the same and the ball goes where you aim. If the fence is in the way it is lobbed over it. Aim right down at the net and, when the marker turns yellow, it is driven straight into it: the worse the timing, the further it strays.",
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat} to drop the ball and let go as the ring closes. It must land in the box diagonally across. {slice} and {top} add spin.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "key": "flat", "n": 1},
 ]
@@ -408,7 +410,7 @@ func _on(e: Dictionary) -> void:
 			_miss("Fault. Into the box diagonally across, and over the net first.")
 		"point":
 			if hit.is_empty():
-				_miss("Missed it. Stand one step to the side of the ball, then press %s." % _key(l.key))
+				_miss("Missed it. " + ("Stand on the yellow footprints and let go as the ring closes." if T.K.JUMP in l.kind else "Stand one step to the side of the ball, then press %s." % _key(l.key)))
 			elif not _landed:
 				_miss("Out. " + _why_out())
 			elif l.has("out"):
@@ -426,6 +428,8 @@ func _why_in(l: Dictionary) -> String:
 
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.kind not in l.kind:
+		if T.K.JUMP in l.kind:
+			return "Too early. Let it bounce and come back off your glass, then jump from the yellow footprints."
 		if T.K.RULO in l.kind and e.kind == T.K.KICK:
 			return "That was a kick smash. Aim wider and shorter: at the side fence, not at the glass."
 		if T.K.VOLLEY in l.kind and e.kind == T.K.BLOCK:

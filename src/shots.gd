@@ -1498,8 +1498,12 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 			st.run.pop_front()
 		elif d.length() > 2.0 and q.dash_cd == 0:
 			btn |= Inp.DASH
+	if T.K.JUMP in l.kind and m.jump_spot(0)[0] >= 0:
+		var under: Vector3 = m.jump_spot(0)[1] - q.p
+		mv = Vector2(under.x, under.z) * 4.0 if under.length() > 0.1 else Vector2.ZERO
+		hold = 12
 	var best := m.best_contact(0, 90)
-	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0)
+	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0) and (T.K.JUMP not in l.kind or m.bounces == 1)
 	var on := best > T.LEAD if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
 	return Inp.pack(mv, aim, btn if on else btn & Inp.DASH)
 
@@ -1859,3 +1863,21 @@ func seats() -> void:
 	await _frames(60)
 	_want(Net.roll.seat == 2 and app.view.side == -1.0 and app.view.controls.side == -1.0, "back in on the other side, seen from there")
 	await snap("seats_in")
+
+## The jump at the net: the footprints, a forehand and a backhand as film strips, and the lesson.
+func jump() -> void:
+	for sd: Array in [["fh", -0.3], ["bh", 0.35]]:
+		var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "fk": T.K.KICK, "at": Vector3(0.3, 0, 1.6)})
+		Net.local_input = func() -> int:
+			var js := m.jump_spot(0)
+			if js[0] < 0: return Inp.none()
+			var d: Vector3 = js[1] + Vector3(sd[1], 0, 0) - m.pl[0].p
+			return Inp.pack(Vector2(d.x, d.z) * 4.0 if d.length() > 0.08 else Vector2.ZERO, Vector2(0.2, 0.6), Inp.FLAT if m.bounces == 1 and js[0] > T.LEAD + 1 and js[0] < T.LEAD + 14 else 0)
+		if sd[0] == "fh":
+			await _till(func() -> bool: return m.bounces == 1 and m.jump_spot(0)[0] >= 0 and m.jump_spot(0)[0] < 34, 400)
+			await snap("jump_wait")
+		await _till(func() -> bool: return m.pl[0].st == Pl.SWING, 400)
+		await _strip("strip_jump_" + sd[0], func(c: Camera3D) -> void:
+			var p := m.pl[0].p
+			c.look_at_from_position(p + Vector3(2.2, 1.6, -4.2), p + Vector3(0, 1.8, 0)), 16, 2)
+	await drill(["JUMP AT THE NET"])

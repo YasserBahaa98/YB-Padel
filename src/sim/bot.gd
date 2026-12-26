@@ -41,6 +41,23 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if m.pt < 11 + int(28.0 * (1.0 - skill)) and q.st == Pl.IDLE:      # it takes a moment to read a shot, as it does for people
 		return Inp.pack(_to(q.p, home), aim, 0)
 
+	# a kick smash flying home: now and then one of them goes up for it, and not even the best ones time it every time
+	var js := m.jump_spot(i)
+	if js[0] >= 0 and _h(m.traj * 3 + i / 2, m.rally + 29) < 0.6 * skill:
+		var to: Vector3 = js[1]
+		var far := (to - q.p).length()
+		var pal := m.pl[i ^ 1]
+		if far < T.SPEED * 0.9 * js[0] * T.DT + 0.3 and not (pal.on and (to - pal.p).length() < far):
+			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (2.4 + 9.0 * (1.0 - skill)))
+			var b := 0
+			if q.st == Pl.CHARGE:
+				b = Inp.FLAT if js[0] > T.LEAD + miss else 0
+			elif far < 0.5 and js[0] <= T.LEAD + 14 and m.bounces == 1:
+				b = Inp.FLAT
+			if far > 2.5 and q.dash_cd == 0:
+				b |= Inp.DASH
+			return Inp.pack(_to(q.p, to), aim, b)
+
 	# find the first ball we can reach
 	var pick := -1
 	var stand := home
@@ -112,6 +129,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	# the faster it comes and the longer the rally, the worse they time it: otherwise four of them never miss
 	var strain := clampf((m.ball.v.length() - 10.0) / 14.0, 0.0, 1.6) + m.rally / 10.0
 	var off := roundi((_h(m.traj, i + 31) - 0.5) * 2.0 * (1.0 - skill) * 14.0 * (1.0 + strain))
+	if kind == Inp.LOB:                     # and nobody lobs perfectly every time
+		off += roundi((_h(m.traj + 3, i + 77) - 0.5) * 7.0)
 	var best := m.best_contact(i, 60)
 	if best < 0:
 		best = pick
@@ -164,7 +183,7 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 			return [Inp.SLICE | Inp.TOUCH, Vector2(gap, 0.2)]
 		return [Inp.FLAT, Vector2(gap, 0.85)]
 	if foes > 0:
-		if r < 0.5 or near > 8.6:
+		if r < 0.35 or near > 8.6:
 			return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
 		if r < 0.7:
 			return [Inp.TOP | Inp.TOUCH, Vector2(gap, 0.3)]

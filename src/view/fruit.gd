@@ -223,8 +223,8 @@ func drive(d: Dictionary, dt: float) -> void:
 	# --- off the ground: overhead jumps peak at contact, split-steps, celebrations
 	var air := 0.0
 	if over and st in [Pl.SWING, Pl.RECOVER] and hit_in < 90.0:
-		var hgt := clampf(c.y - 1.80, 0.0, 0.8) * minf(_u_span / 8.0, 1.0)
-		var u := hit_in / _u_span if hit_in > 0.0 else -hit_in / 12.0
+		var hgt := clampf(c.y - 1.80, 0.0, 1.5 if d.get("jump", false) else 0.8) * minf(_u_span / 8.0, 1.0)
+		var u := hit_in / _u_span if hit_in > 0.0 else -hit_in / (21.0 if d.get("jump", false) else 12.0)
 		if u < 1.0:
 			air = hgt * (1.0 - _ss(u, 0.0, 1.0) if hit_in > 0.0 else 1.0 - u * u)
 	if _hop >= 0.0:
@@ -556,6 +556,10 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 		if btn & Inp.SLICE:
 			fol = Vector3(0.16, 1.00, 0.52); fdir = Vector3(0.65, 0.05, 0.7)
 		bl = Vector3(0.26, 1.62, 0.30)
+		if not rside:                                          # a jump on the backhand: from over the other shoulder, across and down
+			back = Vector3(0.30, 1.34, -0.06); bdir = Vector3(0.45, 0.50, -0.70)
+			fol = Vector3(-0.50, 0.80, 0.38); fdir = Vector3(-0.70, -0.45, 0.35)
+			bl = Vector3(0.40, 1.15, 0.10)
 	elif rside:
 		back = Vector3(-0.30 - 0.34 * big, 1.04, 0.30 - 0.60 * big); bdir = Vector3(-0.35, 0.80, -0.60 * big)
 		fol = Vector3(0.28, 1.26, 0.34); fdir = Vector3(0.45, 0.65, -0.45)
@@ -580,7 +584,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 	var foot0 := [fA, fB] if rside or over else [fB, fA]
 	var root0 := Vector3(-0.03 * sd, 0, -0.09) * big
 	if over:
-		hip0 = -0.55; chest0 = -1.0; root0 = Vector3(0, 0, -0.06)
+		hip0 = -0.55 * sd; chest0 = -1.0 * sd; root0 = Vector3(0, 0, -0.06)
 	if st == Pl.CHARGE:
 		var trem := sin(_t * 46.0) * 0.008 * ch * ch
 		o.hand = back + Vector3(trem, 0, trem); o.dir = bdir; o.left = bl; o.face = Vector3(sd * -0.6, -0.2, 0.7)

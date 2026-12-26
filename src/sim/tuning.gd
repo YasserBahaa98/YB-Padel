@@ -83,8 +83,8 @@ const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
 const ERR_DEPTH := 3.6             # m long/short at worst timing
 const ERR_NET := 0.75              # m of net clearance lost when late
 
-enum K { SERVE, FLAT, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA, RULO }
-const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA", "RULO"]
+enum K { SERVE, FLAT, SLICE, LOB, BLOCK, VOLLEY, CHIQUITA, DROP, SMASH, KICK, BANDEJA, VIBORA, SAVE, BAJADA, RULO, JUMP }
+const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLEY", "CHIQUITA", "DROP SHOT", "SMASH", "KICK SMASH", "BANDEJA", "VIBORA", "EXIT SAVE", "BAJADA", "RULO", "JUMP SMASH"]
 
 # pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
 const SHOT := {
@@ -102,6 +102,7 @@ const SHOT := {
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4, -0.2, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
+	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 2.4, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one is an x4
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
@@ -146,7 +147,7 @@ const DIG := [1.05, 0.6]           # a good chiquita taken in the air below this
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
 
 const SAVE_MIN := 0.8              # an exit save from their half lands where it is aimed, down to this close to the net
-const SAVE_NET := 0.25             # and a drive into the net from there gets there with an error up to this, about 50 ms off with good feet and a full load
+const SAVE_STRAY := [1.4, 0.6]     # and a drive into the net from there: how much wider an error pulls it than other shots, and m it rises at the worst
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home
 const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
@@ -158,6 +159,17 @@ const X4_DEEP := 2.6               # ... and no deeper than this
 const CORNER_TOP := 3.0            # m: a kick smash into the side glass stays in and climbs no higher than this (1 in 100 a little more)
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a bad one finds the net or lands too deep, it never balloons
+const JUMP_LOW := 2.0              # a kick smash on its way home over the net can be jumped at from right behind the net, between this height ...
+const JUMP_TOP := 3.6              # ... and this: nobody jumps higher, so the best kick smashes stay out of reach
+const JUMP_Z := 0.6                # it is met this far from the net ...
+const JUMP_REACH := 1.0            # ... from no further off the footprints than this
+const JUMP_HARD := 2.5             # up to this height the perfect moment is 3 ticks long as for any shot, above it 2
+const JUMP_ERR := [5.0, 3.0]       # ticks off that still get a racket on it, at the lowest and at the highest
+const JUMP_REC := 34               # ticks until the feet are back and ready
+const FLAT_T := 30                 # ticks a perfect lob holds the net players on their heels ...
+const FLAT_NET := 5.0              # ... those closer to the net than this ...
+const FLAT_BACK := 1.0             # ... and not already on their way back at this speed (m/s)
+const FLAT_SLOW := 0.12            # what is left of their speed
 const QUICK_LOAD := 1.6            # there is no time to load at the net or under a lob: a volley, kick smash or rulo loads this much faster
 const VOLLEY_LATE := [0.6, 1.5]     # a volley met too late: share of its pace lost at the very latest, and how much further it is pulled off line
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it

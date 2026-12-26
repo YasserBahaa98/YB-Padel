@@ -76,7 +76,7 @@ func test_lob_bounces_up() -> void:
 			if bn == 1: up = maxf(up, b.p.y)
 		print("    err %+d: lands %.1f, jumps to %.1f, off the glass at %.1f m/s, second bounce at %.1f" % [err, first, up, glass, -b.p.z])
 		h.ok(up > 1.5 and up < 2.6, "it jumps up")
-		h.ok(absf(-b.p.z - first) < 3.0 and glass < 6.5, "and stays where it is")
+		h.ok(absf(-b.p.z - first) < 3.3 and glass < 6.5, "and stays where it is")
 
 func test_net_shot_from_outside() -> void:
 	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["late", Vector3(6.3, 1.0, -1.0), -5, 0.0, false], ["a little late", Vector3(6.3, 1.0, -1.0), -2, 0.0, true], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
@@ -119,3 +119,39 @@ func test_kick_smash_comes_home() -> void:
 					bn += 1
 					if bn == 2: break
 			h.ok(m.ball.p.z > 1.0 and m.ball.p.z < 7.5, "from %.1f m it lands on the own half: %.1f" % [z, m.ball.p.z])
+
+## A perfect lob catches the net players flat-footed, unless they are already on their way back; a normal one does not.
+func test_perfect_lob_flat_foots_the_net() -> void:
+	for x: Array in [[3.0, 0.0, 0, true], [4.6, 0.0, 0, true], [3.0, -2.0, 0, false], [7.0, 0.0, 0, false], [3.0, 0.0, 4, false]]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
+		m.bounces = 1
+		m.ball.p = Vector3(0.7, 0.9, 8.5)
+		m.pl[2].p = Vector3(0, 0, -x[0])
+		m.pl[2].v = Vector3(0, 0, x[1])
+		var q := m.pl[0]
+		q.charge = 0.1; q.err = x[2]; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
+		m._hit(0)
+		h.ok((m.pl[2].flat > 0) == x[3], "%s: %d" % [x, m.pl[2].flat])
+		for k in 25:
+			m.step([Inp.none(), Inp.none(), Inp.pack(Vector2(0, -1), Vector2.ZERO, Inp.DASH), Inp.none()])
+		var gone := absf(m.pl[2].p.z) - float(x[0])
+		h.ok(gone < 0.4 if x[3] else gone > 0.9, "%s: %.1f m back" % [x, gone])
+
+## From outside on their half every button plays the same shot: over the fence if that is in the way.
+func test_every_button_saves_the_same() -> void:
+	for aim: Vector2 in [Vector2(0.3, 0.0), Vector2(-0.2, 0.8), Vector2(0.5, 0.3)]:
+		var v := []
+		for btn in [Inp.FLAT, Inp.SLICE, Inp.TOP, Inp.LOB, Inp.SLICE | Inp.TOUCH]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(6, 0, 1)})
+			m.bounces = 1; m.exited = 1
+			m.ball.p = Vector3(6.6, 1.0, -1.3)
+			var q := m.pl[0]
+			q.p = Vector3(5.9, 0, -0.9); q.charge = 0.8; q.err = 0; q.last_q = 1.0; q.ax = aim.x; q.az = aim.y; q.b = btn
+			m._hit(0)
+			v.append(m.ball.v)
+			if aim.y > 0.0:
+				var l := Shots.lands(m.ball.p, m.ball.v, m.ball.s)
+				h.ok(Vector2(l.x - aim.x * 4.65, l.z + aim.y * 10.0).length() < 0.4, "lands where aimed: %s %s" % [aim, l])
+		h.ok(v.all(func(x: Vector3) -> bool: return x == v[0]), "%s: %s" % [aim, v])

@@ -13,13 +13,13 @@ const HOW := [
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Stand one step beside the ball: from a bad spot even perfect timing gives a soft shot. It takes time to get going and to turn, so move early, and load only when you are there."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Too far back only makes it weaker. Flat is the hardest and jumps off the glass. E or A is the kick smash: done well it comes back to you or jumps out over the side (x3). Right at the net, tap it down under you and it flies out over the back (x4). Wide and short is a rulo into the fence. Slice is a bandeja or, charged, a vibora."],
+	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Flat is the hardest and jumps off the glass. E or A is the kick smash: done well it comes back to you or jumps out over the side (x3). Right at the net, tap it down under you and it flies out over the back (x4). Wide and short is a rulo into the fence. Slice is a bandeja or, charged, a vibora. Yellow footprints at the net: jump for their kick smash on its way home."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
-	["Defend", "Lob to win the net back: on time it dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
-	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
+	["Defend", "Lob to win the net back: a perfect one catches them flat-footed and dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
+	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. On their half any button plays it where you aim."],
 	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
 ]
-const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, vibora, rulo"], ["Green", "kick", "Kick smash: jumps high"]]
+const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, jump smash, vibora, rulo"], ["Green", "kick", "Kick smash: jumps high"]]
 const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
 
 var page := ""

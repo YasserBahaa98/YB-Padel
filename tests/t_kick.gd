@@ -263,3 +263,51 @@ func test_x4_wants_the_net() -> void:
 		h.ok((Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) > 0.0 and Shots.over_back) == (z < 2.0), "%.1f m from the net: %.2f" % [z, g[-1]])
 	print("    ", g)
 	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2] and g[4] < g[3], "%s" % [g])
+
+## Their kick smash of quality g flies home; slot 0 stands under it at the net and lets go `err` ticks off.
+static func jump(g: float, err: int, side := 0.0) -> Dictionary:
+	var m := MatchSim.new()
+	m.replays = false
+	m.ph = MatchSim.Ph.RALLY
+	m.last_team = 0; m.last_slot = 0; m.rally = 4; m.bounces = 1; m.crossed = true; m.machine = g
+	m.pl[1].on = false
+	m.ball.p = Vector3(0.4, 2.7, -3.0)
+	var o := m.pl[2]
+	o.p = Vector3(0.4, 0, -3.3); o.charge = 1.0; o.last_q = 1.0; o.ax = 0.05; o.az = MatchSim.kick_best(3.0) / T.HALF_L; o.b = Inp.TOP; o.over = true
+	m._hit(2)
+	m.machine = -1.0
+	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0}
+	for k in 500:
+		var js := m.jump_spot(0)
+		var btn := 0
+		if js[0] >= 0:
+			out.spot = true
+			out.y = js[2].y
+			if m.pl[0].st == Pl.IDLE and not out.hit: m.pl[0].p = js[1] + Vector3(side, 0, 0)
+			btn = Inp.LOB if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
+		m.step([Inp.pack(Vector2.ZERO, Vector2(0.2, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
+		for e in m.events:
+			if e.type == "hit" and e.slot == 0 and e.kind == T.K.JUMP:
+				out.hit = true
+				out.side = e.side
+			elif e.type == "exit" and out.hit: out.gone = e.kind == 2
+			elif e.type == "ball" and e.hit == Ball.FLOOR and out.hit and not out["in"]: out["in"] = Ball.inside(e.p) and e.p.z < 0.0
+			elif e.type == "point": out.won = e.team
+		m.events.clear()
+		if m.ph != MatchSim.Ph.RALLY: break
+	return out
+
+## Perfect timing leaves over the back, worse only saves the point, too far off or too high is lost.
+func test_jump_smash() -> void:
+	for g in [0.7, 0.74, 0.78, 0.82, 0.85, 0.87, 1.0]:
+		var row := []
+		for err in [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6]:
+			var r := jump(g, err)
+			row.append("%d:%s" % [err, "x4" if r.gone else ("in" if r["in"] else ("out!" if r.hit else "-"))])
+			h.ok(not r.hit or r["in"], "a touch lands in")
+			if g >= T.tune.kick_finish: h.ok(not r.hit, "the best ones are out of reach")
+			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
+			if absi(err) >= 6: h.ok(not r.hit, "far off is a miss")
+			if absi(err) in [2, 3, 4]: h.ok(not r.gone, "only perfect leaves")
+		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
+	h.ok(jump(0.78, 0, 0.35).side == -1 and jump(0.78, 0, -0.35).side == 1, "backhand and forehand")
