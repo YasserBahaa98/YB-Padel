@@ -255,6 +255,17 @@ func smash() -> void:
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].charge > 0.8)
 	_want(app.view.power > 0.5, "the power arc fills on a kick smash at the net")
 	await snap("smash_charge")
+	Opt.meter = 1
+	await _frames(1)
+	await snap("smash_charge_bar")
+	Opt.meter = 0
+	app.view.set_process(false)          # hold the picture and put the ball behind the arc
+	app.view.ball.visible = true
+	app.view.ball.global_position = app.view.fruits[0].global_position + Vector3(0.95, 0.9, 0)
+	await _frames(20)
+	_want(app.hud._fade < 0.5, "the meter is see-through over the ball")
+	await snap("smash_charge_fade")
+	app.view.set_process(true)
 	await _till(func() -> bool: return m.last_slot == 0 and m.pt == 2)
 	await snap("smash_hit")
 	await _till(func() -> bool: return m.exited == 2)
@@ -378,41 +389,11 @@ func faces(tag := "") -> void:
 	sheet.save_png("res://shots/faces%s.png" % tag)
 	print("SHOT faces")
 
-## The app icon, straight from the game. Writes assets/icon.png.
+## The app icon from its drawing, tools/icon.svg. Writes assets/icon.png.
 func icon() -> void:
-	var v := SubViewport.new()
-	v.size = Vector2i(256, 256)
-	v.transparent_bg = true
-	v.own_world_3d = true
-	v.msaa_3d = Viewport.MSAA_4X
-	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(v)
-	var we := WorldEnvironment.new()
-	we.environment = Environment.new()
-	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	we.environment.ambient_light_color = Color(0.8, 0.8, 0.95)
-	we.environment.ambient_light_energy = 0.8
-	v.add_child(we)
-	var l := DirectionalLight3D.new()
-	l.rotation_degrees = Vector3(-35, 30, 0)
-	l.light_energy = 1.5
-	v.add_child(l)
-	var c := Camera3D.new()
-	v.add_child(c)
-	c.fov = 26
-	c.look_at_from_position(Vector3(-0.1, 1.45, 3.7), Vector3(-0.1, 1.28, 0))
-	c.make_current()
-	var f := Fruit.make(0)
-	v.add_child(f)
-	for k in 60:
-		var d := Fruit.still(Vector3.ZERO, 0.0)
-		d.mood = 1
-		d.style = 1
-		d.look = Vector3(0, 1.45, 4)
-		f.drive(d, 1.0 / 60)
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	v.get_texture().get_image().save_png("res://assets/icon.png")
+	var im := Image.new()
+	im.load_svg_from_string(FileAccess.get_file_as_string("res://tools/icon.svg"))
+	im.save_png("res://assets/icon.png")
 
 func moods() -> void:
 	studio()

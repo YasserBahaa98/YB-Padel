@@ -19,6 +19,7 @@ static func line(why: int, tick: int) -> String:
 	return p[posmod(tick / 3, p.size())]
 
 var view: MatchView
+var _fade := 1.0                       # of the power meter
 var _call: Label
 var _sub: Label
 var _call_t := 0.0
@@ -342,24 +343,45 @@ func _draw_board() -> void:
 			_board.draw_circle(Vector2(54, 47), 9, UI.CORAL if fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6 else Color(UI.CORAL, 0.25))
 			_board.draw_string(UI.font(800, 80), Vector2(76, 60), "REPLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, UI.CREAM)
 
-## A thin arc beside your own player while a shot that gets harder is loading. It fills from the bottom up.
+## A thin arc beside your own player, or a bar under their feet, while a shot that gets harder is loading. See-through while the ball is behind it.
 func _draw_power() -> void:
 	var s := view.roll.seat
 	if view.power < 0.0 or s < 0 or view.fruits[s] == null or view.in_replay:
+		_fade = 1.0
 		return
 	var p: Vector3 = view.fruits[s].global_position
 	if view.cam.is_position_behind(p):
 		return
 	var feet := _to_ui(p)
 	var head := _to_ui(p + Vector3.UP * 1.6)
-	var at := feet.lerp(head, 0.5)
-	var r := clampf(feet.distance_to(head) * 0.6, 44.0, 120.0)
-	var from := deg_to_rad(48.0)
-	for l: Array in [[1.0, 9.0, Color(0.08, 0.04, 0.1, 0.5)], [view.power, 5.0, Color(UI.CREAM.lerp(UI.CORAL, view.power * view.power), 0.9)]]:
-		var to: float = from - 2.0 * from * l[0]
-		_board.draw_arc(at, r, from, to, 32, l[2], l[1], true)
-		for end: float in [from, to]:
-			_board.draw_circle(at + Vector2.from_angle(end) * r, l[1] * 0.5, l[2])
+	var line := PackedVector2Array()        # the whole meter, from empty to full
+	if Opt.meter == 1:
+		for i in 9:
+			line.append(feet + Vector2(-36.0 + 9.0 * i, 17))
+	else:
+		var r := clampf(feet.distance_to(head) * 0.6, 44.0, 120.0)
+		for i in 33:
+			line.append(feet.lerp(head, 0.5) + Vector2.from_angle(deg_to_rad(48.0 - 3.0 * i)) * r)
+	var behind := false
+	if view.ball.visible and not view.cam.is_position_behind(view.ball.global_position):
+		var at := _to_ui(view.ball.global_position)
+		for i in line.size() - 1:
+			behind = behind or Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1]).distance_to(at) < 22.0
+	_fade = move_toward(_fade, 0.25 if behind else 1.0, get_process_delta_time() * 8.0)
+	_stroke(line, 9.0, Color(0.08, 0.04, 0.1, 0.5 * _fade))
+	var full := view.power * (line.size() - 1)
+	var part := line.slice(0, int(full) + 1)
+	if int(full) < line.size() - 1:
+		part.append(line[int(full)].lerp(line[int(full) + 1], full - int(full)))
+	_stroke(part, 5.0, Color(UI.CREAM.lerp(UI.CORAL, view.power * view.power), 0.9 * _fade))
+
+## A line with round ends.
+func _stroke(line: PackedVector2Array, width: float, col: Color) -> void:
+	if line.size() < 2:
+		return
+	_board.draw_polyline(line, col, width, true)
+	for end: Vector2 in [line[0], line[line.size() - 1]]:
+		_board.draw_circle(end, width * 0.5, col)
 
 func _draw_score() -> void:
 	var m := view.roll.sim

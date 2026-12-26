@@ -532,6 +532,7 @@ func _settings() -> void:
 	v.add_child(UI.pick("Camera looks up at lobs", ["Off", "On"], int(Opt.tilt), func(i: int) -> void: _opt("tilt", i == 1)))
 	v.add_child(UI.pick("Faces", Opt.FACES, Opt.face, func(i: int) -> void: _opt("face", i)))
 	v.add_child(UI.pick("Timing ring", ["Off (show-off)", "On"], int(Opt.ring), func(i: int) -> void: _opt("ring", i == 1)))
+	v.add_child(UI.pick("Power meter", ["Arc beside you", "Bar under you"], Opt.meter, func(i: int) -> void: _opt("meter", i)))
 	v.add_child(UI.slider("Screen shake", Opt.shake, func(x: float) -> void: _opt("shake", x)))
 	v.add_child(UI.slider("Master volume", Opt.master, func(x: float) -> void: _opt("master", x)))
 	v.add_child(UI.slider("Music", Opt.music, func(x: float) -> void: _opt("music", x)))

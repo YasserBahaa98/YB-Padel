@@ -44,11 +44,13 @@ func _surf(normal: Vector3, e: float, mu: float) -> void:
 static func _soak(into: float) -> float:
 	return 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(into))
 
-## Every glass costs pace, the second one in the same flight a lot more.
+## Every glass costs pace, the second one in the same flight a lot more. That extra goes by how fast the ball is, not by how straight it meets
+## the second wall: side then back and back then side cost the same.
 func _glass(into: float) -> void:
+	var pace := v.length()
 	v *= _soak(into)
 	if tired:
-		var left := 1.0 - T.GLASS_TWICE[2] * smoothstep(T.GLASS_TWICE[0], T.GLASS_TWICE[1], absf(into))
+		var left := 1.0 - T.GLASS_TWICE[2] * smoothstep(T.GLASS_TWICE[0], T.GLASS_TWICE[1], pace)
 		v *= left
 		s *= left
 	tired = true

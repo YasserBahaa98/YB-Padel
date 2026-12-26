@@ -27,7 +27,7 @@ const MAGNUS := 0.021
 const E_FLOOR := 0.77
 const E_GLASS := 0.73
 const GLASS_SOAK := [11.0, 17.0, 0.35]      # hit faster than this (m/s) the glass, back or side, swallows up to this share: a kick smash comes home, not over the house
-const GLASS_TWICE := [4.0, 13.0, 0.55]     # the same for the second glass in one flight, side and back, on top of that: out of the corner a ball is tired
+const GLASS_TWICE := [3.0, 8.0, 0.35]     # the same for the second glass in one flight, side and back, on top of that: out of the corner a ball is tired
 const E_MESH := 0.42
 const MU_FLOOR := 0.24
 const MU_GLASS := 0.16
@@ -99,7 +99,7 @@ const SHOT := {
 	K.SMASH:    [21.0, 38.0,   0.0,  0.0, 0.12, 2.6, 9.4, 0.10, 1.0],
 	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.3, 0.56, 1.0],
 	K.BANDEJA:  [13.5, 17.0,  -5.0,  2.0, 0.35, 4.5, 9.0, 0.0, 0.35],
-	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4, -0.2, 0.75],
+	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
 	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 2.4, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one is an x4
