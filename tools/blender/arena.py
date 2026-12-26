@@ -25,79 +25,82 @@ def ell(M, m, c, r, nu=14, nv=9, col=None):
 def wall_h(z): return 4.0 if abs(z) > 8 else 3.0
 
 # ================================================================ court
-reset()
-steel, paint = mat("steel", (0.07, 0.08, 0.10), 0.35, 0.6), mat("frame", (0.10, 0.12, 0.16), 0.4, 0.3)
-glass, mesh, netm = mat("glass", (0.8, 0.95, 1.0), 0.05), mat("mesh", (0.2, 0.2, 0.22), 0.5, 0.5), mat("net", (0.1, 0.1, 0.1), 0.8)
-tape, pad, lamp = mat("tape", (0.95, 0.95, 0.95), 0.7), mat("pad", (0.95, 0.55, 0.12), 0.6), mat("lamp", (1.0, 0.95, 0.85), 0.3, 0, 1)
-C0 = Mesh("Frame")
-Gl, Fe0, Ne = Mesh("Glass"), Mesh("Fence"), Mesh("Net")
-BK = {1: (Mesh("BackS"), Mesh("BackFenceS")), -1: (Mesh("BackN"), Mesh("BackFenceN"))}   # hidden for the camera behind them
-P = 0.09
-for s in (1, -1):
-    C, Fe = BK[s]
-    for i in range(6):                           # back wall posts
-        x = -5 + i * 2
-        bx(C, steel, (x + (0.045 if i == 5 else -0.045 if i == 0 else 0), 2.0, s * 10.06), (P, 4.0, P), 0.012)
-    for y in (3.0, 4.0):
-        bx(C, steel, (0, y, s * 10.06), (10.2, 0.06, 0.06), 0.01)
-    bx(C, steel, (0, 0.04, s * 10.06), (10.2, 0.08, 0.07), 0.01)
-    for i in range(5):
-        a, b = -5 + i * 2 + 0.05, -5 + i * 2 + 1.95
-        quad(Gl, glass, (a, 0.08, s * 10.0), (b, 0.08, s * 10.0), (b, 2.97, s * 10.0), (a, 2.97, s * 10.0), [(0, 0), (1, 0), (1, 1), (0, 1)])
-        quad(Fe, mesh, (a, 3.03, s * 10.02), (b, 3.03, s * 10.02), (b, 3.97, s * 10.02), (a, 3.97, s * 10.02), [(a, 0), (b, 0), (b, 0.94), (a, 0.94)])
-        for x in (a + 0.10, b - 0.10):           # glass clamps
-            for y in (0.7, 2.3):
-                bx(C, tape, (x - (0.10 if x < (a + b) / 2 else -0.10), y, s * 9.985), (0.10, 0.10, 0.03), 0.01)
-    C, Fe = C0, Fe0
+def court(name, HW):                             # HW: half the width, 5 m or 3 m for singles
+    reset()
+    steel, paint = mat("steel", (0.07, 0.08, 0.10), 0.35, 0.6), mat("frame", (0.10, 0.12, 0.16), 0.4, 0.3)
+    glass, mesh, netm = mat("glass", (0.8, 0.95, 1.0), 0.05), mat("mesh", (0.2, 0.2, 0.22), 0.5, 0.5), mat("net", (0.1, 0.1, 0.1), 0.8)
+    tape, pad, lamp = mat("tape", (0.95, 0.95, 0.95), 0.7), mat("pad", (0.95, 0.55, 0.12), 0.6), mat("lamp", (1.0, 0.95, 0.85), 0.3, 0, 1)
+    C0 = Mesh("Frame")
+    Gl, Fe0, Ne = Mesh("Glass"), Mesh("Fence"), Mesh("Net")
+    BK = {1: (Mesh("BackS"), Mesh("BackFenceS")), -1: (Mesh("BackN"), Mesh("BackFenceN"))}   # hidden for the camera behind them
+    P = 0.09
+    for s in (1, -1):
+        C, Fe = BK[s]
+        for i in range(HW + 1):                           # back wall posts
+            x = -HW + i * 2
+            bx(C, steel, (x + (0.045 if i == HW else -0.045 if i == 0 else 0), 2.0, s * 10.06), (P, 4.0, P), 0.012)
+        for y in (3.0, 4.0):
+            bx(C, steel, (0, y, s * 10.06), (HW * 2 + 0.2, 0.06, 0.06), 0.01)
+        bx(C, steel, (0, 0.04, s * 10.06), (HW * 2 + 0.2, 0.08, 0.07), 0.01)
+        for i in range(HW):
+            a, b = -HW + i * 2 + 0.05, -HW + i * 2 + 1.95
+            quad(Gl, glass, (a, 0.08, s * 10.0), (b, 0.08, s * 10.0), (b, 2.97, s * 10.0), (a, 2.97, s * 10.0), [(0, 0), (1, 0), (1, 1), (0, 1)])
+            quad(Fe, mesh, (a, 3.03, s * 10.02), (b, 3.03, s * 10.02), (b, 3.97, s * 10.02), (a, 3.97, s * 10.02), [(a, 0), (b, 0), (b, 0.94), (a, 0.94)])
+            for x in (a + 0.10, b - 0.10):           # glass clamps
+                for y in (0.7, 2.3):
+                    bx(C, tape, (x - (0.10 if x < (a + b) / 2 else -0.10), y, s * 9.985), (0.10, 0.10, 0.03), 0.01)
+        C, Fe = C0, Fe0
+        for sx in (1, -1):
+            X = sx * (HW + 0.06)
+            for z in (2.0, 4.0, 6.0, 8.0):
+                bx(C, steel, (X, (4.0 if z >= 8 else 3.0) / 2, s * z), (P, 4.0 if z >= 8 else 3.0, P), 0.012)
+            bx(C, steel, (X, 4.0, s * 9.0), (0.06, 0.06, 2.1), 0.01)
+            bx(C, steel, (X, 3.0, s * 9.0), (0.06, 0.06, 2.0), 0.01)
+            bx(C, steel, (X, 3.0, s * 5.0), (0.06, 0.06, 6.0), 0.01)
+            bx(C, steel, (X, 2.0, s * 7.0), (0.06, 0.06, 2.0), 0.01)
+            bx(C, steel, (X, 0.04, s * 6.0), (0.07, 0.08, 8.1), 0.01)
+            bx(C, steel, (X, 1.0, s * 4.0), (0.05, 0.05, 4.0), 0.01)
+            for z0, z1, h in ((8.05, 9.95, 2.97), (6.05, 7.95, 1.97)):
+                quad(Gl, glass, (sx * HW, 0.08, s * z0), (sx * HW, 0.08, s * z1), (sx * HW, h, s * z1), (sx * HW, h, s * z0), [(0, 0), (1, 0), (1, 1), (0, 1)])
+            for z0, z1, y0, y1 in ((8.05, 9.95, 3.03, 3.97), (6.05, 7.95, 2.03, 2.97), (4.05, 5.95, 0.08, 2.97), (2.05, 3.95, 0.08, 2.97)):
+                quad(Fe, mesh, (sx * (HW + 0.02), y0, s * z0), (sx * (HW + 0.02), y0, s * z1), (sx * (HW + 0.02), y1, s * z1), (sx * (HW + 0.02), y1, s * z0), [(z0, y0), (z1, y0), (z1, y1), (z0, y1)])
+            # door jamb pads
+            bx(C, pad, (X, 0.95, s * 1.96), (0.13, 1.9, 0.05), 0.02)
+            # floodlights
+            px, pz = sx * (HW + 0.9), s * 6.0
+            tb(C, steel, [(px, 0, pz), (px, 3, pz), (px, 6.2, pz), (px - sx * 0.25, 6.75, pz), (px - sx * 0.9, 6.9, pz)], 0.055, 10)
+            for dz in (-0.42, 0.42):
+                bx(C, paint, (px - sx * 1.0, 6.86, pz + dz), (0.50, 0.10, 0.70), 0.03)
+                bx(C, lamp, (px - sx * 1.0, 6.80, pz + dz), (0.42, 0.03, 0.62))
+    # net
     for sx in (1, -1):
-        X = sx * 5.06
-        for z in (2.0, 4.0, 6.0, 8.0):
-            bx(C, steel, (X, (4.0 if z >= 8 else 3.0) / 2, s * z), (P, 4.0 if z >= 8 else 3.0, P), 0.012)
-        bx(C, steel, (X, 4.0, s * 9.0), (0.06, 0.06, 2.1), 0.01)
-        bx(C, steel, (X, 3.0, s * 9.0), (0.06, 0.06, 2.0), 0.01)
-        bx(C, steel, (X, 3.0, s * 5.0), (0.06, 0.06, 6.0), 0.01)
-        bx(C, steel, (X, 2.0, s * 7.0), (0.06, 0.06, 2.0), 0.01)
-        bx(C, steel, (X, 0.04, s * 6.0), (0.07, 0.08, 8.1), 0.01)
-        bx(C, steel, (X, 1.0, s * 4.0), (0.05, 0.05, 4.0), 0.01)
-        for z0, z1, h in ((8.05, 9.95, 2.97), (6.05, 7.95, 1.97)):
-            quad(Gl, glass, (sx * 5, 0.08, s * z0), (sx * 5, 0.08, s * z1), (sx * 5, h, s * z1), (sx * 5, h, s * z0), [(0, 0), (1, 0), (1, 1), (0, 1)])
-        for z0, z1, y0, y1 in ((8.05, 9.95, 3.03, 3.97), (6.05, 7.95, 2.03, 2.97), (4.05, 5.95, 0.08, 2.97), (2.05, 3.95, 0.08, 2.97)):
-            quad(Fe, mesh, (sx * 5.02, y0, s * z0), (sx * 5.02, y0, s * z1), (sx * 5.02, y1, s * z1), (sx * 5.02, y1, s * z0), [(z0, y0), (z1, y0), (z1, y1), (z0, y1)])
-        # door jamb pads
-        bx(C, pad, (X, 0.95, s * 1.96), (0.13, 1.9, 0.05), 0.02)
-        # floodlights
-        px, pz = sx * 5.9, s * 6.0
-        tb(C, steel, [(px, 0, pz), (px, 3, pz), (px, 6.2, pz), (px - sx * 0.25, 6.75, pz), (px - sx * 0.9, 6.9, pz)], 0.055, 10)
-        for dz in (-0.42, 0.42):
-            bx(C, paint, (px - sx * 1.0, 6.86, pz + dz), (0.50, 0.10, 0.70), 0.03)
-            bx(C, lamp, (px - sx * 1.0, 6.80, pz + dz), (0.42, 0.03, 0.62))
-# net
-for sx in (1, -1):
-    tb(C, steel, [(sx * 5.0, 0, 0), (sx * 5.0, 0.98, 0)], 0.045, 14)
-    ell(C, pad, (sx * 5.0, 1.0, 0), (0.055, 0.045, 0.055))
-N = 24
-hy = lambda x: 0.88 + 0.04 * (abs(x) / 5) ** 2
-vs, uv, fs = [], [], []
-for i in range(N + 1):
-    x = -4.96 + 9.92 * i / N
-    for k in range(5):
-        y = 0.02 + (hy(x) - 0.03) * k / 4
-        vs.append(G(x, y, 0.0)); uv.append((x, y))
-for i in range(N):
-    for k in range(4):
-        a = i * 5 + k
-        fs.append((a, a + 5, a + 6, a + 1))
-Ne.add(vs, fs, netm, uv, smooth=False)
-for i in range(N):
-    x0, x1 = -4.96 + 9.92 * i / N, -4.96 + 9.92 * (i + 1) / N
-    for z in (0.012, -0.012):
-        q = [(x0, hy(x0) - 0.055, z), (x1, hy(x1) - 0.055, z), (x1, hy(x1), z), (x0, hy(x0), z)]
-        quad(Ne, tape, *(q if z > 0 else reversed(q)), [(0, 0)] * 4)
-    quad(Ne, tape, (x0, hy(x0), 0.012), (x1, hy(x1), 0.012), (x1, hy(x1), -0.012), (x0, hy(x0), -0.012), [(0, 0)] * 4)
-bx(Ne, tape, (0, 0.44, 0), (0.05, 0.86, 0.02))
-for m in (C0, Gl, Fe0, Ne, *BK[1], *BK[-1]):
-    m.build()
-export("court")
+        tb(C, steel, [(sx * HW, 0, 0), (sx * HW, 0.98, 0)], 0.045, 14)
+        ell(C, pad, (sx * HW, 1.0, 0), (0.055, 0.045, 0.055))
+    N = 24
+    hy = lambda x: 0.88 + 0.04 * (abs(x) / HW) ** 2
+    vs, uv, fs = [], [], []
+    for i in range(N + 1):
+        x = -(HW - 0.04) + (HW * 2 - 0.08) * i / N
+        for k in range(5):
+            y = 0.02 + (hy(x) - 0.03) * k / 4
+            vs.append(G(x, y, 0.0)); uv.append((x, y))
+    for i in range(N):
+        for k in range(4):
+            a = i * 5 + k
+            fs.append((a, a + 5, a + 6, a + 1))
+    Ne.add(vs, fs, netm, uv, smooth=False)
+    for i in range(N):
+        x0, x1 = -(HW - 0.04) + (HW * 2 - 0.08) * i / N, -(HW - 0.04) + (HW * 2 - 0.08) * (i + 1) / N
+        for z in (0.012, -0.012):
+            q = [(x0, hy(x0) - 0.055, z), (x1, hy(x1) - 0.055, z), (x1, hy(x1), z), (x0, hy(x0), z)]
+            quad(Ne, tape, *(q if z > 0 else reversed(q)), [(0, 0)] * 4)
+        quad(Ne, tape, (x0, hy(x0), 0.012), (x1, hy(x1), 0.012), (x1, hy(x1), -0.012), (x0, hy(x0), -0.012), [(0, 0)] * 4)
+    bx(Ne, tape, (0, 0.44, 0), (0.05, 0.86, 0.02))
+    for m in (C0, Gl, Fe0, Ne, *BK[1], *BK[-1]):
+        m.build()
+    export(name)
+court("court", 5)
+court("court_single", 3)
 
 # ================================================================ venue
 reset()

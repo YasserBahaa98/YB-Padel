@@ -27,6 +27,9 @@ var _pyr: ShaderMaterial
 var _noise: NoiseTexture2D
 var _probe: ReflectionProbe
 var _turf: ShaderMaterial
+var _floor := MeshInstance3D.new()
+var _courts: Array[Node3D] = []        # the 10 m one and the 6 m singles one
+var _narrow := false
 ## Carpet colours in Opt.COURTS order. Only the first court has sand on it.
 const TURF := [[Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.03, 0.33, 0.21), Color(0.05, 0.40, 0.26)],
 	[Color(0.25, 0.13, 0.49), Color(0.31, 0.18, 0.57)], [Color(0.13, 0.14, 0.18), Color(0.18, 0.19, 0.24)]]
@@ -151,14 +154,12 @@ func _swap(n: Node, map: Dictionary) -> void:
 				mi.set_surface_override_material(s, Looks.solid(b.albedo_color, b.roughness, b.metallic, 0.10, b.emission_energy_multiplier if b.emission_enabled else 0.0))
 
 func _court() -> void:
-	var floor_ := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(10.1, 20.1)
-	floor_.mesh = pm
-	floor_.position.y = 0.0
+	_floor.mesh = pm
 	_turf = _mat("turf", {"rim_amt": 0.0, "noise_tex": _noise})
-	floor_.material_override = _turf
-	add_child(floor_)
+	_floor.material_override = _turf
+	add_child(_floor)
 	var deck := MeshInstance3D.new()
 	var dm := PlaneMesh.new()
 	dm.size = Vector2(48, 52)
@@ -166,18 +167,21 @@ func _court() -> void:
 	deck.position.y = -0.02
 	deck.material_override = _mat("deck", {"noise_tex": _noise})
 	add_child(deck)
-	var c: Node3D = load("res://assets/models/court.glb").instantiate()
-	add_child(c)
 	var gl := _mat("glass")
 	var fe := _mat("fence")
 	var ne := _mat("fence", {"diamond": true, "pitch": 0.042, "wire": 0.0021, "far": 0.36, "color": Color(0.05, 0.05, 0.06)})
 	_hit_mats = [gl, fe, ne]
-	_swap(c, {"glass": gl, "mesh": fe, "net": ne, "lamp": Looks.solid(Color(1, 0.95, 0.85), 0.3, 0, 0, 5.0)})
-	for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Back"):
-			_backs[mi] = 1 if mi.name.ends_with("S") else -1
-		if mi.name.begins_with("Glass") or mi.name.contains("Fence"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for file: String in ["court", "court_single"]:
+		var c: Node3D = load("res://assets/models/%s.glb" % file).instantiate()
+		add_child(c)
+		_courts.append(c)
+		c.visible = file == "court"
+		_swap(c, {"glass": gl, "mesh": fe, "net": ne, "lamp": Looks.solid(Color(1, 0.95, 0.85), 0.3, 0, 0, 5.0)})
+		for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
+			if mi.name.begins_with("Back"):
+				_backs[mi] = 1 if mi.name.ends_with("S") else -1
+			if mi.name.begins_with("Glass") or mi.name.contains("Fence"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_probe = ReflectionProbe.new()
 	_probe.size = Vector3(40, 14, 48)
 	_probe.position = Vector3(0, 5, 0)
@@ -188,6 +192,20 @@ func _court() -> void:
 	add_child(_probe)
 
 var _backs := {}
+
+## Swap the full court for the 6 m wide singles court, or back.
+func set_court(narrow: bool) -> void:
+	if narrow == _narrow:
+		return
+	_narrow = narrow
+	var w: float = T.WIDTHS[int(narrow)]
+	for i in 2:
+		_courts[i].visible = i == int(narrow)
+	(_floor.mesh as PlaneMesh).size.x = w * 2.0 + 0.1
+	_turf.set_shader_parameter("half_w", w)
+	for l in floods:
+		l.position.x = signf(l.position.x) * (w - 0.05)
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 
 ## Hide the back-wall frame the camera looks through: side 1 (+z), -1, or 0 to show both.
 ## 0 also means menu or replay, the only times the background may blur.

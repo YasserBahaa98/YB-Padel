@@ -5,7 +5,7 @@ static var hit_net_y := 0.0     # net clearance of the last solve, for tests
 
 ## Flies from p for tf seconds. Returns [end position, lowest obstacle clearance].
 static func _fly(p: Vector3, v: Vector3, s: Vector3, tf: float) -> Array:
-	var from_out := absf(p.x) > T.HALF_W         # only a save has to climb over the fence; from inside a wide ball just hits it
+	var from_out := absf(p.x) > T.half_w         # only a save has to climb over the fence; from inside a wide ball just hits it
 	var cnt := maxi(6, ceili(tf * 60.0))
 	var h := tf / cnt
 	var clear := 99.0
@@ -15,9 +15,9 @@ static func _fly(p: Vector3, v: Vector3, s: Vector3, tf: float) -> Array:
 		var q := p + v * h + a * (0.5 * h * h)
 		if (p.z > 0.0) != (q.z > 0.0):
 			var y := lerpf(p.y, q.y, p.z / (p.z - q.z))
-			if absf(q.x) < T.HALF_W + 0.35:      # the post counts too
+			if absf(q.x) < T.half_w + 0.35:      # the post counts too
 				clear = minf(clear, y - Ball.net_h(q.x))
-		if from_out and (absf(p.x) < T.HALF_W) != (absf(q.x) < T.HALF_W) and absf(q.z) > T.DOOR and absf(q.z) < T.HALF_L and i < cnt - 1:
+		if from_out and (absf(p.x) < T.half_w) != (absf(q.x) < T.half_w) and absf(q.z) > T.DOOR and absf(q.z) < T.HALF_L and i < cnt - 1:
 			clear = minf(clear, minf(p.y, q.y) - Ball.wall_h(q.z) - 0.15)
 		v += a * h
 		p = q

@@ -190,6 +190,32 @@ func menu() -> void:
 	await _frames(40)
 	await snap("menu_join")
 
+## The 6 m singles court: ready to serve, in a rally, from every camera.
+func single() -> void:
+	for i in MatchView.VIEWS.size():
+		for c in get_children():
+			c.free()
+		_game()
+		Opt.view = i
+		Net.solo(true, true)
+		Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
+		Net.start_match()
+		await _frames(100)
+		if i == 0:
+			await snap("single_serve")
+		await _till(func() -> bool: return Net.roll.sim.rally >= 3)
+		await _frames(20)
+		await snap("single_view%d" % i)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(9.5, 8.5, 13.5)
+	cam.look_at(Vector3(0, 0.5, 0))
+	cam.make_current()
+	app.arena.hide_back(0)
+	await _frames(20)
+	await snap("single_above")
+	Net.leave()
+
 func lobby() -> void:
 	_game()
 	Net.mode = "client"
@@ -1444,7 +1470,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	var aim := Vector2(0, 0.6)
 	if l.has("zone"):
 		var z: Vector3 = l.zone[mini(t.n, 1)]
-		aim = Vector2(z.x / (T.HALF_W * 0.93), 0.7)
+		aim = Vector2(z.x / (T.half_w * 0.93), 0.7)
 	if l.get("bot", false):
 		return Bot.think(m, 0, 1.0)
 	var btn: int = {"flat": Inp.FLAT, "top": Inp.TOP, "slice": Inp.SLICE, "lob": Inp.LOB}[l.key]

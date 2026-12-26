@@ -25,12 +25,12 @@ const LESSONS := [
 	{"t": "THE LOB", "s": "Stuck at the back while they own the net? Hold {lob}. Loaded and on time it dives behind them and jumps up at the glass, and the net is yours. A late one hangs there and begs to be smashed.", "feed": DEEP, "kind": [T.K.LOB], "key": "lob", "good": true, "n": 1},
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
-	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
+	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
-	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
+	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora that skids low and off sideways.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "DROP SHOT", "s": "Hold {touch} together with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
 	{"t": "CHIQUITA", "s": "{touch} with {top}: slow and low, at the feet of the net players. Hit it well and whoever takes it in the air has to lift it. That is your chance.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
 	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage, on one side and then the other. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence.",
@@ -226,7 +226,7 @@ func _process(_dt: float) -> void:
 		"home":
 			_hold()
 			var q := m.pl[0]
-			if since > 100 or absf(q.p.x) > T.HALF_W and since > 20:
+			if since > 100 or absf(q.p.x) > T.half_w and since > 20:
 				_put(0, _home())
 			if q.p.distance_to(_home()) < 0.35 and since > 30:
 				if l.has("feed"):

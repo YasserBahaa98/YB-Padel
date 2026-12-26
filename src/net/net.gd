@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 11
+const VERSION := 12
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -22,7 +22,7 @@ var seats := [0, -1, -1, -1]      # slot -> player id, -1 = bot
 var queue: Array = []             # spectating ids
 var hands: Array = []             # spectators who asked for a seat, first come first
 var swaps := {}                   # slot -> spectator who takes it before the next serve
-var cfg := {"duel": false, "games": 3, "sets": 1}
+var cfg := {"duel": false, "narrow": false, "games": 3, "sets": 1}
 var roll: Roll
 var gen := 0
 var status := ""
@@ -68,10 +68,11 @@ func can_online() -> bool:
 
 # ------------------------------------------------------------------ entering / leaving
 
-func solo(duel := false) -> void:
+func solo(duel := false, narrow := false) -> void:
 	leave()
 	mode = "solo"
 	cfg.duel = duel
+	cfg.narrow = narrow
 	players = {0: _me_entry()}
 	_reset_seats()
 	changed.emit()
@@ -80,6 +81,7 @@ func host() -> void:
 	leave()
 	mode = "host"
 	cfg.duel = false
+	cfg.narrow = false
 	code = ""
 	for i in 4:
 		code += LETTERS[randi() % LETTERS.length()]
@@ -418,7 +420,7 @@ func _msg(id: int, d: Dictionary) -> void:
 				swaps = {}
 				for k in d.swaps:
 					swaps[int(k)] = int(d.swaps[k])
-				cfg = {"duel": bool(d.cfg.duel), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
+				cfg = {"duel": bool(d.cfg.duel), "narrow": bool(d.cfg.narrow), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
 				my_id = int(d.get("you", my_id))      # the host's word: a re-made socket may carry another number
 				if roll:
 					roll.me = my_id
@@ -629,7 +631,7 @@ func start_match() -> void:
 
 func _make_roll() -> void:
 	T.tune = T.defaults()          # what the shot lab changed stays in the lab: everybody plays by the same numbers
-	var m := MatchSim.new(cfg.duel, cfg.games, cfg.sets)
+	var m := MatchSim.new(cfg.duel, cfg.games, cfg.sets, cfg.narrow)
 	m.traj = gen * 97
 	roll = Roll.new(m, mode != "client", seats.find(my_id), seats.map(func(x: int) -> bool: return x == -1))
 	roll.gen = gen

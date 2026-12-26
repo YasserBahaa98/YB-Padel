@@ -41,6 +41,7 @@ var pl: Array[Pl] = [Pl.new(), Pl.new(), Pl.new(), Pl.new()]
 var games_to := T.GAMES_DEFAULT
 var sets_to := 1
 var duel := false                 # 1v1
+var narrow := false               # 1v1 on the 6 m wide singles court
 var replays := true
 
 var events: Array[Dictionary] = []   # cleared by the caller
@@ -51,8 +52,10 @@ var _path_t0 := 0
 var _tmp := Ball.new()
 var machine := -1.0               # the shot lab asks for a kick smash or lob of exactly this quality
 
-func _init(duel_ := false, games_ := T.GAMES_DEFAULT, sets_ := 1) -> void:
+func _init(duel_ := false, games_ := T.GAMES_DEFAULT, sets_ := 1, narrow_ := false) -> void:
 	duel = duel_
+	narrow = narrow_ and duel_
+	T.half_w = T.WIDTHS[int(narrow)]
 	games_to = games_
 	sets_to = sets_
 	ball.wild = true
@@ -99,7 +102,7 @@ const SIZE := 48 + Pl.SIZE * 4
 func save() -> PackedFloat64Array:
 	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
 		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
-		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel), games_to, sets_to, float(replays),
+		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel) + float(narrow), games_to, sets_to, float(replays),
 		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), 0, 0])
 	for q in pl:
 		q.save(a)
@@ -112,11 +115,12 @@ func load(a: PackedFloat64Array) -> void:
 	faults = int(a[14]); gold_side = int(a[15]); last_team = int(a[16]); last_slot = int(a[17]); last_kind = int(a[18])
 	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
 	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
-	traj = int(a[30]); duel = a[31] > 0.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
+	traj = int(a[30]); duel = a[31] > 0.5; narrow = a[31] > 1.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
 	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5
 	for i in 4:
 		pl[i].load(a, 48 + i * Pl.SIZE)
 	_path_traj = -1
+	T.half_w = T.WIDTHS[int(narrow)]
 
 # ------------------------------------------------------------------ main step
 
@@ -165,7 +169,7 @@ func spot(i: int) -> Vector3:
 			return Vector3(sx * 1.6, 0, z * 7.5)
 		return Vector3(-sx * 2.4, 0, z * 2.6)
 	if i == receiver():
-		return Vector3(-sx * 2.9, 0, z * 8.2)
+		return Vector3(-sx * minf(2.9, T.half_w - 1.2), 0, z * 8.2)
 	return Vector3(sx * 2.4, 0, z * 7.2)
 
 func _spots(snap: bool) -> void:
@@ -327,7 +331,7 @@ func _judge(e: int) -> void:
 			traj += 1
 		Ball.EXIT:
 			if on_r and bounces >= 1 and exited == 0:
-				exited = 1 if absf(ball.p.x) >= T.HALF_W else 2
+				exited = 1 if absf(ball.p.x) >= T.half_w else 2
 				var smash := last_kind in [T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BAJADA, T.K.VIBORA]
 				if smash and last_slot >= 0:
 					pl[last_slot].outs += 1
@@ -465,7 +469,7 @@ func _player(i: int, inp: int) -> void:
 				q.t = 3
 
 	# --- movement
-	var maxs := T.SPEED_1V1 if duel else T.SPEED
+	var maxs := T.SPEED_1V1 if duel and not narrow else T.SPEED
 	var hurry := 1.0
 	if exited == 1 and ph == Ph.RALLY and tm != last_team:
 		hurry = T.ADRENALINE
@@ -473,7 +477,7 @@ func _player(i: int, inp: int) -> void:
 	if q.split > 0:
 		maxs *= T.SPLIT_BOOST
 	var back := 1.0
-	if ph == Ph.RALLY and tm != last_team and bounces == 0 and mv.y * z > 0.0 and absf(q.p.x) < T.HALF_W:
+	if ph == Ph.RALLY and tm != last_team and bounces == 0 and mv.y * z > 0.0 and absf(q.p.x) < T.half_w:
 		back = lerpf(1.0, T.BACKPEDAL, mv.y * z / maxf(mv.length(), 0.01))
 	maxs *= back
 	if q.st == Pl.CHARGE:
@@ -516,11 +520,11 @@ func _collide(q: Pl, z: float, serving: bool) -> void:
 	var n := q.p + q.v * T.DT
 	if serving:
 		var sx := serve_x()
-		n.x = sx * clampf(n.x * sx, 0.45, 4.4)
+		n.x = sx * clampf(n.x * sx, 0.45, T.half_w - 0.6)
 		q.p = n
 		return
-	var wall := T.HALF_W - T.P_RADIUS
-	var out := T.HALF_W + T.P_RADIUS
+	var wall := T.half_w - T.P_RADIUS
+	var out := T.half_w + T.P_RADIUS
 	var back := T.HALF_L + T.P_RADIUS
 	var ax := absf(o.x)
 	var sgn := signf(o.x)
@@ -563,8 +567,8 @@ func _separate() -> void:
 				if srv != t * 2 + 1: b.p = _nudge(b.p, b.p + push, zs(t))
 
 func _nudge(o: Vector3, n: Vector3, z: float) -> Vector3:
-	if absf(o.x) < T.HALF_W:
-		return Vector3(clampf(n.x, -T.HALF_W + T.P_RADIUS, T.HALF_W - T.P_RADIUS), 0, z * clampf(n.z * z, 0.45, 9.55))
+	if absf(o.x) < T.half_w:
+		return Vector3(clampf(n.x, -T.half_w + T.P_RADIUS, T.half_w - T.P_RADIUS), 0, z * clampf(n.z * z, 0.45, 9.55))
 	return o
 
 ## Where to stand to meet a ball at b with the current swing side.
@@ -674,7 +678,7 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 	var c := q.charge
 	if serving:
 		return T.K.SERVE
-	if absf(q.p.x) > T.HALF_W:
+	if absf(q.p.x) > T.half_w:
 		return T.K.SAVE
 	if q.over:
 		if q.b & Inp.LOB:
@@ -700,20 +704,20 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 
 ## From outside, is the straight way from a to b through the open doorway?
 static func door_open(a: Vector3, b: Vector3) -> bool:
-	var w := signf(a.x) * T.HALF_W
-	return absf(a.x) > T.HALF_W and absf(b.x) < T.HALF_W and absf(lerpf(a.z, b.z, (w - a.x) / (b.x - a.x))) < T.DOOR - 0.15
+	var w := signf(a.x) * T.half_w
+	return absf(a.x) > T.half_w and absf(b.x) < T.half_w and absf(lerpf(a.z, b.z, (w - a.x) / (b.x - a.x))) < T.DOOR - 0.15
 
 ## Someone standing outside on their half may drive the ball straight into the net: it drops dead on their side.
 ## p is where the player stands, with a clear way from there; for the ball itself see _hit.
 static func net_kill(p: Vector3, z: float, aim: Vector2) -> bool:
-	return p.z * z < 0.0 and aim.y <= T.NET_AIM and door_open(p, Vector3(aim.x * T.HALF_W * 0.93, 0, 0))
+	return p.z * z < 0.0 and aim.y <= T.NET_AIM and door_open(p, Vector3(aim.x * T.half_w * 0.93, 0, 0))
 
 ## How deep a rulo bounces, or 0 if this is none: only an aim whose line meets the side fence counts. If it meets the side glass, it is a normal kick smash.
 static func rulo_depth(b: Vector3, z: float, aim: Vector2) -> float:
-	var dx := T.RULO_X - b.x * signf(aim.x)
+	var dx := T.half_w - T.RULO_IN - b.x * signf(aim.x)
 	if absf(aim.x) < T.RULO_AIM or dx < 0.5:
 		return 0.0
-	var side := (T.HALF_W - T.RULO_X) / dx
+	var side := T.RULO_IN / dx
 	var most := (5.6 - side * b.z * z) / (1.0 + side)
 	var d := maxf(aim.y * T.HALF_L, 2.4)
 	return d if d <= most else 0.0
@@ -779,7 +783,7 @@ func _hit(i: int) -> void:
 		weak = maxf(late * (1.0 - 0.6 * c), far * 0.8)
 
 	# target
-	var tx := q.ax * T.HALF_W * 0.93 * (1.0 - 0.4 * far)
+	var tx := q.ax * T.half_w * 0.93 * (1.0 - 0.4 * far)
 	var dep := clampf(q.az * T.HALF_L, d[5], d[6])
 	var short := maxf(maxf(weak, heat), far * 0.8)
 	var clean := clampf(1.0 - 1.2 * late - far, 0.0, 1.0) * (0.75 + 0.25 * c)      # how good a lob
@@ -792,7 +796,7 @@ func _hit(i: int) -> void:
 		dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
 	if serving:
 		var bx := -serve_x()
-		tx = bx * clampf((q.ax * bx) * 5.0, 0.35, 4.75)
+		tx = bx * clampf((q.ax * bx) * T.half_w, 0.35, T.half_w - 0.25)
 	var tgt := Vector3(tx, T.R, -z * dep)
 	var flat := tgt - ball.p
 	flat.y = 0
@@ -829,8 +833,8 @@ func _hit(i: int) -> void:
 		else: top = -7.0
 	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
 	if k == T.K.SAVE and not lob and net_kill(q.p, z, Vector2(q.ax, q.az)):
-		var into := Vector3(q.ax * T.HALF_W * 0.93, 0.45, z * 0.1)
-		if perfect and (ball.p.z * z > -0.1 or absf(ball.p.x) > T.HALF_W and not door_open(ball.p, into)):      # the feet are past the net, the ball is not: dropped just over it instead
+		var into := Vector3(q.ax * T.half_w * 0.93, 0.45, z * 0.1)
+		if perfect and (ball.p.z * z > -0.1 or absf(ball.p.x) > T.half_w and not door_open(ball.p, into)):      # the feet are past the net, the ball is not: dropped just over it instead
 			tgt = Vector3(into.x, T.R, -z * 1.4)
 			pace = 8.0
 			top = -8.0
@@ -840,15 +844,15 @@ func _hit(i: int) -> void:
 			top = 0.0
 			pace = lerpf(11.0, 18.0, c)
 		else:                                                 # greedy and off the beat: it sits up in front of them
-			tgt = Vector3(q.ax * T.HALF_W * 0.5, T.R, -z * 4.0)
+			tgt = Vector3(q.ax * T.half_w * 0.5, T.R, -z * 4.0)
 			air = 99.0
 			pace = 6.0
 	if k == T.K.RULO:
 		var sx := signf(q.ax)
-		tgt = Vector3(sx * T.RULO_X, T.R, -z * rulo_depth(ball.p, z, Vector2(q.ax, q.az)))
+		tgt = Vector3(sx * (T.half_w - T.RULO_IN), T.R, -z * rulo_depth(ball.p, z, Vector2(q.ax, q.az)))
 		if grade < T.RULO_GOOD:
 			clr = -9.0
-			tgt = Vector3(sx * (T.HALF_W + 0.4), 0.9, tgt.z) if q.err > T.PERFECT else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.5, z * 0.1)
+			tgt = Vector3(sx * (T.half_w + 0.4), 0.9, tgt.z) if q.err > T.PERFECT else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.5, z * 0.1)
 	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	ball.v = r[0]
 	ball.s = r[1]
@@ -868,6 +872,8 @@ func _hit(i: int) -> void:
 			r = Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 			ball.v = r[0]
 			ball.s = r[1]
+	while k == T.K.SMASH and ball.kick > T.FLAT_LOW and Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
+		ball.kick -= 0.05             # a flat one jumps, but coming home is what the kick smash is for
 	if not may and not serving and not lob:
 		for n in 8:
 			if not Shots.escapes(ball.p, ball.v, ball.s, ball.kick):

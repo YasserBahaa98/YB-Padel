@@ -6,7 +6,8 @@ const DT := 1.0 / 60.0
 const SUB := 2                     # ball sub-steps per tick
 
 # --- court ---
-const HALF_W := 5.0
+static var half_w := 5.0          # set by MatchSim: 3.0 on the singles court
+const WIDTHS := [5.0, 3.0]         # half the width: the normal court is 10 x 20 m, a singles court 6 x 20 m
 const HALF_L := 10.0
 const SERVICE := 6.95
 const NET_MID := 0.88
@@ -33,7 +34,7 @@ const SPIN_E := 0.012              # topspin lifts, backspin deadens the floor b
 
 # --- movement ---
 const SPEED := 5.4
-const SPEED_1V1 := 6.3
+const SPEED_1V1 := 6.3             # alone on the full court; on the singles court everybody runs at SPEED
 const ACCEL := 24.0                # the first steps are quick, so lining up stays easy ...
 const EASY := 2.6                  # ... up to this speed (m/s); from there a body has to be brought up to speed
 const ACCEL_TOP := 9.0
@@ -91,10 +92,10 @@ const SHOT := {
 	K.VOLLEY:   [15.5, 24.0,  -3.0,  0.0, 0.16, 3.5, 9.4, 0.0, 0.7],
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
-	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
+	K.SMASH:    [21.0, 38.0,   0.0,  0.0, 0.12, 2.6, 9.4, 0.10, 1.0],
 	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.3, 0.56, 1.0],
-	K.BANDEJA:  [12.0, 15.0,  -5.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
-	K.VIBORA:   [16.0, 22.0,   1.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
+	K.BANDEJA:  [13.5, 17.0,  -5.0,  2.0, 0.35, 4.5, 9.0, 0.0, 0.35],
+	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4, -0.2, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
@@ -129,9 +130,10 @@ static func defaults() -> Dictionary:
 		d[k] = TUNE[k][1]
 	return d
 
+const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down to keep it from coming back over the net
 const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence
 const RULO_GOOD := 0.75            # quality it takes; anything less finds the net, or the fence without a bounce
-const RULO_X := 4.2                # where it bounces, just in front of the fence
+const RULO_IN := 0.8               # it bounces this far in front of the fence
 const FENCE_DEAD := 0.085          # chance that the fence swallows the ball, about 1 in 12
 const FENCE_SOFT := [0.5, 0.75]    # share of its pace a ball keeps off the side fence, on top of the soft bounce
 const FENCE_TOP := 2.6             # m: no ball climbs higher than this off the side fence, so none leaves the court that way

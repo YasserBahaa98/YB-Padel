@@ -21,10 +21,10 @@ static func glass_h(z: float) -> float:
 	return 3.0 if a > 8.0 else (2.0 if a > 6.0 else 0.0)
 
 static func net_h(x: float) -> float:
-	return lerpf(T.NET_MID, T.NET_POST, minf(1.0, absf(x) / 5.0))
+	return lerpf(T.NET_MID, T.NET_POST, minf(1.0, absf(x) / T.half_w))
 
 static func inside(q: Vector3) -> bool:
-	return absf(q.x) < T.HALF_W and absf(q.z) < T.HALF_L
+	return absf(q.x) < T.half_w and absf(q.z) < T.HALF_L
 
 func _surf(normal: Vector3, e: float, mu: float) -> void:
 	n = normal
@@ -73,7 +73,7 @@ func step(dt: float) -> int:
 	v += a * dt
 	var ev := NONE
 	# net
-	if (o.z > 0.0) != (p.z > 0.0) and absf(p.x) < T.HALF_W:
+	if (o.z > 0.0) != (p.z > 0.0) and absf(p.x) < T.half_w:
 		var f := o.z / (o.z - p.z)
 		var y := lerpf(o.y, p.y, f)
 		var h := net_h(p.x)
@@ -89,7 +89,7 @@ func step(dt: float) -> int:
 			p.y = h + T.R * 1.5
 			ev = CORD
 	# side walls
-	var lim := T.HALF_W
+	var lim := T.half_w
 	var was_in := absf(o.x) < lim
 	if was_in != (absf(p.x) < lim) and absf(p.z) < T.HALF_L + 0.2 and absf(p.z) > T.DOOR:
 		if p.y < wall_h(p.z):
@@ -110,7 +110,7 @@ func step(dt: float) -> int:
 	# back walls
 	lim = T.HALF_L
 	was_in = absf(o.z) < lim
-	if was_in != (absf(p.z) < lim) and absf(p.x) < T.HALF_W + 0.05:
+	if was_in != (absf(p.z) < lim) and absf(p.x) < T.half_w + 0.05:
 		if p.y < T.WALL_HIGH:
 			var sz := signf(p.z)
 			var gl2 := p.y < 3.0

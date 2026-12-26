@@ -190,7 +190,7 @@ static func report(ball: Ball, kind: int, grade: float) -> String:
 		if bn > 0:
 			top = maxf(top, b.p.y)
 		if e == Ball.EXIT and bn == 1:
-			return out + "Leaves the court over the %s." % ("side" if absf(b.p.x) >= T.HALF_W else "back")
+			return out + "Leaves the court over the %s." % ("side" if absf(b.p.x) >= T.half_w else "back")
 		if e == Ball.NET:
 			return out + ("Jumps to %.1f m and comes back into the net." % top if bn > 0 else "Into the net.")
 		if bn == 1 and b.p.z * sg > 0.0:

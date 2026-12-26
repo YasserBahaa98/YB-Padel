@@ -30,6 +30,7 @@ func _ready() -> void:
 		Net.cfg.games = int(o.get("games", "2"))
 		Net.host()
 		Net.cfg.duel = o.has("swap")
+		Net.cfg.narrow = o.has("narrow")
 
 func _process(d: float) -> void:
 	t += d

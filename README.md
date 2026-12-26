@@ -12,7 +12,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again. Settings can show FPS, latency and a small list of the controls while you play.
 
-Empty seats are filled by bots: Normal, Hard or Insane, the host picks in the lobby or the pause menu. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles or singles, games per set and sets to win.
+Empty seats are filled by bots: Normal, Hard or Insane, the host picks in the lobby or the pause menu. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles, singles, or singles court (the real 6 x 20 m court for two, instead of 10 x 20), games per set and sets to win.
 
 Send the zip privately. It contains the group key for our rooms, so never attach it to this public repository.
 
@@ -64,11 +64,11 @@ Nothing is random. The same timing, feet and aim always give the same shot.
 | Off the glass | Let it bounce and come off the wall, then play it. The ring already knows about the wall |
 | Bajada | Hit a high ball coming off your back glass |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
-| Vibora | The same with a full charge: side spin that bites on the glass |
-| Smash | Flat on a high ball: the fastest shot, low off the glass |
+| Vibora | The same with a full charge: side spin that bites on the glass, and it stays low |
+| Smash | Flat on a high ball: the fastest shot, jumps off the glass but stays on their side |
 | Kick smash | The kick smash button on a high ball: slower, jumps much higher. Its quality is shown in percent, made of timing, feet, load (about 0.45 s is full) and aim, and the text says what cost the most. The ring on their side shows where it jumps highest: just short of the service line when you are at the net, closer to their back glass the further back you stand. Quality: from 65% it comes back over the net, a gift just above that and only reachable right at the net near 85%. From 86% it leaves over the side (aimed wide, x3), over the back wall (short and straight from right at the net, x4) or flies home over everybody |
 | Rulo | A kick smash aimed wide and short, so that its line meets the side fence. If it meets the side glass it is a normal kick smash. The wire takes most of the pace, so the ball never leaves the court off it, but it goes where nobody expects, the harder the wilder, and about once in twelve it just drops. Needs 75%: less ends in the net or the wire |
-| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. As soon as it bounces on its way out, a yellow line shows where it goes, a yellow mark where it comes down and the green circle where to stand; once it is outside, a white line shows what is under the ball. Flat drives it, slice is softer, lob goes high over the fence. Once you stand on their half, close to the net, you can aim right at the net and drive it in there, but only a perfect hit works; anything else sits up for them |
+| Exit save | When their smash leaves the cage, run out of the side door and play it back before it bounces twice. You may run right round to their half, but not onto their court. As soon as it bounces on its way out, the green footprints show where to stand; once it is outside, a white line shows what is under the ball. Flat drives it, slice is softer, lob goes high over the fence. Once you stand on their half, close to the net, you can aim right at the net and drive it in there, but only a perfect hit works; anything else sits up for them |
 
 At 40-40 the next point wins the game. The receivers can change sides with the lob button.
 

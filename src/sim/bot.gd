@@ -12,6 +12,7 @@ static func _h(a: int, b: int) -> float:       # deterministic 0..1 hash
 ## skill 0..1. Returns a packed input.
 static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var q := m.pl[i]
+	var w := T.half_w
 	var tm := MatchSim.team(i)
 	var z := MatchSim.zs(tm)
 	var r := _h(m.traj * 4 + i, m.rally + 7)
@@ -59,13 +60,13 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			continue
 		var sd := 1.0 if over or b.x * z > -1.5 else -1.0
 		var s := Vector3(b.x - (0.28 if over else T.LAT) * sd * z, 0, b.z + z * (0.3 if over and smart else 0.4))
-		if absf(b.x) < 5.0:
-			s.x = clampf(s.x, -4.6, 4.6)
-		if s.z * z > 9.5 or absf(b.x) > 4.9 and absf(b.x) < 5.3:
+		if absf(b.x) < w:
+			s.x = clampf(s.x, 0.4 - w, w - 0.4)
+		if s.z * z > 9.5 or absf(b.x) > w - 0.1 and absf(b.x) < w + 0.3:
 			continue
 		var dist := (s - q.p).length()
-		if absf(b.x) > 5.0 and absf(q.p.x) < 5.0:
-			dist = (Vector3(5.0 * signf(b.x), 0, z) - q.p).length() + (s - Vector3(5.0 * signf(b.x), 0, z)).length()
+		if absf(b.x) > w and absf(q.p.x) < w:
+			dist = (Vector3(w * signf(b.x), 0, z) - q.p).length() + (s - Vector3(w * signf(b.x), 0, z)).length()
 		if dist < T.SPEED * 0.92 * k * T.DT - 0.2 + (0.9 if q.dash_cd == 0 else 0.0):
 			# the clever ones wait for the comfortable ball, off the glass if need be; at the net it is taken early
 			var cost := absf(b.y - (T.Y_OVER if over else 1.0)) + (k * 0.03 if up else (0.8 if bn == 0 and not over else 0.0) + k * 0.004)
@@ -84,10 +85,10 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if dm < dq - 0.05 or (absf(dm - dq) <= 0.05 and i & 1):
 			return Inp.pack(_to(q.p, home), aim, 0)
 	var go := stand
-	if absf(stand.x) > 5.0 and absf(q.p.x) < 5.3 and absf(q.p.z) > T.DOOR - 0.3:
-		go = Vector3(signf(stand.x) * 4.5, 0, z)
-	elif absf(q.p.x) > 4.7 and absf(stand.x) < 5.0 and absf(q.p.z) > T.DOOR - 0.3:
-		go = Vector3(signf(q.p.x) * 5.4, 0, z)
+	if absf(stand.x) > w and absf(q.p.x) < w + 0.3 and absf(q.p.z) > T.DOOR - 0.3:
+		go = Vector3(signf(stand.x) * (w - 0.5), 0, z)
+	elif absf(q.p.x) > w - 0.3 and absf(stand.x) < w and absf(q.p.z) > T.DOOR - 0.3:
+		go = Vector3(signf(q.p.x) * (w + 0.4), 0, z)
 	var btn := 0
 	var pb := m.path_at(pick)
 	var kind := Inp.TOP
@@ -137,14 +138,14 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 		for j in 4:
 			if MatchSim.team(j) != tm and m.pl[j].on:
 				var p := m.pl[j].p
-				free = minf(free, absf(lerpf(b.x, ax * T.HALF_W, clampf((b.z - p.z) / (b.z + z * 7.5), 0.0, 1.0)) - p.x))
+				free = minf(free, absf(lerpf(b.x, ax * T.half_w, clampf((b.z - p.z) / (b.z + z * 7.5), 0.0, 1.0)) - p.x))
 		free += _h(m.traj + n, m.rally + 17) * 0.8      # not the same answer every time
 		if free > room:
 			room = free
 			gap = ax
 	var near := b.z * z
 	var foes := _foes(m, tm, 4.6)
-	if absf(b.x) > T.HALF_W:
+	if absf(b.x) > T.half_w:
 		return [Inp.LOB if r < 0.6 else Inp.FLAT, Vector2(gap, 0.7)]
 	if b.y > T.OVER_MIN:
 		if ready and near < T.KICK_FROM - 0.6:

@@ -39,7 +39,7 @@ func point() -> void:
 	var hit := o + d * 60.0
 	if d.y < -0.001:
 		hit = o + d * (-o.y / d.y)
-	aim = Vector2(clampf(hit.x / (T.HALF_W * 0.93), -1, 1), clampf(-hit.z * side / T.HALF_L, 0.0, 1.0))
+	aim = Vector2(clampf(hit.x / (T.half_w * 0.93), -1, 1), clampf(-hit.z * side / T.HALF_L, 0.0, 1.0))
 
 func sample() -> int:
 	if not enabled:

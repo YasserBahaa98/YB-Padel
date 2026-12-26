@@ -103,7 +103,7 @@ func test_round_the_outside() -> void:
 				return true
 			m.pt = 0
 			m.step([Inp.pack(Vector2(d.x, d.z) * 3.0, Vector2.ZERO, 0), Inp.none(), Inp.none(), Inp.none()])
-			if absf(q.p.x) < T.HALF_W - 0.1 and q.p.z < 0.3 and q.p.z > -T.HALF_L:
+			if absf(q.p.x) < T.half_w - 0.1 and q.p.z < 0.3 and q.p.z > -T.HALF_L:
 				h.ok(false, "got into their court at %s" % q.p)
 				return false
 		return false

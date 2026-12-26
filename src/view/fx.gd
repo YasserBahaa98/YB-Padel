@@ -15,8 +15,7 @@ var trail_pow := 0.0
 var shadow: MeshInstance3D
 var land: MeshInstance3D
 var ring: MeshInstance3D
-var drop: MeshInstance3D               # outside the cage: from the ball down to the ground,
-var way: MeshInstance3D                # along the ground to where it comes down,
+var drop: MeshInstance3D               # outside the cage: from the ball down to the ground
 var stand: MeshInstance3D              # and where to stand for it
 var ring2: MeshInstance3D              # the later chance, off the glass
 var reticle: MeshInstance3D
@@ -61,11 +60,9 @@ func _ready() -> void:
 	(ring2.material_override as ShaderMaterial).render_priority = 4
 	ring2.visible = false
 	drop = _quad(1.0, "dots")
-	way = _quad(1.0, "dots")
 	stand = _quad(0.85, "stand")
-	for x: MeshInstance3D in [drop, way]:
-		x.extra_cull_margin = 4.0
-	for x: MeshInstance3D in [drop, way, stand]:
+	drop.extra_cull_margin = 4.0
+	for x: MeshInstance3D in [drop, stand]:
 		x.visible = false
 
 func _quad(size: float, mode: String) -> MeshInstance3D:

@@ -13,7 +13,7 @@ const HOW := [
 	["Timing", "Early pulls the ball across you, late pushes it wide and into the net. The longer you charge, the harder it goes and the more a bad release costs."],
 	["Feet", "Stand one step beside the ball: from a bad spot even perfect timing gives a soft shot. It takes time to get going and to turn, so move early, and load only when you are there."],
 	["Glass", "Let it bounce, let it come off the glass, then play it. Wait for the ring: it knows about the wall."],
-	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Too far back only makes it weaker. Flat smashes hard and stays low. E or A is the kick smash: loaded, on time and aimed at the ring it jumps out (x3 over the side, x4 over the back) or comes back to you. Aim it wide and short for a rulo into the fence. Slice is a bandeja or, charged, a vibora."],
+	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right. Too far back only makes it weaker. Flat is the hardest and jumps off the glass. E or A is the kick smash: loaded, on time and aimed at the ring it jumps out (x3 over the side, x4 over the back) or comes back to you. Aim it wide and short for a rulo into the fence. Slice is a bandeja or, charged, a vibora."],
 	["Hold the line", "A tap blocks a normal ball. Against a real smash it only pops the ball up, or loses it: load the volley and be on time, or step back and use the glass."],
 	["Defend", "Lob to win the net back: on time it dives in deep behind them, late it hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
 	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. From close to the net on their half, a perfect hit can go straight into the net."],
@@ -188,6 +188,7 @@ func _main() -> void:
 		show_page("join"), UI.MINT))
 	v.add_child(UI.btn("Warm up, doubles", func() -> void: _solo(false), UI.LEMON))
 	v.add_child(UI.btn("Warm up, singles", func() -> void: _solo(true), UI.LEMON))
+	v.add_child(UI.btn("Warm up, singles court", func() -> void: _solo(true, true), UI.LEMON))
 	_bots(v)
 	v.add_child(UI.btn("Tutorial", func() -> void:
 		_save_name()
@@ -251,14 +252,19 @@ func _save_name() -> void:
 	Opt.save_all()
 	Net.set_me(Opt.name if Opt.name != "" else str(Looks.ch(Opt.char).name), Opt.char)
 
+const FORMATS: Array[String] = ["Doubles", "Singles", "Singles court"]
+
+func _format() -> int:
+	return int(Net.cfg.duel) + int(Net.cfg.duel and Net.cfg.narrow)
+
 func _bots(v: Control) -> void:
 	v.add_child(UI.pick("Bots", Bot.LEVELS, Opt.bots, func(i: int) -> void:
 		Opt.bots = i
 		Opt.save_all()))
 
-func _solo(duel: bool) -> void:
+func _solo(duel: bool, narrow := false) -> void:
 	_save_name()
-	Net.solo(duel)
+	Net.solo(duel, narrow)
 	Net.start_match()
 
 # ------------------------------------------------------------------ join / waiting
@@ -409,7 +415,9 @@ func _lobby() -> void:
 		help = "Now click where %s should go." % Net.players[_pick].name if _pick >= 0 else "Click a player, then the seat they should have. Nobody moves by themselves."
 	v.add_child(UI.label(help, 22, UI.LEMON if _pick >= 0 else UI.DIM, 500, 90))
 	if host:
-		v.add_child(UI.pick("Format", ["Doubles", "Singles"], 1 if Net.cfg.duel else 0, func(i: int) -> void: Net.set_cfg("duel", i == 1)))
+		v.add_child(UI.pick("Format", FORMATS, _format(), func(i: int) -> void:
+			Net.cfg.narrow = i == 2
+			Net.set_cfg("duel", i > 0)))
 		v.add_child(UI.pick("Games per set", ["2", "3", "4", "6"], [2, 3, 4, 6].find(Net.cfg.games), func(i: int) -> void: Net.set_cfg("games", [2, 3, 4, 6][i])))
 		v.add_child(UI.pick("Sets to win", ["1", "2"], int(Net.cfg.sets) - 1, func(i: int) -> void: Net.set_cfg("sets", i + 1)))
 		_bots(v)
@@ -417,7 +425,7 @@ func _lobby() -> void:
 		v.add_child(st)
 		_focus(st)
 	else:
-		v.add_child(UI.label("%s, %d game%s per set, %d set%s to win. The host starts the match." % ["Singles" if Net.cfg.duel else "Doubles", Net.cfg.games, "" if Net.cfg.games == 1 else "s", Net.cfg.sets, "" if Net.cfg.sets == 1 else "s"], 24, UI.CREAM, 500, 90))
+		v.add_child(UI.label("%s, %d game%s per set, %d set%s to win. The host starts the match." % [FORMATS[_format()], Net.cfg.games, "" if Net.cfg.games == 1 else "s", Net.cfg.sets, "" if Net.cfg.sets == 1 else "s"], 24, UI.CREAM, 500, 90))
 		var cl := UI.label("", 24, UI.MINT if Net.conn_kind() == "direct" else UI.LEMON, 600, 90)
 		var tick := func() -> void: cl.text = "Connection: %s, %d ms" % [{"direct": "direct", "relay": "relay"}.get(Net.conn_kind(), "..."), roundi(Net.lobby_ping)]
 		tick.call()
@@ -431,6 +439,11 @@ func _lobby() -> void:
 		_focus(first)
 	foot.add_child(UI.btn("How to play", show_page.bind("how"), UI.LEMON, 26))
 	foot.add_child(UI.btn("Leave", back, UI.CORAL, 26))
+	for i in 2:                      # by itself the pad sometimes jumps past one of them
+		var l: Control = foot.get_child(i)
+		var r: Control = foot.get_child(i + 1)
+		l.focus_neighbor_right = l.get_path_to(r)
+		r.focus_neighbor_left = r.get_path_to(l)
 	_picker()
 
 func _who(id: int) -> String:

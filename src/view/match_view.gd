@@ -130,6 +130,7 @@ func _face() -> void:
 func begin(r: Roll) -> void:
 	roll = r
 	in_replay = false
+	arena.set_court(r.sim.narrow)
 	_face()
 	arena.set_time("night" if Opt.time == 2 or (Opt.time == 0 and Net.gen % 2 == 0) else "sunset")
 	_rec.clear()
@@ -157,6 +158,7 @@ func finish() -> void:
 			fruits[i].queue_free()
 			fruits[i] = null
 	arena.hide_back(0)
+	arena.set_court(false)
 
 ## Humans keep their pick; bots take the first characters nobody else has, the same on every machine.
 static func cast(seats: Array, players: Dictionary, my_id: int, duel: bool) -> Array[Dictionary]:
@@ -361,14 +363,14 @@ func _walk(i: int, m: MatchSim, now: float) -> Vector3:
 	var a := _from[i]
 	var b := m.spot(i)
 	var u := smoothstep(_from_t, maxf(_from_t + 1.0, float(m.tick - m.pt + T.RESET_T - 4)), now)
-	if absf(a.x) < T.HALF_W:
+	if absf(a.x) < T.half_w:
 		return a.lerp(b, u)
 	var z := MatchSim.zs(MatchSim.team(i))
 	var sx := signf(a.x)
 	var way: Array[Vector3] = [a]
-	if absf(a.z) > T.HALF_L and absf(a.x) < 5.8:                 # from behind the glass: round the corner first
-		way.append(Vector3(sx * 5.8, 0, a.z))
-	way.append(Vector3(sx * T.HALF_W, 0, clampf(a.z * z, 0.9, T.DOOR - 0.5) * z))
+	if absf(a.z) > T.HALF_L and absf(a.x) < T.half_w + 0.8:                 # from behind the glass: round the corner first
+		way.append(Vector3(sx * (T.half_w + 0.8), 0, a.z))
+	way.append(Vector3(sx * T.half_w, 0, clampf(a.z * z, 0.9, T.DOOR - 0.5) * z))
 	way.append(b)
 	var total := 0.0
 	for j in way.size() - 1:
@@ -451,7 +453,7 @@ func leaving(m: MatchSim) -> int:
 		if m.path_bounces(k) > 1:
 			break
 		var p := m.path_at(k)
-		if absf(p.x) > T.HALF_W + 0.05:
+		if absf(p.x) > T.half_w + 0.05:
 			return 1
 		if absf(p.z) > T.HALF_L + 0.05:
 			return 2
@@ -467,10 +469,10 @@ func chase_spot(m: MatchSim, s: int) -> Array:
 		if m.path_bounces(k) > 1:
 			break
 		var c := m.path_at(k)
-		if c.y > 1.9 or c.y < 0.3 or absf(c.x) < T.HALF_W + 0.5 and absf(c.z) < T.HALF_L + 0.5:
+		if c.y > 1.9 or c.y < 0.3 or absf(c.x) < T.half_w + 0.5 and absf(c.z) < T.HALF_L + 0.5:
 			continue
 		var st := Vector3(c.x - T.LAT * z, 0, c.z + T.FWD * z)
-		if absf(st.x) < T.HALF_W + T.P_RADIUS and absf(st.z) < T.HALF_L + T.P_RADIUS:      # that side is the fence: take it on the other hand
+		if absf(st.x) < T.half_w + T.P_RADIUS and absf(st.z) < T.HALF_L + T.P_RADIUS:      # that side is the fence: take it on the other hand
 			st.x = c.x + T.LAT * z
 		var miss := maxf(0.0, st.distance_to(q.p) - T.SPEED * T.ADRENALINE * maxi(k - 8, 0) * T.DT)      # a standing start costs about 8 ticks
 		var cost := absf(c.y - T.Y_GROUND) + miss * 4.0
@@ -502,7 +504,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		for k in range(1, 150):
 			if m.path_bounces(k) > 0:
 				var p := m.path_at(k)
-				fx.land.visible = Ball.inside(p) or absf(p.x) < 6.0
+				fx.land.visible = Ball.inside(p) or absf(p.x) < T.half_w + 1.0
 				fx.land.position = Vector3(p.x, 0.014, p.z)
 				fx.land.scale = Vector3.ONE * clampf(0.55 + k * 0.012, 0.55, 1.3)
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON if Ball.inside(p) else UI.CORAL)
@@ -528,7 +530,6 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	fx.ring.visible = false
 	fx.ring2.visible = false
 	fx.drop.visible = false
-	fx.way.visible = false
 	fx.reticle.visible = false
 	fx.arrow.visible = false
 	if s < 0:
@@ -562,7 +563,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
 		controls.point()
 		var a := controls.aim
-		var tgt := Vector2(a.x * T.HALF_W * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
+		var tgt := Vector2(a.x * T.half_w * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
 		# outside on their half: with a clear way through the door the aim goes all the way to the net
 		var kill := false
 		var on_spot := false
@@ -576,7 +577,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				tgt.y = 0.12
 		if serving:
 			var bx := -m.serve_x()
-			tgt = Vector2(bx * clampf(a.x * bx * 5.0, 0.35, 4.75), clampf(a.y * T.HALF_L, 4.2, 6.6))
+			tgt = Vector2(bx * clampf(a.x * bx * T.half_w, 0.35, T.half_w - 0.25), clampf(a.y * T.HALF_L, 4.2, 6.6))
 		elif q.b & Inp.LOB and q.st == Pl.CHARGE:
 			tgt.y = lerpf(T.tune.lob_d0, T.tune.lob_d1, 0.75 + 0.25 * q.charge)      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
@@ -585,7 +586,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			var rd := MatchSim.rulo_depth(m.path_at(m.smash_spot(s)[0]), side, a)
 			if rd > 0.0:
 				kill = true
-				tgt = Vector2(signf(a.x) * T.RULO_X, rd)
+				tgt = Vector2(signf(a.x) * (T.half_w - T.RULO_IN), rd)
 			else:                                                                  # where it has to land to jump highest; green when aimed there
 				var best := MatchSim.kick_best(absf(m.path_at(m.smash_spot(s)[0]).z))
 				on_spot = MatchSim.aim_loss(tgt.y - best) <= 0.0
@@ -601,26 +602,14 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		rc.set_shader_parameter("charge", c)
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM.lerp(UI.CORAL, c * c)))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
-	# out of the cage there are no lines or walls to judge a ball by: show what is under it, where it goes and where to wait
+	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
 	# from its bounce on, not only once it is over the wall: every step counts
 	var way := leaving(m) if mine else 0
 	if way > 0:
-		var g := Vector3(b.x, 0.03, b.z)
 		if m.exited > 0:
-			fx.dots(fx.drop, g, b, 0.075, UI.CREAM, 0.0)
-		for k in range(1, 190):                    # and where it comes down for good
-			if m.path_bounces(k) > 1:
-				var e := m.path_at(k)
-				fx.land.visible = true
-				fx.land.position = Vector3(e.x, 0.014, e.z)
-				fx.land.scale = Vector3.ONE * clampf(0.55 + k * 0.012, 0.55, 1.3)
-				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON)
-				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
-				break
+			fx.dots(fx.drop, Vector3(b.x, 0.03, b.z), b, 0.075, UI.CREAM, 0.0)
 		var at := chase_spot(m, s)
 		if at[0] >= 0:
-			var c := m.path_at(at[0])
-			fx.dots(fx.way, g, Vector3(c.x, 0.03, c.z), 0.13, UI.LEMON, 2.0)
 			var st: Vector3 = at[1]
 			fx.stand.visible = true
 			fx.stand.position = Vector3(st.x, 0.02, st.z)
@@ -629,10 +618,10 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			sm.set_shader_parameter("col", UI.MINT)
 			sm.set_shader_parameter("amount", 1.0)
 	# out of the side door, now
-	if way == 1 and absf(m.pl[s].p.x) < T.HALF_W:
+	if way == 1 and absf(m.pl[s].p.x) < T.half_w:
 		var sx := signf(m.path_at(0 if m.exited > 0 else 60).x)
 		fx.arrow.visible = true
-		fx.arrow.position = Vector3(sx * 4.6, 0.03, 0)
+		fx.arrow.position = Vector3(sx * (T.half_w - 0.4), 0.03, 0)
 		fx.arrow.rotation = Vector3(-PI / 2, 0.0 if sx > 0 else PI, 0)
 		(fx.arrow.material_override as ShaderMaterial).set_shader_parameter("col", UI.LEMON)
 		(fx.arrow.material_override as ShaderMaterial).set_shader_parameter("amount", 1.0)
@@ -647,7 +636,7 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 	if not ball.visible:                           # between points it lies wherever it stopped
 		b = Vector3.ZERO
 	var me := fruits[s].position if s >= 0 and fruits[s] else Vector3(b.x * 0.5, 0, 5.0 * side)
-	var out := clampf(absf(me.x) - T.HALF_W, 0.0, 4.0)
+	var out := clampf(absf(me.x) - T.half_w, 0.0, 4.0)
 	var v: Array = VIEWS[Opt.view]
 	var p := Vector3(clampf(me.x * 0.30 + b.x * 0.10, -2.0, 2.0) * v[5] + signf(me.x) * out * 0.8, v[1] + out * 0.25, v[2] * side)
 	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) * v[5] + signf(me.x) * out * 0.8, 0.6 + (clampf(b.y - 3.6, 0.0, 5.0) * v[6] if Opt.tilt else 0.0), v[3] * side)
@@ -665,7 +654,7 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 		var gap := 5.2 + fruits[w * 2].position.distance_to(c) * 0.9
 		t = c + Vector3(0, 0.75, 0)
 		p = c + Vector3(sin(a) * gap, 1.9, -cos(a) * gap * MatchSim.zs(w))
-		p.x = clampf(p.x, -4.7, 4.7)
+		p.x = clampf(p.x, 0.3 - T.half_w, T.half_w - 0.3)
 		fov = 46.0
 	if v[5] == 0.0:                                # no shake or punch either
 		_trauma = 0.0
@@ -950,11 +939,11 @@ func _replay_start() -> void:
 	arena.hide_back(0)
 	var h: Vector3 = hit.p
 	var z := MatchSim.zs(MatchSim.team(_rp_slot))
-	var out := absf(h.x) > T.HALF_W
+	var out := absf(h.x) > T.half_w
 	var sx := signf(h.x) if out else (-1.0 if h.x > 0.0 else 1.0)
 	_cam_p = Vector3(h.x + sx * 3.1, 1.15, h.z - z * 3.0)
 	if not out:
-		_cam_p.x = clampf(_cam_p.x, -4.6, 4.6)
+		_cam_p.x = clampf(_cam_p.x, 0.4 - T.half_w, T.half_w - 0.4)
 		if _cam_p.z * z < 0.35:                        # stay on this side of the net tape
 			_cam_p.y = 1.7
 	_cut = true
@@ -999,7 +988,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.drop.visible = false; fx.way.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; fx.ring.visible = false; fx.ring2.visible = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:
