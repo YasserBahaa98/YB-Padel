@@ -100,7 +100,7 @@ func test_overheads() -> void:
 	_is({"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, OVERH, T.K.SMASH)
 
 func test_x4_over_the_back() -> void:
-	var r := _is({"btn": Inp.TOP, "aim": Vector2(0, 0.28)}, OVERH, T.K.KICK)
+	var r := _is({"btn": Inp.TOP, "aim": Vector2(0, 0.4)}, OVERH, T.K.KICK)
 	h.ok(r.x == 2 and r.point.why == MatchSim.Why.X4, "x4: exit %s, %s" % [r.x, r.point])
 
 func test_x3_over_the_side() -> void:
@@ -108,9 +108,9 @@ func test_x3_over_the_side() -> void:
 	h.ok(r.x == 1 and r.point.why == MatchSim.Why.X3, "x3: exit %s, %s" % [r.x, r.point])
 
 func test_x4_needs_skill() -> void:
-	var r := scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.28), "off": 5}))
+	var r := scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4), "off": 5}))
 	h.ok(r.x != 2, "a badly timed smash must not go x4")
-	r = scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.28), "hold": 4}))
+	r = scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4), "hold": 4}))
 	h.ok(r.x != 2, "an uncharged smash must not go x4")
 
 func test_wall_returns() -> void:

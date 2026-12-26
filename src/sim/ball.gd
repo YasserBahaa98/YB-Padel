@@ -8,7 +8,7 @@ var v := Vector3.ZERO
 var s := Vector3.ZERO
 var kick := 0.0
 var n := Vector3.UP          # normal of the last collision
-var wild := false            # the ball in play: a side fence does something nobody can foresee, look-aheads get a plain bounce
+var wild := false            # the ball in play: a side fence does something nobody can foresee, look-aheads get the average
 
 func copy_from(b: Ball) -> void:
 	p = b.p; v = b.v; s = b.s; kick = b.kick
@@ -39,23 +39,29 @@ func _surf(normal: Vector3, e: float, mu: float) -> void:
 	v = vt + dv - normal * (vn * e)
 	s -= normal.cross(dv) * 1.5
 
+## What the glass leaves of a ball that hits it with this speed. The side glass and the back glass are the same.
+static func _soak(into: float) -> float:
+	return 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(into))
+
 static func _h(a: int, b: int) -> float:       # 0..1, the same on every computer
 	var x := (a * 73856093) ^ (b * 19349663) ^ 0x5bd1e995
 	x = (x ^ (x >> 13)) * 0x5bd1e995 & 0xFFFFFFFF
 	return float((x ^ (x >> 15)) & 0xFFFF) / 65536.0
 
-## The side fence is wire, not glass (the strip above the back glass bounces true, or no smash could be trusted). The harder and straighter the ball goes in, the less it knows where it comes out. Now and then it just drops.
+## The side fence is wire, not glass (the strip above the back glass bounces true, or no smash could be trusted). The harder and straighter the ball goes in, the less it knows where it comes out. Now and then it just drops. It always takes most of the pace. Look-aheads get the same without the luck.
 func _fence(into: Vector3) -> void:
 	var a := roundi(p.y * 1000.0) * 4099 + roundi(p.z * 1000.0) + roundi(p.x * 1000.0) * 31
 	var b := roundi(into.x * 100.0) * 7919 + roundi(into.z * 100.0) + roundi(into.y * 100.0) * 17
 	var straight := absf(into.dot(n))
-	if _h(a, b) < T.FENCE_DEAD:
+	if wild and _h(a, b) < T.FENCE_DEAD:
 		v = n * 0.7 + Vector3(v.x, 0, v.z).slide(n) * 0.12 + Vector3.DOWN * 0.8
 		s = Vector3.ZERO
 		return
-	var w := smoothstep(T.FENCE_WILD[0], T.FENCE_WILD[1], straight * 0.6 + into.length() * 0.4)
-	v = v.rotated(Vector3.UP, (_h(a + 1, b) - 0.5) * 1.5 * w) * lerpf(1.0, 0.75 + 0.7 * _h(a + 2, b), w)
+	var w := smoothstep(T.FENCE_WILD[0], T.FENCE_WILD[1], straight * 0.6 + into.length() * 0.4) if wild else 0.0
+	s *= 0.5
+	v = v.rotated(Vector3.UP, (_h(a + 1, b) - 0.5) * 1.5 * w) * lerpf(T.FENCE_SOFT[0], T.FENCE_SOFT[1], _h(a + 2, b) if wild else 0.5)
 	v.y += (_h(a + 3, b) * 3.6 - 1.0) * w
+	v.y = minf(v.y, sqrt(2.0 * T.G * maxf(0.0, T.FENCE_TOP - p.y)))
 	v += n * maxf(0.0, 1.2 - v.dot(n))               # always back into the court
 
 ## One sub-step. Returns the collision type, at most one per call (floor wins).
@@ -93,7 +99,9 @@ func step(dt: float) -> int:
 			p.x = sx * (lim - 0.03 if was_in else lim + 0.03)
 			_surf(Vector3(-sx if was_in else sx, 0, 0), T.E_GLASS if gl else T.E_MESH, T.MU_GLASS if gl else T.MU_MESH)
 			ev = GLASS if gl else MESH
-			if wild and not gl:
+			if gl:
+				v *= _soak(into.x)
+			else:
 				_fence(into)
 		elif was_in:
 			ev = EXIT
@@ -108,7 +116,7 @@ func step(dt: float) -> int:
 			var gl2 := p.y < 3.0
 
 			p.z = sz * (lim - 0.03 if was_in else lim + 0.03)
-			var soak: float = 1.0 - T.GLASS_SOAK[2] * smoothstep(T.GLASS_SOAK[0], T.GLASS_SOAK[1], absf(v.z))
+			var soak := _soak(v.z)
 			_surf(Vector3(0, 0, -sz if was_in else sz), T.E_GLASS if gl2 else T.E_MESH, T.MU_GLASS if gl2 else T.MU_MESH)
 			v *= soak
 			ev = GLASS if gl2 else MESH

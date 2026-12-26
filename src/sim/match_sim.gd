@@ -483,11 +483,12 @@ func _player(i: int, inp: int) -> void:
 	if q.dash == 0 and press & Inp.DASH and q.dash_cd == 0 and mv.length() > 0.2 and not serving and q.st != Pl.SWING:
 		q.dash = T.DASH_T
 		q.dash_cd = T.DASH_CD
-		q.v = Vector3(mv.x, 0, mv.y).normalized() * T.DASH_SPEED * back
+		var way := Vector3(mv.x, 0, mv.y).normalized()
+		q.v = way * clampf(q.v.dot(way) + T.DASH_ADD, T.DASH_SPEED, T.DASH_TOP) * back
 		ev("dash", {"slot": i})
 	if q.dash > 0:
 		q.dash -= 1
-		if q.dash == 0:
+		if q.dash == 0 and q.st != Pl.IDLE:      # on the run it fades out by itself
 			q.v = q.v.limit_length(maxs)
 	elif q.st == Pl.SWING:
 		if q.hit_at > tick:
@@ -702,22 +703,36 @@ static func door_open(a: Vector3, b: Vector3) -> bool:
 	var w := signf(a.x) * T.HALF_W
 	return absf(a.x) > T.HALF_W and absf(b.x) < T.HALF_W and absf(lerpf(a.z, b.z, (w - a.x) / (b.x - a.x))) < T.DOOR - 0.15
 
-## An outside ball on their half may be driven straight into the net: it drops dead on their side.
-static func net_kill(b: Vector3, z: float, aim: Vector2) -> bool:
-	return b.z * z < 0.0 and aim.y <= T.NET_AIM and door_open(b, Vector3(aim.x * T.HALF_W * 0.93, 0, 0))
+## Someone standing outside on their half may drive the ball straight into the net: it drops dead on their side.
+## p is where the player stands, with a clear way from there; for the ball itself see _hit.
+static func net_kill(p: Vector3, z: float, aim: Vector2) -> bool:
+	return p.z * z < 0.0 and aim.y <= T.NET_AIM and door_open(p, Vector3(aim.x * T.HALF_W * 0.93, 0, 0))
 
-## How deep a rulo bounces so that it reaches the side fence before the glass begins. 0: aimed elsewhere, or no angle from here.
+## How deep a rulo bounces, or 0 if this is none: only an aim whose line meets the side fence counts. If it meets the side glass, it is a normal kick smash.
 static func rulo_depth(b: Vector3, z: float, aim: Vector2) -> float:
 	var dx := T.RULO_X - b.x * signf(aim.x)
-	if absf(aim.x) < T.RULO_AIM or aim.y > 0.75 or dx < 0.5:
+	if absf(aim.x) < T.RULO_AIM or dx < 0.5:
 		return 0.0
 	var side := (T.HALF_W - T.RULO_X) / dx
 	var most := (5.6 - side * b.z * z) / (1.0 + side)
-	return 0.0 if most < 2.4 else minf(clampf(aim.y * T.HALF_L, 2.4, 4.8), most)
+	var d := maxf(aim.y * T.HALF_L, 2.4)
+	return d if d <= most else 0.0
 
-## How good a kick smash is, 0..1: timing, feet, charge, and not from too far back.
-static func kick_grade(err: int, foot: float, charge: float, dist: float) -> float:
-	return clampf((1.0 - T.tune.kick_time * maxf(0.0, absf(err) - T.PERFECT)) * (0.4 + 0.6 * foot) * lerpf(T.tune.kick_tap, 1.0, charge) - 0.25 * maxf(0.0, dist - T.KICK_FROM), 0.0, 1.0)
+## How loaded a shot of this kind is, 0..1, after holding it for this charge.
+static func loaded(kind: int, charge: float) -> float:
+	return minf(1.0, charge * T.QUICK_LOAD) if kind in [T.K.VOLLEY, T.K.KICK, T.K.RULO] else charge
+
+## How deep a kick smash struck this far from the net should land to jump highest: the further back, the closer to their glass.
+static func kick_best(dist: float) -> float:
+	return remap(clampf(dist, T.KICK_AIM[0], T.KICK_AIM[2]), T.KICK_AIM[0], T.KICK_AIM[2], T.KICK_AIM[1], T.KICK_AIM[3])
+
+## Quality lost by aiming `off` metres deeper (+) or shorter (-) than that.
+static func aim_loss(off: float) -> float:
+	return T.tune.kick_aim * maxf(0.0, absf(off) - T.KICK_AIM_OK)
+
+## How good a kick smash is, 0..1: timing, feet, charge, and where it is aimed. `off` as above.
+static func kick_grade(err: int, foot: float, charge: float, off: float) -> float:
+	return clampf((1.0 - T.tune.kick_time * maxf(0.0, absf(err) - T.PERFECT)) * (0.4 + 0.6 * foot) * lerpf(T.tune.kick_tap, 1.0, charge) - aim_loss(off), 0.0, 1.0)
 
 func _hit(i: int) -> void:
 	var q := pl[i]
@@ -738,14 +753,15 @@ func _hit(i: int) -> void:
 	# execution: timing, footwork, stretch. No dice.
 	var late := maxf(0.0, absf(q.err) - T.PERFECT) / float(T.LEAD_MAX - T.LEAD - T.PERFECT)
 	var risk := 0.45 + 0.75 * c * float(d[8])
-	if k == T.K.VOLLEY:
-		c = minf(1.0, c * T.VOLLEY_LOAD)
+	c = loaded(k, c)
 	var sev := clampf(late * risk + (1.0 - q.last_q) * 0.22 * risk, 0.0, 1.0)
 	var sgn := signf(q.err)
+	var lag := late if k == T.K.VOLLEY and sgn < 0.0 else 0.0
 	var far := 1.0 - q.last_q                                 # reaching for it: short, soft, high and never where it was aimed
 	var good := clampf(1.0 - late * 0.7 - far * 0.45, 0.2, 1.0)
 	var perfect := absi(q.err) <= T.PERFECT and q.last_q > T.FOOT_OK
-	var grade := kick_grade(q.err, q.last_q, c, ball.p.z * z) if k in [T.K.KICK, T.K.RULO] else -1.0
+	var aim_off := clampf(q.az * T.HALF_L, d[5], d[6]) - kick_best(ball.p.z * z) if k == T.K.KICK else 0.0
+	var grade := kick_grade(q.err, q.last_q, c, aim_off) if k in [T.K.KICK, T.K.RULO] else -1.0
 	if grade >= 0.0 and machine >= 0.0:
 		grade = machine
 	var full: bool = k == T.K.KICK and grade >= T.tune.kick_finish      # leaves the court, or comes home for good
@@ -780,7 +796,7 @@ func _hit(i: int) -> void:
 	var tgt := Vector3(tx, T.R, -z * dep)
 	var flat := tgt - ball.p
 	flat.y = 0
-	flat = flat.rotated(Vector3.UP, sgn * q.side * z * z * sev * T.ERR_ANGLE)
+	flat = flat.rotated(Vector3.UP, sgn * q.side * z * z * sev * T.ERR_ANGLE * (T.VOLLEY_LATE[1] if lag > 0.0 else 1.0))
 	flat = flat.normalized() * maxf(1.0, flat.length() + sgn * sev * T.ERR_DEPTH * (1.0 if sgn > 0 else 0.55))
 	tgt = ball.p + flat
 	tgt.y = T.R
@@ -793,6 +809,7 @@ func _hit(i: int) -> void:
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
 	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
+	pace *= 1.0 - T.VOLLEY_LATE[0] * lag
 	var top: float = d[2]
 	if lob:
 		pace = maxf(4.0, flat.length() / lerpf(T.tune.lob_t0, T.tune.lob_t1, clean))
@@ -811,9 +828,14 @@ func _hit(i: int) -> void:
 		elif q.b & Inp.FLAT: top = 0.0
 		else: top = -7.0
 	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
-	if k == T.K.SAVE and not lob and net_kill(ball.p, z, Vector2(q.ax, q.az)):
-		if perfect:
-			tgt = Vector3(q.ax * T.HALF_W * 0.93, 0.45, z * 0.1)
+	if k == T.K.SAVE and not lob and net_kill(q.p, z, Vector2(q.ax, q.az)):
+		var into := Vector3(q.ax * T.HALF_W * 0.93, 0.45, z * 0.1)
+		if perfect and (ball.p.z * z > -0.1 or absf(ball.p.x) > T.HALF_W and not door_open(ball.p, into)):      # the feet are past the net, the ball is not: dropped just over it instead
+			tgt = Vector3(into.x, T.R, -z * 1.4)
+			pace = 8.0
+			top = -8.0
+		elif perfect:
+			tgt = into
 			clr = -9.0
 			top = 0.0
 			pace = lerpf(11.0, 18.0, c)
@@ -883,8 +905,8 @@ func _hit(i: int) -> void:
 	for j in 4:                      # split-step: set feet get a flying start
 		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
 			pl[j].split = T.SPLIT_T
-	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "q": good, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "dig": dig})
+	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": loaded(k, q.charge), "q": good, "foot": q.last_q, "heat": heat,
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "dig": dig})
 
 ## The way home of a kick smash that is no finisher. Its power stays; how high it comes back over the net is earned:
 ## just good enough is a gift for whoever stands there, nearly perfect only just within reach at the net. A poor one stays over there.

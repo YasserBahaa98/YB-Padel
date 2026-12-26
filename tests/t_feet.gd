@@ -197,3 +197,21 @@ func test_no_lottery_under_a_high_ball() -> void:
 	print("    %s\n    %s" % [tally, missed.slice(0, 14)])
 	h.ok(tally.get("missed", 0) == 0, "no swing at a high ball misses: %s" % tally)
 	h.ok(missed.all(func(x: Array) -> bool: return Vector2(x[1], x[2]).length() > 1.4), "only a ball well out of reach drops into a lower shot: %s" % [missed])
+
+## Aiming at the net from their half goes by where the feet are; a ball that is not past the net yet is dropped just over it.
+func test_net_aim_goes_by_the_player() -> void:
+	for x in [[-0.8, -1.2, true], [-0.3, 0.1, true], [0.4, -0.3, false]]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3.ZERO})
+		m.bounces = 1
+		m.exited = 1
+		m.ball.p = Vector3(6.9, 0.9, x[1])
+		m.ball.v = Vector3.ZERO
+		var q := m.pl[0]
+		q.p = Vector3(6.2, 0, x[0]); q.charge = 1.0; q.err = 0; q.last_q = 1.0; q.ax = 0.4; q.az = 0.02; q.b = Inp.FLAT
+		h.ok(MatchSim.net_kill(q.p, 1.0, Vector2(0.4, 0.02)) == x[2], "feet at %.1f" % x[0])
+		m._hit(0)
+		for k in 200:
+			m.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
+			if m.ph != MatchSim.Ph.RALLY: break
+		h.ok(m.winner == 0, "feet at %.1f, ball at %.1f wins the point: %s" % [x[0], x[1], MatchSim.WHY_TXT[m.why]])

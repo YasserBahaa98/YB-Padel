@@ -111,7 +111,7 @@ func test_net_shot_from_outside() -> void:
 
 func test_kick_smash_comes_home() -> void:
 	for z in [1.8, 2.8, 4.2]:
-		for az in [0.6, 0.9]:
+		for az in [0.6, MatchSim.kick_best(z) / T.HALF_L]:
 			var m := hit(Vector3(0.4, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, az))
 			var bn := 0
 			for k in 600:

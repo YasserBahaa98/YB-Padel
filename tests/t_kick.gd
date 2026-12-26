@@ -71,7 +71,7 @@ func test_fence_is_wild_but_fair() -> void:
 			for k in 10:
 				if b.step(T.DT / T.SUB) == Ball.MESH: break
 			h.ok(b.v.x < 0.0, "off the fence, not into it")
-			if b.v.length() < 1.8: dead += 1
+			if absf(b.v.x) < 0.9: dead += 1
 			else: zs.append(rad_to_deg(atan2(b.v.z, -b.v.x)))
 		var share := dead / 3000.0
 		h.ok(share > 0.06 and share < 0.11, "about 1 in 12 drops dead: %.3f" % share)
@@ -89,3 +89,117 @@ func test_good_chiquita_is_lifted() -> void:
 			m._hit(2)
 			out.append(m.ball.v.length())
 		h.ok(out[0] < out[1] - 1.0 if y < 1.0 else out[0] > out[1] * 0.93, "taken at %.1f m: %s m/s" % [y, out])
+
+## Green spot, "PERFECT" and an ordinary hold near the net: that has to be a finisher, and the event says what was loaded.
+func test_perfect_from_the_spot_is_a_great_one() -> void:
+	for x in [[14, 0.7, 0.86], [28, 0.98, 1.0], [40, 0.98, 1.0]]:
+		for clr in [2.0, 3.0, 4.0]:
+			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": x[0], "aim": Vector2(0.1, 0.68)}
+			var m := MatchSim.new()
+			S.setup(m, o.duplicate())
+			o.at = m.smash_spot(0)[1] + Vector3(0.2, 0, 0.3)
+			var e: Dictionary = S.scenario(o).hit
+			h.ok(e.kind == T.K.KICK and e.perfect and e.grade >= x[1] and e.grade <= x[2], "held %d ticks: %d%%, loaded %d%%" % [x[0], e.grade * 100, e.load * 100])
+
+## The further back it is struck, the closer to their glass it has to land; distance alone costs nothing.
+func test_kick_smash_is_judged_by_where_it_lands() -> void:
+	for z in [2.0, 3.5, 5.0, 6.5, 8.0]:       # near the net, the middle, the back
+		var row := []
+		var best := 0.0
+		var at := 0.0
+		for d in [4.0, 5.0, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0]:
+			var m := strike(Vector3(0.3, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.05, d / 10.0))
+			var g: float = m.events[-1].grade
+			var b := m.ball
+			var y := Shots.back(b.p, b.v, b.s, b.kick)
+			row.append("%.0f: %d%% %s" % [d * 10, g * 100, "out" if y == Shots.OUT else "%.1f m" % y])
+			if g > best:
+				best = g
+				at = d
+			h.ok((g >= T.tune.kick_cross) == (y > 0.0), "from %.1f aimed %.1f: %d%% but %.1f" % [z, d, g * 100, y])
+		print("    from %.1f m, best %.1f: %s" % [z, MatchSim.kick_best(z), row])
+		h.ok(best > 0.99 and absf(at - MatchSim.kick_best(z)) <= T.KICK_AIM_OK, "full marks from %.1f m" % z)
+	var box: float = strike(Vector3(0.3, 2.7, 8.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.5)).events[-1].grade
+	h.ok(box < T.tune.kick_cross, "from the back into the box it stays over there: %.2f" % box)
+
+## A great one aimed wide still leaves over the side.
+func test_great_kick_smash_over_the_side() -> void:
+	var n := {}
+	for z in [2.5, 4.0, 5.5, 7.0]:
+		for x in [-3.0, 0.0, 3.0]:
+			for ax in [-0.75, -0.6, 0.6, 0.75]:
+				var m := strike(Vector3(x, 2.7, z), Inp.TOP, 1.0, 0, Vector2(ax, MatchSim.kick_best(z) / 10.0))
+				var out := 0
+				for k in 300:
+					m.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
+					if m.exited: out = m.exited
+					if m.ph != MatchSim.Ph.RALLY: break
+				n["%.1f:%d" % [z, out]] = n.get("%.1f:%d" % [z, out], 0) + 1
+	print("    distance:exit (1 side, 2 back) ", n)
+	h.ok(n.keys().any(func(x: String) -> bool: return x.ends_with(":1")), "over the side is still there: %s" % n)
+
+## The fence takes far more pace than the glass, and nothing ever climbs out of the court off it.
+func test_fence_is_much_softer_than_glass() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var sum := [0.0, 0.0]
+	var n := 0
+	for i in 4000:
+		var v := Vector3(rng.randf_range(4, 24), rng.randf_range(-6, 9), rng.randf_range(-18, 18))
+		var out := []
+		for y in [1.0, 2.0]:                 # at |z| 7: glass up to 2 m, the fence above
+			var b := Ball.new()
+			b.wild = i % 2 == 0
+			b.p = Vector3(4.99, y + rng.randf_range(0.1, 0.8), -7.0)
+			b.v = v
+			b.s = Vector3(rng.randf_range(-11, 11), 0, rng.randf_range(-11, 11))
+			var e := b.step(T.DT / T.SUB)
+			if e != (Ball.GLASS if y < 2.0 else Ball.MESH):
+				break
+			out.append(b.v.length())
+			if y == 2.0:
+				h.ok(b.v.length() < v.length() * 0.8 + 1.0, "%.1f m/s in, %.1f out" % [v.length(), b.v.length()])
+				for k in 500:
+					e = b.step(T.DT / T.SUB)
+					if e == Ball.EXIT:
+						h.ok(false, "over the wall off the fence, in at %s" % v)
+					if e == Ball.FLOOR or e == Ball.EXIT: break
+		if out.size() == 2:
+			n += 1
+			sum[0] += out[0]
+			sum[1] += out[1]
+	print("    %d pairs, off the glass %.1f m/s, off the fence %.1f" % [n, sum[0] / n, sum[1] / n])
+	h.ok(n > 2000 and sum[1] < sum[0] * 0.6, "much weaker")
+
+## The same ball into the side glass and into the back glass comes off exactly the same.
+func test_side_glass_is_the_back_glass() -> void:
+	for sp in [4.0, 9.0, 13.0, 17.0, 26.0]:
+		var side := Ball.new()
+		side.p = Vector3(4.99, 1.5, -9.0)
+		side.v = Vector3(sp, -1.0, 2.0)
+		var back := Ball.new()
+		back.p = Vector3(0, 1.5, -9.99)
+		back.v = Vector3(2.0, -1.0, -sp)
+		h.ok(side.step(T.DT / T.SUB) == Ball.GLASS and back.step(T.DT / T.SUB) == Ball.GLASS, "both hit glass")
+		h.ok(absf(side.v.x + back.v.z) < 0.001 and absf(side.v.y - back.v.y) < 0.001 and absf(side.v.z - back.v.x) < 0.001, "%.0f m/s: side %s, back %s" % [sp, side.v, back.v])
+
+## Aimed at the side glass it is a normal kick smash and meets the glass, aimed at the fence in front of it a rulo.
+func test_rulo_only_into_the_fence() -> void:
+	for x in [-2.5, 0.0, 2.0]:
+		for z in [2.0, 3.5, 5.0]:
+			var row := ""
+			for d in [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0]:
+				var m := strike(Vector3(x, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.95, d / 10.0))
+				m.ball.wild = false
+				var first := 0
+				for k in 300:
+					var e := m.ball.step(T.DT / T.SUB)
+					if e == Ball.GLASS or e == Ball.MESH or e == Ball.EXIT:
+						first = e
+						break
+				var rulo := m.last_kind == T.K.RULO
+				row += "%.1f %s%s  " % [d, "rulo" if rulo else "kick", {Ball.GLASS: ">glass", Ball.MESH: ">fence", Ball.EXIT: ">out", 0: ">none"}[first]]
+				h.ok(not rulo or first == Ball.MESH, "a rulo meets the fence first")
+				h.ok(d < 5.5 or not rulo, "aimed %.1f m deep it is no rulo" % d)
+				h.ok(d > 2.5 or rulo, "aimed short and wide it is a rulo, from %s" % [[x, z]])
+			print("    from x %.1f z %.1f: %s" % [x, z, row])

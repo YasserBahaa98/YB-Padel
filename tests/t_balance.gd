@@ -35,7 +35,7 @@ static func fly(b: Ball) -> Dictionary:
 	return r
 
 ## Slot 0 strikes a ball at p, `err` ticks off, with charge c.
-static func hit(p: Vector3, btn: int, c: float, err: int, aim: Vector2, incoming := 10.0, foot := 1.0, bounces := 1) -> Dictionary:
+static func hit(p: Vector3, btn: int, c: float, err: int, aim: Vector2, incoming := 10.0, foot := 1.0, bounces := 1, wild := true) -> Dictionary:
 	var m := MatchSim.new()
 	m.ph = MatchSim.Ph.RALLY
 	m.last_team = 1
@@ -49,6 +49,7 @@ static func hit(p: Vector3, btn: int, c: float, err: int, aim: Vector2, incoming
 	q.charge = c; q.err = err; q.last_q = foot; q.ax = aim.x; q.az = aim.y; q.b = btn; q.side = 1
 	q.over = p.y > T.OVER_MIN
 	m._hit(0)
+	m.ball.wild = wild
 	var r := fly(m.ball)
 	r.kind = m.last_kind
 	return r
@@ -83,9 +84,9 @@ func test_only_a_decent_kick_smash_escapes_from_the_back() -> void:
 				for err: int in [0, 2, 4, 7, -4]:
 					for ax: float in [-0.6, 0.0, 0.6]:
 						for az: float in [0.3, 0.6, 0.9]:
-							var r := hit(Vector3(0.3, 2.6, z), btn, c, err, Vector2(ax, az), 10.0, 1.0, 0)
+							var r := hit(Vector3(0.3, 2.6, z), btn, c, err, Vector2(ax, az), 10.0, 1.0, 0, false)      # without the luck of the fence
 							if r.escaped:
-								var ok: bool = btn == Inp.TOP and MatchSim.kick_grade(err, 1.0, c, z) >= T.tune.kick_cross or btn == Inp.FLAT and err == 0 and z < T.KICK_FROM
+								var ok: bool = btn == Inp.TOP and MatchSim.kick_grade(err, 1.0, MatchSim.loaded(T.K.KICK, c), az * T.HALF_L - MatchSim.kick_best(z)) >= T.tune.kick_cross or btn == Inp.FLAT and err == 0 and z < T.KICK_FROM
 								n[ok] = n.get(ok, 0) + 1
 	h.ok(n.get(true, 0) > 10, "a decent kick smash can: %s" % n)
 	h.ok(n.get(false, 0) == 0, "nothing else can: %s" % n)
@@ -93,7 +94,7 @@ func test_only_a_decent_kick_smash_escapes_from_the_back() -> void:
 func test_kick_smash_jumps_higher_than_flat() -> void:
 	for z: float in [2.5, 5.5, 8.5]:
 		for c: float in [0.0, 0.5, 1.0]:
-			for az: float in [0.3, 0.6, 0.9]:
+			for az: float in [0.5, 0.6, 0.9]:
 				var p := Vector3(0.3, 2.6, z)
 				var k := hit(p, Inp.TOP, c, 0, Vector2(0.1, az), 10.0, 1.0, 0)
 				var f := hit(p, Inp.FLAT, c, 0, Vector2(0.1, az), 10.0, 1.0, 0)

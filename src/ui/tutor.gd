@@ -26,8 +26,8 @@ const LESSONS := [
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand in the circle: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
-	{"t": "KICK SMASH", "s": "Now with {top}. It keeps its power, and the better the hit, the higher it comes back over the net. The percentage tells you: from about 65 it crosses, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
-	{"t": "RULO", "s": "Same button, {top}, but aim wide at the side fence. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.45), "n": 2},
+	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
@@ -398,7 +398,7 @@ func _on(e: Dictionary) -> void:
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.kind not in l.kind:
 		if T.K.RULO in l.kind and e.kind == T.K.KICK:
-			return "That was a kick smash. Aim wider: at the side fence, and not too deep."
+			return "That was a kick smash. Aim wider and shorter: at the side fence, not at the glass."
 		if T.K.VOLLEY in l.kind and e.kind == T.K.BLOCK:
 			return "That was a tap. Hold it a little before the ball arrives."
 		if T.K.BLOCK in l.kind and e.kind == T.K.VOLLEY:
@@ -413,8 +413,8 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 		return "%s by %d ms. Let go %s." % ["Early" if e.err > 0 else "Late", roundi(absi(e.err) * 16.67), "a touch later" if e.err > 0 else "a touch sooner"]
 	if (l.has("foot") or l.get("good", false)) and e.foot <= T.FOOT_OK:
 		return "On time, but from the wrong spot. Stand one step beside the ball before you swing."
-	if e.charge < float(l.get("charge", 0.0)):
-		return "On time, but only %d%% loaded. Press earlier and keep holding." % roundi(e.charge * 100.0)
+	if e.load < float(l.get("charge", 0.0)):
+		return "On time, but only %d%% loaded. Press earlier and keep holding." % roundi(e.load * 100.0)
 	return ""
 
 func _why_out() -> String:

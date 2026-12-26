@@ -24,7 +24,7 @@ const DRAG := 0.019
 const MAGNUS := 0.021
 const E_FLOOR := 0.77
 const E_GLASS := 0.73
-const GLASS_SOAK := [11.0, 17.0, 0.35]      # hit faster than this (m/s) the back glass swallows up to this share: a kick smash comes home, not over the house
+const GLASS_SOAK := [11.0, 17.0, 0.35]      # hit faster than this (m/s) the glass, back or side, swallows up to this share: a kick smash comes home, not over the house
 const E_MESH := 0.42
 const MU_FLOOR := 0.24
 const MU_GLASS := 0.16
@@ -40,7 +40,9 @@ const ACCEL_TOP := 9.0
 const BRAKE := 24.0                # stopping, and losing the old direction in a turn
 const CHARGE_SLOW := 0.45          # preparing a shot: get there first, then load
 const BACKPEDAL := 0.68            # away from the net while the ball is still in the air
-const DASH_SPEED := 7.0            # a push that saves the slow start, no sprint
+const DASH_SPEED := 7.0            # from a standstill: a push that saves the slow start
+const DASH_ADD := 3.8              # on the run: this much on top of the speed there already is that way ...
+const DASH_TOP := 9.5              # ... up to here
 const DASH_T := 8
 const DASH_CD := 150
 const SPLIT_BOOST := 1.22          # reward for being set when the opponent strikes
@@ -90,7 +92,7 @@ const SHOT := {
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,  -1.0,  0.0, 0.12, 2.6, 9.4, -0.25, 1.0],
-	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.0, 0.56, 1.0],
+	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.3, 0.56, 1.0],
 	K.BANDEJA:  [12.0, 15.0,  -5.0,  2.0, 0.55, 4.5, 9.0, 0.0, 0.35],
 	K.VIBORA:   [16.0, 22.0,   1.0, 11.0, 0.18, 4.5, 9.4, 0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
@@ -104,6 +106,7 @@ const TUNE := {
 	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],
 	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
 	"kick_time": ["Quality lost per tick off", 0.10, 0.02, 0.25],
+	"kick_aim": ["Quality lost per m off target", 0.17, 0.0, 0.4],
 	"kick_tap": ["Quality with no charge", 0.6, 0.2, 1.0],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
 	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
@@ -130,15 +133,20 @@ const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the s
 const RULO_GOOD := 0.75            # quality it takes; anything less finds the net, or the fence without a bounce
 const RULO_X := 4.2                # where it bounces, just in front of the fence
 const FENCE_DEAD := 0.085          # chance that the fence swallows the ball, about 1 in 12
+const FENCE_SOFT := [0.5, 0.75]    # share of its pace a ball keeps off the side fence, on top of the soft bounce
+const FENCE_TOP := 2.6             # m: no ball climbs higher than this off the side fence, so none leaves the court that way
 const FENCE_WILD := [5.0, 17.0]    # m/s straight into the fence: from here it is lively, from there all it can be
 const DIG := [1.05, 0.6]           # a good chiquita taken in the air below this height has to be lifted, at the second one fully
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
 
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
-const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home, and a kick smash loses quality
+const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home
+const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
+const KICK_AIM_OK := 1.0           # m off the best depth that cost nothing
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a bad one finds the net or lands too deep, it never balloons
-const VOLLEY_LOAD := 1.6           # there is no time to load at the net: a volley loads this much faster
+const QUICK_LOAD := 1.6            # there is no time to load at the net or under a lob: a volley, kick smash or rulo loads this much faster
+const VOLLEY_LATE := [0.6, 1.5]     # a volley met too late: share of its pace lost at the very latest, and how much further it is pulled off line
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a block, at the top it owns it
 
 

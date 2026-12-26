@@ -149,8 +149,8 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 	if b.y > T.OVER_MIN:
 		if ready and near < T.KICK_FROM - 0.6:
 			if r < 0.2:
-				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.4)]
-			return [Inp.TOP if r < 0.65 else Inp.FLAT, Vector2(gap * 0.6, 0.6)]
+				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
+			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)] if r < 0.65 else [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
 		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts
 	if air and near < 5.0:
 		if foes == 0 and r < 0.15:

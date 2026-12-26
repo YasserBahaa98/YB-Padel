@@ -220,7 +220,7 @@ func rally() -> void:
 	await _till(func() -> bool: return Net.roll.sim.ph == MatchSim.Ph.POINT and Net.roll.sim.pt == 30, 6000)
 	await snap("rally_point")
 
-const X4 := {"btn": Inp.TOP, "to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.28), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
+const X4 := {"btn": Inp.TOP, "to": Vector3(0.3, 0, 4.6), "at": Vector3(0, 0, 2.8), "pace": 6.0, "clr": 3.0, "aim": Vector2(0, 0.4), "opp": Vector3(-2.2, 0, -6.5), "opp2": Vector3(2.4, 0, -6)}
 const SAVE := {"wait": "exit", "btn": Inp.TOP, "from": Vector3(-1, 2.8, -2.6), "fk": T.K.KICK, "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4,
 	"at": Vector3(3.2, 0, 5.5), "run": [Vector3(4.4, 0, 1.4), Vector3(5.6, 0, 1.4), Vector3(7.6, 0, 5.0)], "hold": 30, "aim": Vector2(0, 0.6), "opp": Vector3(-2.0, 0, -3), "opp2": Vector3(2.4, 0, -3)}
 
@@ -240,6 +240,10 @@ func smash() -> void:
 
 func save() -> void:
 	var m := _scene(SAVE.duplicate(true))
+	await _till(func() -> bool: return m.bounces == 1 and m.pt > 1)
+	await _frames(4)
+	_want(m.exited == 0, "the way out is shown before it leaves")
+	await snap("save_early")
 	await _till(func() -> bool: return m.exited == 1)
 	await _frames(12)
 	await snap("save_run")
@@ -1477,6 +1481,16 @@ func spot() -> void:
 	await snap("spot_far")
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].t > 8)
 	await snap("spot_there")
+	await _till(func() -> bool: return m.last_slot == 0)
+	await _frames(12)
+	await snap("spot_short_hold")
+	m = _scene({"btn": Inp.TOP, "to": Vector3(0.6, 0, 8.4), "from": Vector3(0, 1, -8), "at": Vector3(0.3, 0, 6.8), "pace": 6.0, "clr": 3.0, "hold": 34, "aim": Vector2(0.1, 0.5)})
+	m.pl[0].p = m.smash_spot(0)[1]
+	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE and m.pl[0].t > 24)
+	await snap("spot_deep")
+	await _till(func() -> bool: return m.last_slot == 0)
+	await _frames(12)
+	await snap("spot_deep_hit")
 
 ## The lob lands where the pupil clicked, and a lesson can be played from there.
 func place() -> void:
