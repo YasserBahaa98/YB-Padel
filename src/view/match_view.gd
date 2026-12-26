@@ -54,13 +54,14 @@ var _cam_t := Vector3(0, 0.6, -1.5)
 var _cam_pv := Vector3.ZERO                    # and how fast they move, so a new target never jerks the camera
 var _cam_tv := Vector3.ZERO
 var _fov := 46.0
-# name, height, distance from the net, looked-at depth, fov, how much it follows sideways, how much it looks up after a lob.
-# All but the last keep your own back glass in the picture.
+# name, height, distance from the net, looked-at depth, fov, how much it follows sideways.
+# All but Courtside keep your own back glass in the picture.
 const VIEWS := [
-	["Club", 6.6, 18.2, 0.7, 45.0, 0.8, 0.40],
-	["TV", 10.2, 21.5, 1.3, 36.0, 0.35, 0.20],
-	["Balcony", 17.5, 15.5, 2.9, 46.0, 0.3, 0.0],
-	["Courtside", 5.6, 15.2, -1.5, 46.0, 1.0, 0.45],
+	["Club", 6.6, 18.2, 0.7, 45.0, 0.8],
+	["TV", 10.2, 21.5, 1.3, 36.0, 0.35],
+	["Balcony", 17.5, 15.5, 2.9, 46.0, 0.3],
+	["Courtside", 5.6, 15.2, -1.5, 46.0, 1.0],
+	["Fixed", 6.6, 18.2, 0.7, 45.0, 0.0],         # still while you are inside the cage, so a resting mouse keeps its aim
 ]
 var _cut := false                              # next live frame starts on its target instead of travelling there
 var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]     # where the walk back to position began
@@ -648,7 +649,7 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 	var out := clampf(absf(me.x) - T.HALF_W, 0.0, 4.0)
 	var v: Array = VIEWS[Opt.view]
 	var p := Vector3(clampf(me.x * 0.30 + b.x * 0.10, -2.0, 2.0) * v[5] + signf(me.x) * out * 0.8, v[1] + out * 0.25, v[2] * side)
-	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) * v[5] + signf(me.x) * out * 0.8, 0.6 + clampf(b.y - 3.6, 0.0, 5.0) * v[6], v[3] * side)
+	var t := Vector3(clampf(me.x * 0.24 + b.x * 0.16, -2.2, 2.2) * v[5] + signf(me.x) * out * 0.8, 0.6, v[3] * side)
 	var fov: float = v[4] + (6.0 if m.exited > 0 and m.ph == MatchSim.Ph.RALLY else 0.0)
 	if s >= 0 and out > 0.0:                       # chasing it round to their half: come along
 		var past := clampf(-me.z * side, 0.0, 10.0)
@@ -665,6 +666,9 @@ func _camera(m: MatchSim, dt: float, b: Vector3) -> void:
 		p = c + Vector3(sin(a) * gap, 1.9, -cos(a) * gap * MatchSim.zs(w))
 		p.x = clampf(p.x, -4.7, 4.7)
 		fov = 46.0
+	if v[5] == 0.0:                                # no shake or punch either
+		_trauma = 0.0
+		_kick = 0.0
 	var w := 6.4 if m.ph != MatchSim.Ph.RALLY else 9.0
 	if _cut:
 		_fov = fov

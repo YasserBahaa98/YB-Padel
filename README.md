@@ -28,7 +28,7 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Lob | Space | Y |
 | Touch: with kick smash or slice button | Q or Ctrl | LB or LT |
 | Dash | Shift | RB or RT |
-| Camera: Club, TV, Balcony, Courtside | C | Right stick click |
+| Camera: Club, TV, Balcony, Courtside, Fixed (still unless someone has to leave the cage) | C | Right stick click |
 | Emotes | 1 to 7 | D-pad (four of them) |
 | Menu | Esc | Start |
 | Back, in menus | Esc | B |

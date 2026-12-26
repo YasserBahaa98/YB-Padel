@@ -1193,7 +1193,7 @@ func clip() -> void:
 	Net.start_match()
 	for i in MatchView.VIEWS.size():
 		Opt.view = i
-		say.call("CAMERA: " + str(MatchView.VIEWS[i][0]).to_upper(), "C switches between four views")
+		say.call("CAMERA: " + str(MatchView.VIEWS[i][0]).to_upper(), "C switches between five views")
 		await _frames(60 * 6)
 	Opt.view = 0
 
@@ -1311,6 +1311,43 @@ func views() -> void:
 		var m := _scene({"btn": Inp.FLAT, "to": Vector3(1.6, 0, 7.8), "at": Vector3(0.4, 0, 9.2), "pace": 14.0, "hold": 20, "wait": "wall"})
 		await _till(func() -> bool: return m.walled and m.bounces == 1 and m.ball.p.z > 9.8)
 		await snap("view%d" % i)
+	Opt.view = 0
+
+## A high lob seen by every camera: how far a resting mouse's aim drifts, and whether the ball stays in the picture. Fixed must not drift.
+func steady() -> void:
+	for i in MatchView.VIEWS.size():
+		for c in get_children():
+			c.free()
+		_game()
+		Opt.view = i
+		var m := _scene({"btn": Inp.LOB, "to": Vector3(1.6, 0, 6.0), "at": Vector3(0.9, 0, 6.8), "pace": 11.0, "hold": 40})
+		app.view._cut = true                       # start settled, so only the rally itself can move it
+		await _frames(30)
+		var cam: Camera3D = app.view.cam
+		var size := get_viewport().get_visible_rect().size
+		var drift := Vector2.ZERO
+		var tilt := 0.0
+		var top := 0.0
+		var seen := true
+		var from := Vector3.INF
+		var x0 := cam.rotation.x
+		var snapped := false
+		for k in 400:
+			await get_tree().process_frame
+			if m.ph != MatchSim.Ph.RALLY:
+				break
+			var at: Vector3 = Plane.PLANE_XZ.intersects_ray(cam.project_ray_origin(size * Vector2(0.55, 0.35)), cam.project_ray_normal(size * Vector2(0.55, 0.35)))
+			if from == Vector3.INF:
+				from = at
+			drift = drift.max(Vector2(absf(at.x - from.x), absf(at.z - from.z)))
+			tilt = maxf(tilt, absf(rad_to_deg(cam.rotation.x - x0)))
+			top = maxf(top, m.ball.p.y)
+			seen = seen and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(app.view.ball.global_position))
+			if not snapped and m.last_slot == 0 and m.ball.p.y > 4.5:
+				snapped = true
+				await snap("steady%d" % i)
+		var bad: bool = not snapped or not seen or (MatchView.VIEWS[i][5] == 0.0 and drift.length() > 0.001)
+		print("%s %s: aim drifts %.2f m across, %.2f m deep, tilt %.2f deg, ball up to %.1f m, in the picture %s" % ["FAIL" if bad else "ok  ", MatchView.VIEWS[i][0], drift.x, drift.y, tilt, top, seen])
 	Opt.view = 0
 
 ## Plays the whole tutorial through the menu button, as a decent pupil, and photographs every lesson.
