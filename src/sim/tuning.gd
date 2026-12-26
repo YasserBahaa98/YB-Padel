@@ -100,7 +100,7 @@ const SHOT := {
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
-## The numbers of the kick smash and the lob. The shot lab and the tutorial change them live; a match always has these defaults.
+## The numbers of the kick smash and the lob. The shot lab changes them live; everywhere else they are these defaults.
 ## name: [what the slider says, value, from, to]
 const TUNE := {
 	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],

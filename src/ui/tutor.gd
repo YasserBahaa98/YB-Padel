@@ -3,8 +3,6 @@ class_name Tutor extends Control
 
 signal done
 
-static var file := "user://lab.cfg"      # the numbers tried out here and in the shot lab, never used by a match
-
 const KEY := {"move": ["W A S D", "Left stick"], "aim": ["mouse", "right stick"], "flat": ["Left click", "X"], "slice": ["Right click", "B"], "top": ["E", "A"],
 	"lob": ["Space", "Y"], "touch": ["Q", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"], "place": ["R", "L3"]}
 
@@ -28,7 +26,7 @@ const LESSONS := [
 	{"t": "BLOCK", "s": "At the net there is no time. Tap {flat} just before the ball reaches you. It tames normal shots, but a real smash will only pop up.", "feed": NETTED, "kind": [T.K.BLOCK], "key": "flat", "n": 1},
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Fast and low off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
-	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about {cross} it comes back over the net, from {finish} it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
@@ -71,11 +69,6 @@ var _dots: Label
 var _say: Label
 var _foot: Label
 var _panel: PanelContainer
-var _side: PanelContainer        # the sliders
-var _box: VBoxContainer
-var _more := false               # they are open
-var _aim := Vector2(0.1, 0.6)
-var _held := false               # a press that began on the panel stays off the racket
 
 func _init(v: MatchView, h: Hud, first := -1) -> void:
 	view = v
@@ -113,13 +106,6 @@ func _ready() -> void:
 	_foot = UI.label("", 20, UI.DIM, 500, 90)
 	for c: Control in [_head, _title, _text, _dots, _say, _foot]:
 		box.add_child(c)
-	_load()
-	_side = UI.panel(0.88, 20)
-	_side.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	_side.grow_horizontal = GROW_DIRECTION_BEGIN
-	_side.offset_right = -24
-	_side.offset_top = 24
-	add_child(_side)
 	roll = Net.roll
 	m = roll.sim
 	m.replays = false
@@ -140,8 +126,6 @@ func pick(i: int) -> void:
 	_go(maxi(i, 0))
 
 func _exit_tree() -> void:
-	T.tune = T.defaults()
-	hud.quiet = false
 	hud.lesson = false
 	view.teach = false
 	Net.local_input = view.controls.sample
@@ -164,7 +148,6 @@ func _go(i: int) -> void:
 	_view0 = Opt.view
 	_say.text = ""
 	placed = false
-	_build()
 	_phase("place" if single and LESSONS[at].get("feed", {}) == HIGH else ("home" if LESSONS[at].has("kind") else "live"))
 
 ## The feed of this lesson, moved to where the pupil asked for it. They start in front of it, as after a real lob.
@@ -206,8 +189,6 @@ func _finish() -> void:
 	_phase("off")
 	_mark.visible = false
 	_panel.visible = false
-	_side.visible = false
-	hud.quiet = false
 	hud.call_out("GRADUATED", "The rest is sweat. Go and ruin a friendship.", UI.LEMON)
 	Sfx.ui("match_win", -4.0)
 	Sfx.crowd("roar", 0.0)
@@ -220,19 +201,7 @@ func _input_now() -> int:
 	if phase == "home" and not LESSONS[at].has("run"):
 		var d := _home() - m.pl[0].p
 		return Inp.pack(Vector2(d.x, d.z) * 3.0 if d.length() > 0.12 else Vector2.ZERO, view.controls.aim, 0)
-	var i := view.controls.sample()
-	if view.controls.pad or not _side.visible:
-		return i
-	var on := _side.get_global_rect().has_point(get_global_mouse_position())
-	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if not down:
-		_held = false
-	elif on and m.pl[0].st != Pl.CHARGE:
-		_held = true
-	if not on and not _held:
-		_aim = view.controls.aim
-		return i
-	return Inp.pack(Inp.move(i), _aim, Inp.btn(i) & ~(Inp.FLAT | Inp.SLICE) if down else Inp.btn(i))
+	return view.controls.sample()
 
 func _home() -> Vector3:
 	var l: Dictionary = LESSONS[at]
@@ -400,94 +369,6 @@ func _serve() -> void:
 	m.pt = 0
 	_phase("live")
 
-# ------------------------------------------------------------------ the numbers of the kick smash
-
-## Which numbers count here. The lob's belong to the shot lab, where they can be seen.
-func _mine(k: String) -> bool:
-	return k.begins_with("kick_")
-
-func _load() -> void:
-	var c := ConfigFile.new()
-	c.load(file)
-	for k: String in T.TUNE:
-		if _mine(k):
-			T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
-
-func _save() -> void:
-	var c := ConfigFile.new()
-	c.load(file)                    # keep the numbers that are not ours
-	for k: String in T.tune:
-		if _mine(k):
-			c.set_value("tune", k, T.tune[k])
-	c.save(file)
-
-## No focus here: Space and the arrows belong to the player on court.
-func _button(text: String, cb: Callable, col: Color) -> Button:
-	var b := Button.new()
-	b.text = text
-	UI.style(b, col, 24)
-	b.focus_mode = FOCUS_NONE
-	b.pressed.connect(cb)
-	return b
-
-func _row(title: String, a: float, b: float, at_: float, show: Callable, cb: Callable) -> void:
-	var r := UI.slider(title, 0.0, func(_x: float) -> void: pass)
-	(r.get_child(0) as Label).add_theme_font_size_override("font_size", 22)
-	var s: HSlider = r.get_child(1)
-	s.min_value = a; s.max_value = b; s.step = (b - a) / 200.0
-	s.value = at_
-	s.custom_minimum_size.x = 210
-	s.focus_mode = FOCUS_NONE
-	var v := UI.label(show.call(at_), 22, UI.CREAM, 700, 90)
-	v.custom_minimum_size.x = 62
-	r.add_child(v)
-	s.value_changed.connect(func(x: float) -> void:
-		v.text = show.call(x)
-		cb.call(x))
-	_box.add_child(r)
-
-func _new_box() -> void:
-	if _box:
-		_side.remove_child(_box)
-		_box.queue_free()
-	_box = UI.vbox(7)
-	_side.add_child(_box)
-	_side.reset_size.call_deferred()
-
-## The kick smash lesson has a button that opens the sliders.
-func _build() -> void:
-	_side.visible = LESSONS[at].t == "KICK SMASH"
-	hud.quiet = _side.visible and _more
-	_new_box()
-	_box.add_child(_button("Close the numbers" if _more else "Kick smash numbers", func() -> void:
-		_more = not _more
-		_build(), UI.LEMON))
-	if _more:
-		_sliders("kick_")
-
-func _sliders(prefix: String) -> void:
-	_box.custom_minimum_size.x = 610
-	for k: String in T.TUNE:
-		if k.begins_with(prefix):
-			var e: Array = T.TUNE[k]
-			_row(e[0], e[2], e[3], T.tune[k], func(x: float) -> String: return "%.2f" % x if e[3] < 10.0 else "%.1f" % x, func(x: float) -> void:
-				T.tune[k] = x
-				_save())
-	var low := UI.hbox(10)
-	low.add_child(_button("Back to normal", func() -> void:
-		for k: String in T.TUNE:
-			if k.begins_with(prefix):
-				T.tune[k] = T.TUNE[k][1]
-		_save()
-		_build(), UI.CORAL))
-	low.add_child(_button("Copy numbers", func() -> void:
-		var s := "YB Padel test numbers"
-		for k: String in T.TUNE:
-			if _mine(k): s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.TUNE[k][1]]
-		DisplayServer.clipboard_set(s)
-		hud.toast("Copied. Paste it anywhere."), UI.MINT))
-	_box.add_child(low)
-
 # ------------------------------------------------------------------ what the pupil did
 
 func _on(e: Dictionary) -> void:
@@ -577,7 +458,6 @@ func _draw_text(l: Dictionary) -> void:
 	var s: String = l.s
 	for k: String in KEY:
 		s = s.replace("{%s}" % k, "[b][color=#ffd43d]%s[/color][/b]" % _key(k))
-	s = s.replace("{cross}", str(roundi(T.tune.kick_cross * 100.0))).replace("{finish}", str(roundi(T.tune.kick_finish * 100.0)))
 	if _text.text != s:
 		_text.text = s
 	var need: int = l.run.size() if l.has("run") else int(l.get("n", 1))

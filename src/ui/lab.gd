@@ -2,39 +2,113 @@ class_name Lab extends Tutor
 ## A court to try out the numbers of the kick smash and the lob: sliders, a machine that hits one of any quality, and what
 ## the ball did in figures. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
 
+static var file := "user://lab.cfg"
 const TABS := [["Kick smash", "KICK SMASH", "kick_"], ["Lob", "THE LOB", "lob_"]]
 
 var _tab := 0
+var _side: PanelContainer
+var _box: VBoxContainer
 var _quality := 0.8
+var _aim := Vector2(0.1, 0.6)
+var _held := false                # a press that began on the panel stays off the racket
 
 func _init(v: MatchView, h: Hud) -> void:
 	super(v, h, 0)
 
 func _ready() -> void:
-	super()
+	var c := ConfigFile.new()
+	if c.load(file) == OK:
+		for k: String in T.TUNE:
+			T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
+	_side = UI.panel(0.88, 20)
+	_side.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	_side.grow_horizontal = GROW_DIRECTION_BEGIN
+	_side.offset_right = -24
+	_side.offset_top = 24
+	add_child(_side)
 	hud.quiet = true
+	super()
 	_open(0)
 
-func _mine(_k: String) -> bool:
-	return true
+func _exit_tree() -> void:
+	super()
+	hud.quiet = false
+	T.tune = T.defaults()
+
+func _save() -> void:
+	var c := ConfigFile.new()
+	for k: String in T.tune:
+		c.set_value("tune", k, T.tune[k])
+	c.save(file)
 
 func _open(i: int) -> void:
 	_tab = i
 	for j in LESSONS.size():
 		if LESSONS[j].t == TABS[i][1]:
 			_go(j)
+	_build()
+
+## No focus here: Space and the arrows belong to the player on court.
+func _button(text: String, cb: Callable, col: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	UI.style(b, col, 24)
+	b.focus_mode = FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+func _row(title: String, a: float, b: float, at_: float, show: Callable, cb: Callable) -> void:
+	var r := UI.slider(title, 0.0, func(_x: float) -> void: pass)
+	(r.get_child(0) as Label).add_theme_font_size_override("font_size", 22)
+	var s: HSlider = r.get_child(1)
+	s.min_value = a; s.max_value = b; s.step = (b - a) / 200.0
+	s.value = at_
+	s.custom_minimum_size.x = 210
+	s.focus_mode = FOCUS_NONE
+	var v := UI.label(show.call(at_), 22, UI.CREAM, 700, 90)
+	v.custom_minimum_size.x = 62
+	r.add_child(v)
+	s.value_changed.connect(func(x: float) -> void:
+		v.text = show.call(x)
+		cb.call(x))
+	_box.add_child(r)
 
 func _build() -> void:
-	_new_box()
+	if _box:
+		_side.remove_child(_box)
+		_box.queue_free()
+	_box = UI.vbox(7)
+	_box.custom_minimum_size.x = 610
+	_side.add_child(_box)
 	var top := UI.hbox(10)
 	for i in TABS.size():
 		top.add_child(_button(TABS[i][0], _open.bind(i), UI.MINT if i == _tab else UI.LEMON))
 		(top.get_child(i) as Button).modulate.a = 1.0 if i == _tab else 0.6
 	_box.add_child(top)
-	_sliders(TABS[_tab][2])
+	for k: String in T.TUNE:
+		if k.begins_with(TABS[_tab][2]):
+			var e: Array = T.TUNE[k]
+			_row(e[0], e[2], e[3], T.tune[k], func(x: float) -> String: return "%.2f" % x if e[3] < 10.0 else "%.1f" % x, func(x: float) -> void:
+				T.tune[k] = x
+				_save())
+	var low := UI.hbox(10)
+	low.add_child(_button("Back to normal", func() -> void:
+		for k: String in T.TUNE:
+			if k.begins_with(TABS[_tab][2]):
+				T.tune[k] = T.TUNE[k][1]
+		_save()
+		_build(), UI.CORAL))
+	low.add_child(_button("Copy numbers", func() -> void:
+		var s := "YB Padel shot lab"
+		for k: String in T.TUNE:
+			s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.TUNE[k][1]]
+		DisplayServer.clipboard_set(s)
+		hud.toast("Copied. Paste it anywhere."), UI.MINT))
+	_box.add_child(low)
 	_box.add_child(UI.label("Machine", 25, UI.LEMON, 700, 85))
 	_row("Quality of its shot", 0.0, 1.0, _quality, func(x: float) -> String: return "%d%%" % roundi(x * 100.0), func(x: float) -> void: _quality = x)
 	_box.add_child(_button("Hit one", fire, UI.MINT))
+	_side.reset_size.call_deferred()
 
 ## The machine plays the shot from where the lobs come down, aimed where the pupil last pointed.
 func fire() -> void:
@@ -79,6 +153,23 @@ func fire() -> void:
 	for e in m.events:
 		roll.events.append(e)
 	m.events.clear()
+
+func _input_now() -> int:
+	if phase == "home":
+		return super()
+	var i := view.controls.sample()
+	if view.controls.pad:
+		return i
+	var on := _side.get_global_rect().has_point(get_global_mouse_position())
+	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if not down:
+		_held = false
+	elif on and m.pl[0].st != Pl.CHARGE:
+		_held = true
+	if not on and not _held:
+		_aim = view.controls.aim
+		return i
+	return Inp.pack(Inp.move(i), _aim, Inp.btn(i) & ~(Inp.FLAT | Inp.SLICE) if down else Inp.btn(i))
 
 func _on(e: Dictionary) -> void:
 	super(e)
@@ -129,7 +220,7 @@ func _miss(why: String) -> void:
 func _draw_text(_l: Dictionary) -> void:
 	_head.text = "SHOT LAB"
 	_title.text = TABS[_tab][0].to_upper()
-	_text.text = "Move the sliders on the right, then hit it with [b][color=#ffd43d]%s[/color][/b] or let the machine do it. Your changes are kept, but only for the lab and the tutorial's kick smash." % _key(LESSONS[at].key)
+	_text.text = "Move the sliders on the right, then hit it with [b][color=#ffd43d]%s[/color][/b] or let the machine do it. Your changes are kept, but only in here." % _key(LESSONS[at].key)
 	_dots.text = ""
 	_foot.text = "%s%s menu" % [_key("place") + " move the lob     " if _tab == 0 else "", "Start" if view.controls.pad else "Esc"]
 	if phase == "place":

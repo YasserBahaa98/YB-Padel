@@ -10,8 +10,6 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://shots")
 	get_window().size = Vector2i(1920, 1080)
 	Opt.path = "user://settings_test.cfg"
-	Tutor.file = "user://lab_test.cfg"      # not the player's own
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Tutor.file))
 	for n in a.slice(1):
 		for c in get_children():
 			c.free()
@@ -414,14 +412,14 @@ func moods() -> void:
 
 # ------------------------------------------------------------------ playing it like a person: only input events from here on
 
-func _button(text: String, root: Node = app.menu) -> BaseButton:
-	for b: BaseButton in root.find_children("*", "BaseButton", true, false):
+func _button(text: String) -> BaseButton:
+	for b: BaseButton in app.menu.find_children("*", "BaseButton", true, false):
 		if b is Button and b.is_visible_in_tree() and ((b as Button).text.begins_with(text) or b.tooltip_text == text):
 			return b
 	return null
 
-func _click(text: String, root: Node = app.menu) -> void:
-	var b := _button(text, root)
+func _click(text: String) -> void:
+	var b := _button(text)
 	if b == null:
 		print("WALK FAIL no button '%s' on page '%s'" % [text, app.menu.page])
 		return
@@ -1588,6 +1586,8 @@ func drill_saves() -> void:
 	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF"])
 
 func lab() -> void:
+	Lab.file = "res://build/lab_test.cfg"      # not the player's own
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Lab.file))
 	_game()
 	app.menu.show_page("main")
 	await _frames(20)
@@ -1638,46 +1638,6 @@ func lab() -> void:
 	Net.leave()
 	await _frames(5)
 	_want(T.tune == T.defaults(), "nothing leaks out of the lab")
-
-## The sliders in the kick smash lesson: kept for the tutorial and the lab, and no room or match ever has them.
-func numbers() -> void:
-	var c := ConfigFile.new()
-	c.set_value("tune", "lob_t0", 2.9)
-	c.save(Tutor.file)
-	_game()
-	var nr := 0
-	while Tutor.LESSONS[nr].t != "KICK SMASH": nr += 1
-	app.menu.tutorial.emit(nr)
-	await _frames(20)
-	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
-	_want(T.tune == T.defaults(), "the lob of the lab stays out of the tutorial")
-	await snap("numbers_shut")
-	await _click("Kick smash numbers", t)
-	await _frames(5)
-	var s: HSlider = t._box.find_children("*", "HSlider", true, false)[5]
-	s.value = 0.5                    # comes back over the net from
-	await _frames(5)
-	await snap("numbers_open")
-	_want(is_equal_approx(T.tune.kick_cross, s.value) and s.value < 0.52, "the slider counts: %.2f" % T.tune.kick_cross)
-	_want("50 it comes back" in t._text.text, "and the lesson says so")
-	c.load(Tutor.file)
-	_want(c.get_value("tune", "lob_t0") == 2.9, "the lob numbers of the lab survive")
-	t._go(nr + 1)
-	_want(not t._side.visible and not app.hud.quiet, "only in the kick smash lesson")
-	for mode: String in ["host", "client", "solo"]:
-		T.tune.kick_cross = 0.4
-		Net.mode = mode
-		Net._make_roll()
-		_want(T.tune == T.defaults(), "a match as %s has the normal numbers" % mode)
-		await _frames(3)
-		_want(T.tune == T.defaults() and app.find_children("*", "Tutor", true, false).is_empty(), "and keeps them")
-	Net.mode = "solo"
-	app.menu.tutorial.emit(nr)
-	await _frames(5)
-	_want(T.tune.kick_cross < 0.52, "back in the tutorial they are still there")
-	Net.leave()
-	await _frames(5)
-	_want(T.tune == T.defaults(), "and gone again outside")
 
 ## Every trail colour on a ball coming in, by day and by night.
 func trails() -> void:

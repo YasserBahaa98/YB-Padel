@@ -38,7 +38,7 @@ Settings has the graphics presets, time of day, camera, separate volumes for mus
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
 - **Faces**: Simple (two dots and a line), With cheeks (the same, rosy, and it laughs with an open mouth) or None. The crowd is always simple, or none.
 
-**Shot lab** in the main menu has sliders for the kick smash and the lob, a machine that hits one of any quality, and "Copy numbers" to share what you found. The kick smash lesson of the tutorial has the same kick smash sliders behind "Kick smash numbers". Changes are kept for the lab and the tutorial and never reach a match or a room.
+**Shot lab** in the main menu has sliders for the kick smash and the lob, a machine that hits one of any quality, and "Copy numbers" to share what you found. Changes stay in the lab.
 
 ## How it works
 
