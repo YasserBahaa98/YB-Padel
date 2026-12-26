@@ -556,10 +556,10 @@ func _lessons() -> void:
 	v.add_child(top)
 	var first: Button
 	if lesson >= 0:
-		first = UI.btn("Keep going: " + str(Tutor.LESSONS[lesson].t).capitalize(), show_page.bind(""), UI.MINT)
+		first = UI.btn("Keep going: " + str(Tutor.LESSONS[lesson].t).capitalize().replace("X 4", "X4"), show_page.bind(""), UI.MINT)
 		top.add_child(first)
 		if lesson + 1 < Tutor.LESSONS.size():
-			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize(), tutorial.emit.bind(lesson + 1), UI.MINT))
+			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize().replace("X 4", "X4"), tutorial.emit.bind(lesson + 1), UI.MINT))
 	else:
 		first = UI.btn("Start from the beginning", tutorial.emit.bind(-1), UI.MINT)
 		top.add_child(first)
@@ -570,7 +570,7 @@ func _lessons() -> void:
 	g.add_theme_constant_override("v_separation", 12)
 	v.add_child(g)
 	for i in Tutor.LESSONS.size():
-		var b := UI.btn("%d   %s" % [i + 1, str(Tutor.LESSONS[i].t).capitalize()], tutorial.emit.bind(i), UI.LEMON, 28)
+		var b := UI.btn("%d   %s" % [i + 1, str(Tutor.LESSONS[i].t).capitalize().replace("X 4", "X4")], tutorial.emit.bind(i), UI.LEMON, 28)
 		b.custom_minimum_size.x = 400
 		g.add_child(b)
 	var out := UI.btn("Back", back, UI.CORAL)

@@ -10,7 +10,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
 
-New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again. Settings can show FPS, latency and a small list of the controls while you play.
+New here? **Tutorial** in the main menu teaches every shot, in about four minutes. You can also pick any single lesson there and play it again, for example the **x4 challenge**: only a kick smash out over the back wall counts. Settings can show FPS, latency and a small list of the controls while you play.
 
 Empty seats are filled by bots: Normal, Hard or Insane, the host picks in the lobby or the pause menu. With more than four people the rest watch from the bench. Any time during a match a spectator can press **H** to ask for a seat; someone on court presses **H** to give up theirs, and they swap before the next serve. After a match everyone keeps their seat: in the lobby the host clicks a player and then the place they should go. The host sets doubles, singles, or singles court (the real 6 x 20 m court for two, instead of 10 x 20), games per set and sets to win.
 

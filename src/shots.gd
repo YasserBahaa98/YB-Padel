@@ -1469,7 +1469,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		return Inp.none()
 	var aim := Vector2(0, 0.6)
 	if l.has("zone"):
-		var z: Vector3 = l.zone[mini(t.n, 1)]
+		var z: Vector3 = l.zone[t.n % l.zone.size()]
 		aim = Vector2(z.x / (T.half_w * 0.93), 0.7)
 	if l.get("bot", false):
 		return Bot.think(m, 0, 1.0)
@@ -1648,6 +1648,36 @@ func drill(names := ["RULO", "READ THE FENCE", "DROP SHOT", "CHIQUITA"]) -> void
 				await snap("drill_%d" % (i + 1))
 			if t.n >= int(Tutor.LESSONS[i].n): break
 		_want(t.n >= int(Tutor.LESSONS[i].n), "%s: %d good, %s" % [nm, t.n, says])
+
+## The x4 challenge: aimed too deep, too short and too wide it says so, aimed right it counts.
+func drill_x4() -> void:
+	_game()
+	var i := 0
+	while Tutor.LESSONS[i].t != "THE X4 CHALLENGE": i += 1
+	app.menu.tutorial.emit(i)
+	await _frames(5)
+	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
+	var o := {"aim": Vector2(0, 0.44), "hold": 34}
+	Net.local_input = func() -> int:
+		if t.phase == "home":
+			return t._input_now()
+		var p := _pupil(t, t.m, {"run": []})
+		var best := t.m.best_contact(0, 90)
+		return Inp.pack(Vector2.ZERO, o.aim, Inp.btn(p) if best <= T.LEAD + o.hold else 0)
+	for c: Array in [[Vector2(0, 0.6), 34, "deep"], [Vector2(0, 0.33), 34, "short"], [Vector2(0, 0.44), 10, "loaded"], [Vector2(0, 0.44), 34, ""], [Vector2(0.1, 0.46), 34, ""]]:
+		o.aim = c[0]
+		o.hold = c[1]
+		var had := t.n
+		await _till(func() -> bool: return t.phase == "feed", 900)
+		await _till(func() -> bool: return t.phase == "live", 900)
+		if had == 0 and c[2] == "":
+			await _till(func() -> bool: return t.m.pl[0].st == Pl.CHARGE and t.m.pl[0].t > 15, 300)
+			await snap("x4_aim")
+		await _till(func() -> bool: return t.phase == "watch", 900)
+		_want(t.n == had + int(c[2] == "") and (c[2] == "" or c[2] in t._say.text), "aim %s hold %d: %s" % [c[0], c[1], t._say.text])
+		if had == 0 and c[2] == "":
+			await _frames(6)
+			await snap("x4_out")
 
 func drill_saves() -> void:
 	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF"])

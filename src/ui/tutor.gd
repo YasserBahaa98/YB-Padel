@@ -10,7 +10,10 @@ const DEEP := {"at": Vector3(0, 0, 8.4), "from": Vector3(0, 1, -7), "to": Vector
 const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, 6.4), "pace": 13.0, "clr": 0.35}
 const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 4.7), "pace": 6.0, "clr": 3.0}
 
-## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
+## A short lob: only right at the net can a kick smash leave over the back wall.
+const GIFT := {"at": Vector3(0, 0, 2.3), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 3.6), "pace": 6.0, "clr": 3.0}
+
+## kind: shots that count. charge: least load. good: must be on time. wall: off the glass. zone: where it must land. out: it must leave over the back wall. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
 const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are five views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
@@ -27,6 +30,7 @@ const LESSONS := [
 	{"t": "VOLLEY", "s": "Same ball, but hold {flat} a little first, so it goes back with interest.", "feed": NETTED, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "n": 2},
 	{"t": "FLAT SMASH", "s": "A high ball at the net is a gift. Stand on the footprints: you meet it well before it would land. Load {flat} and let go as the ring closes. Hard, and it jumps up off the glass.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Now with {top}. While you load, a ring on their side shows where it jumps highest: aim there. Close to the net that is by their service line, from the back it is near their glass. The percentage tells you: from about 65 it comes back over the net, from 86 it flies over everybody or out of the court.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
+	{"t": "THE X4 CHALLENGE", "s": "Por cuatro: off their glass and out over the back wall. It only works right at the net. Load {top} fully, let go on time, and land it in the green circle, straight ahead and shorter than a normal kick smash.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -4.4)], "out": true, "aim": Vector2(0, 0.44), "n": 1},
 	{"t": "RULO", "s": "Same button, {top}, but aim wide and short, at the side fence and not at the glass behind it. The marker turns yellow and jumps to it. Off the fence nobody knows where the ball goes. Only a good hit gets there: a poor one ends in the net or in the wire.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "Now it is your turn to suffer. The coach hits rulos into your side fence, left and right. Wait for the ball to come off it, then get it back any way you can.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
@@ -57,6 +61,7 @@ var hit := {}                    # what the pupil did with this ball
 var _t := 0                      # tick of the last phase change
 var _passed := false
 var _landed := false
+var _land := Vector3.ZERO
 var _run := 0
 var _down := 0                  # tick at which the ball lay on the ground
 var _misses := 0
@@ -261,7 +266,9 @@ func _process(_dt: float) -> void:
 			if l.has("foot") and hit.is_empty() and m.ph == MatchSim.Ph.RALLY:
 				_marker(spot, 1.1, true)
 			if l.has("zone"):
-				_marker(_zone(l), 3.4)
+				_marker(_zone(l), 1.6 if l.has("out") else 3.4)
+			if l.has("out"):
+				view.fx.land.visible = false      # that ring is where it jumps highest, which is too deep for this
 		"watch":                      # until the ball has come down, wherever that is
 			if m.ph == MatchSim.Ph.POINT:
 				m.pt = mini(m.pt, 60)
@@ -387,7 +394,15 @@ func _on(e: Dictionary) -> void:
 		"ball":
 			if e.hit == Ball.FLOOR and not hit.is_empty() and not _landed and phase == "live":
 				_landed = true
-				_judge(l, e.p)
+				_land = e.p
+				if not l.has("out") or e.p.z > 0.0 or not Ball.inside(e.p):
+					_judge(l, e.p)
+		"exit":
+			if l.has("out") and _landed and phase == "live":
+				if e.kind == 2:
+					_pass()
+				else:
+					_miss("Over the side: that is an x3. Aim straighter.")
 		"fault":
 			_miss("Fault. Into the box diagonally across, and over the net first.")
 		"point":
@@ -395,6 +410,17 @@ func _on(e: Dictionary) -> void:
 				_miss("Missed it. Stand one step to the side of the ball, then press %s." % _key(l.key))
 			elif not _landed:
 				_miss("Out. " + _why_out())
+			elif l.has("out"):
+				_miss(_why_in(l))
+
+## Why a kick smash that landed well did not leave over the back wall.
+func _why_in(l: Dictionary) -> String:
+	var off := absf(_zone(l).z) - MatchSim.kick_best(absf(hit.p.z)) - float(hit.aim_off)      # by where it was aimed, + is too short: a poor one is carried deeper than that
+	if absf(off) > 0.5:
+		return "Too %s. Land it in the green circle." % ("short" if off > 0.0 else "deep")
+	if absf(_land.x) > 2.0:
+		return "Too wide. Straight ahead is the shortest way out."
+	return "Good spot, but only %d%%. It takes %d%%: full load, perfect timing, both feet on the marker." % [roundi(hit.grade * 100.0), roundi(T.tune.kick_finish * 100.0)]
 
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.kind not in l.kind:
