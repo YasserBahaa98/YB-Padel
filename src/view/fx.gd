@@ -62,7 +62,7 @@ func _ready() -> void:
 	ring2.visible = false
 	drop = _quad(1.0, "dots")
 	way = _quad(1.0, "dots")
-	stand = _quad(1.0, "stand")
+	stand = _quad(0.85, "stand")
 	for x: MeshInstance3D in [drop, way]:
 		x.extra_cull_margin = 4.0
 	for x: MeshInstance3D in [drop, way, stand]:

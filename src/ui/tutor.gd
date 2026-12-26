@@ -243,7 +243,7 @@ func _process(_dt: float) -> void:
 			if l.has("run"):
 				_hold()
 				var to: Vector3 = l.run[_run]
-				_marker(to, 1.5, true)
+				_marker(to, 1.3, true)
 				if m.pl[0].p.distance_to(to) < 0.8 and (_run < 2 or m.pl[0].dash_cd > 0):
 					_run += 1
 					Sfx.ui("perfect", -10.0, 0.9 + 0.12 * _run)
@@ -259,7 +259,7 @@ func _process(_dt: float) -> void:
 				m.pt = mini(m.pt, 60 if m.ph == MatchSim.Ph.SERVE else 100)
 				m.faults = 0
 			if l.has("foot") and hit.is_empty() and m.ph == MatchSim.Ph.RALLY:
-				_marker(spot, 1.3, true)
+				_marker(spot, 1.1, true)
 			if l.has("zone"):
 				_marker(_zone(l), 3.4)
 		"watch":                      # until the ball has come down, wherever that is
