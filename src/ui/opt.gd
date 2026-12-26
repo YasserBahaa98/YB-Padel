@@ -25,10 +25,11 @@ static var time := 0
 static var face := 0             # index into FACES; saved as "faces", because "face" once counted differently
 static var court := 0
 static var view := 0             # camera, MatchView.VIEWS
+static var tilt := false         # the camera looks up after a lob, which also moves the aim under a resting mouse
 static var bots := 0             # Bot.LEVELS; the host's counts
 static var last_code := ""
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "bots", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "ring", "time", "face", "court", "view", "tilt", "bots", "last_code"]
 
 static func load_all() -> void:
 	var c := ConfigFile.new()

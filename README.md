@@ -33,7 +33,7 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Menu | Esc | Start |
 | Back, in menus | Esc | B |
 
-Settings has the graphics presets, time of day, camera, separate volumes for music, game effects and crowd, and two looks that only change your own screen:
+Settings has the graphics presets, time of day, camera, whether the camera looks up at lobs (off by default, because it moves your aim), separate volumes for music, game effects and crowd, and two looks that only change your own screen:
 
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.
 - **Faces**: Simple (two dots and a line), With cheeks (the same, rosy, and it laughs with an open mouth) or None. The crowd is always simple, or none.

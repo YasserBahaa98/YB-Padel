@@ -1315,11 +1315,13 @@ func views() -> void:
 
 ## A high lob seen by every camera: how far a resting mouse's aim drifts, and whether the ball stays in the picture. Fixed must not drift.
 func steady() -> void:
-	for i in MatchView.VIEWS.size():
+	for j in MatchView.VIEWS.size() * 2:
+		var i := j / 2
 		for c in get_children():
 			c.free()
 		_game()
 		Opt.view = i
+		Opt.tilt = j % 2 == 1
 		var m := _scene({"btn": Inp.LOB, "to": Vector3(1.6, 0, 6.0), "at": Vector3(0.9, 0, 6.8), "pace": 11.0, "hold": 40})
 		app.view._cut = true                       # start settled, so only the rally itself can move it
 		await _frames(30)
@@ -1345,10 +1347,12 @@ func steady() -> void:
 			seen = seen and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(app.view.ball.global_position))
 			if not snapped and m.last_slot == 0 and m.ball.p.y > 4.5:
 				snapped = true
-				await snap("steady%d" % i)
-		var bad: bool = not snapped or not seen or (MatchView.VIEWS[i][5] == 0.0 and drift.length() > 0.001)
-		print("%s %s: aim drifts %.2f m across, %.2f m deep, tilt %.2f deg, ball up to %.1f m, in the picture %s" % ["FAIL" if bad else "ok  ", MatchView.VIEWS[i][0], drift.x, drift.y, tilt, top, seen])
+				await snap("steady%d" % j)
+		var looks: bool = Opt.tilt and MatchView.VIEWS[i][6] > 0.0
+		var bad: bool = not snapped or not seen or looks != (tilt > 0.05) or (MatchView.VIEWS[i][5] == 0.0 and drift.length() > 0.001)
+		print("%s %s, looks up %s: aim drifts %.2f m across, %.2f m deep, tilt %.2f deg, ball up to %.1f m, in the picture %s" % ["FAIL" if bad else "ok  ", MatchView.VIEWS[i][0], Opt.tilt, drift.x, drift.y, tilt, top, seen])
 	Opt.view = 0
+	Opt.tilt = false
 
 ## Plays the whole tutorial through the menu button, as a decent pupil, and photographs every lesson.
 func tutorial() -> void:

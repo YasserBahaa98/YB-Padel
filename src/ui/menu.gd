@@ -504,7 +504,8 @@ func _opt(k: String, v: Variant) -> void:
 
 func _settings() -> void:
 	_shade(1000)
-	var v := _column(720, 90, 50)
+	var v := _column(720, 90, 40)
+	v.add_theme_constant_override("separation", 8)
 	_title(v, "SETTINGS", 64)
 	v.add_child(UI.pick("Graphics", Opt.QUALITY, Opt.quality, func(i: int) -> void: _opt("quality", i)))
 	v.add_child(UI.pick("Window", ["Windowed", "Fullscreen"], int(Opt.fullscreen), func(i: int) -> void: _opt("fullscreen", i == 1)))
@@ -515,6 +516,7 @@ func _settings() -> void:
 	v.add_child(UI.pick("Time of day", Opt.TIMES, Opt.time, func(i: int) -> void: _opt("time", i)))
 	v.add_child(UI.pick("Court", Opt.COURTS, Opt.court, func(i: int) -> void: _opt("court", i)))
 	v.add_child(UI.pick("Camera", MatchView.VIEWS.map(func(x: Array) -> String: return x[0]), Opt.view, func(i: int) -> void: _opt("view", i)))
+	v.add_child(UI.pick("Camera looks up at lobs", ["Off", "On"], int(Opt.tilt), func(i: int) -> void: _opt("tilt", i == 1)))
 	v.add_child(UI.pick("Faces", Opt.FACES, Opt.face, func(i: int) -> void: _opt("face", i)))
 	v.add_child(UI.pick("Timing ring", ["Off (show-off)", "On"], int(Opt.ring), func(i: int) -> void: _opt("ring", i == 1)))
 	v.add_child(UI.slider("Screen shake", Opt.shake, func(x: float) -> void: _opt("shake", x)))
