@@ -37,7 +37,7 @@ var in_replay := false
 const SEE := 1.0                               # ticks between drawing the dial and seeing it on a screen
 var _ring_t := 0.0
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
-var teach := false                             # in the tutorial the ring shows even when it is switched off
+var teach := false                             # tutorial and shot lab: the ring shows even when it is switched off, and so does the best aim of a kick smash
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -587,7 +587,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			if rd > 0.0:
 				kill = true
 				tgt = Vector2(signf(a.x) * (T.half_w - T.RULO_IN), rd)
-			else:                                                                  # where it has to land to jump highest; green when aimed there
+			elif teach:                                                            # where it has to land to jump highest; green when aimed there. In a match you have to know it
 				var best := MatchSim.kick_best(absf(m.path_at(m.smash_spot(s)[0]).z))
 				on_spot = MatchSim.aim_loss(tgt.y - best) <= 0.0
 				fx.land.visible = true
