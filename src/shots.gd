@@ -307,7 +307,7 @@ func _one(n: String, o: Dictionary, lead := 22, count := 24) -> void:
 	app.arena.hide_back(1)
 	await _till(func() -> bool: return m.pl[0].st == Pl.CHARGE)
 	await _till(func() -> bool:
-		var k: int = app.view.contact_in(m, 0)
+		var k: int = m.best_contact(0, 90)
 		return k >= 0 and k < lead or m.pl[0].st == Pl.SWING)
 	app.hud.process_mode = Node.PROCESS_MODE_DISABLED
 	app.hud.hide()
@@ -1195,9 +1195,8 @@ func clip() -> void:
 
 	var K := T.K
 	for e: Array in [
-			["TIMING: TOO EARLY", "Let go before the green: weak and wild", ground, {"btn": Inp.FLAT, "off": 6}, K.FLAT],
-			["TIMING: PERFECT", "Let go in the green: full power", ground, {"btn": Inp.FLAT}, K.FLAT],
-			["TIMING: TOO LATE", "Let go after the green", ground, {"btn": Inp.FLAT, "off": -6}, K.FLAT],
+			["HARDLY PREPARED", "A short hold: soft and short", ground, {"btn": Inp.FLAT, "hold": 6}, K.FLAT],
+			["WELL PREPARED", "Hold from their hit on: the full shot", ground, {"btn": Inp.FLAT, "hold": 60}, K.FLAT],
 			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
 			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
 			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
@@ -1287,31 +1286,64 @@ func marks() -> void:
 			await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD in range(1, t + 1))
 			await snap("marks_%s_%d" % [v[0], t])
 
-## The timing arc from far to landed, for a normal ball and for a hard one at the net.
+## Orange and green on all five courts, day and night, next to each other.
+func ball_colours() -> void:
+	_game()
+	Opt.timing = 0
+	var strip: Image = null
+	for c in Opt.COURTS.size():
+		Opt.court = c
+		Opt.time = c % 3
+		app.menu.options_changed.emit()
+		await _frames(40)
+		var m := _scene({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34})
+		for j in 2:
+			var step: int = [28, 11][j]
+			await _till(func() -> bool: return m.best_contact(0, 90) <= step and m.best_contact(0, 90) > 0, 400)
+			await _frames(1)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			if strip == null: strip = Image.create(5 * 380, 600, false, im.get_format())
+			var at := Vector2i(app.view.cam.unproject_position(app.view.ball.global_position) * float(im.get_width()) / get_viewport().get_visible_rect().size.x)
+			strip.blit_rect(im, Rect2i((at - Vector2i(190, 150)).clamp(Vector2i.ZERO, im.get_size() - Vector2i(380, 300)), Vector2i(380, 300)), Vector2i(c * 380, j * 300))
+	strip.save_png("res://shots/ball_colours.png")
+	print("SHOT ball_colours")
+	Opt.court = 0
+	Opt.time = 0
+
+## The ball on its way to you: its own colour, orange, green. On all five courts, plus one that wants the exact moment at the net.
 func beat() -> void:
 	_game()
 	Opt.timing = 0
-	for o: Array in [["", {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34}], ["_hard", {"btn": Inp.FLAT, "to": Vector3(0.6, 0, 9.0), "at": Vector3(0, 0, 3.0), "from": Vector3(0, 2.7, -4.0), "fk": T.K.SMASH, "pace": 30.0, "clr": 0.1, "hold": 6}]]:
+	for o: Array in [["", {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0, "hold": 34}], ["_far", {"btn": Inp.FLAT, "to": Vector3(0.7, 0, 5.2), "at": Vector3(-0.75, 0, 8.6), "pace": 12.0, "hold": 34}], ["_hard", {"btn": Inp.FLAT, "to": Vector3(0.6, 0, 9.0), "at": Vector3(0, 0, 3.0), "from": Vector3(0, 2.7, -4.0), "fk": T.K.SMASH, "pace": 30.0, "clr": 0.1, "hold": 6}]]:
 		var v: MatchView = app.view
 		await _frames(60)                       # the last one is gone
 		var m := _scene(o[1])
 		var ims: Array[Image] = []
 		var at: Array[Vector2i] = []
-		for step: int in [16, 8, 3, 0, -99, -100]:
-			await _till(func() -> bool: return v.beat and v.beat_t <= step if step > -99 else m.pl[0].st == Pl.RECOVER, 400)
-			await _frames(3 if step == -100 else 1)
+		var said := ""
+		for step: int in ([90, 34, 24, 15, 9, 2] if o[0] != "_hard" else [24, 18, 14, 10, 7, 2]):
+			await _till(func() -> bool: return m.best_contact(0, 90) <= step and m.best_contact(0, 90) > 0, 400)
+			await _frames(1)
 			await RenderingServer.frame_post_draw
 			ims.append(get_viewport().get_texture().get_image())
-			at.append(Vector2i(v.cam.unproject_position(m.pl[0].p) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x))
-			print("beat%s: %d wanted, line at %.1f, room %s, power %.2f, shown %s, let go at %d" % [o[0], step, v.beat_t, v.beat_room, v.power, v.beat, m.pl[0].err])
-		_want(absf(v.beat_t - m.pl[0].err) < 0.6, "the line stays where you let go")
-		var strip := Image.create(320 * 6, 400, false, ims[0].get_format())
+			at.append(Vector2i(v.cam.unproject_position(v.ball.global_position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x))
+			said += "%d: tone %.1f green %.1f arc %.2f   " % [m.best_contact(0, 90), v.tone, v.green, v.power]
+		print("beat%s  %s" % [o[0], said])
+		_want(ims.size() == 6 and (v.green > 0.9) == (o[0] != "_far"), "green only from a good spot")
+		var strip := Image.create(960, 160, false, ims[0].get_format())
 		for i in 6:
-			strip.blit_rect(ims[i], Rect2i(at[i] - Vector2i(25, 150), Vector2i(160, 200)), Vector2i(i * 160, 0))
-		strip = strip.get_region(Rect2i(0, 0, 960, 200))
-		strip.resize(1920, 400, Image.INTERPOLATE_NEAREST)
+			var c := (at[i] - Vector2i(80, 80)).clamp(Vector2i.ZERO, ims[0].get_size() - Vector2i(160, 160))
+			strip.blit_rect(ims[i], Rect2i(c, Vector2i(160, 160)), Vector2i(i * 160, 0))
+		strip.resize(1920, 320, Image.INTERPOLATE_NEAREST)
+		var near := Image.create(1920, 320, false, ims[0].get_format())      # and the ball itself, close up
+		for i in 6:
+			var bit := ims[i].get_region(Rect2i((at[i] - Vector2i(20, 20)).clamp(Vector2i.ZERO, ims[0].get_size() - Vector2i(40, 40)), Vector2i(40, 40)))
+			bit.resize(320, 320, Image.INTERPOLATE_NEAREST)
+			near.blit_rect(bit, Rect2i(0, 0, 320, 320), Vector2i(i * 320, 0))
+		near.save_png("res://shots/beat_near%s.png" % o[0])
 		strip.save_png("res://shots/beat_strip%s.png" % o[0])
-		ims[2].save_png("res://shots/beat_full%s.png" % o[0])
+		ims[3].save_png("res://shots/beat_full%s.png" % o[0])
 
 ## Every camera with the ball on our own back glass, the hardest spot to see.
 func views() -> void:
@@ -1457,10 +1489,10 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		if t.phase == "live" and t.hit.is_empty():
 			return Inp.pack(Vector2(to.x, to.z) * 3.0 if to.length() > 0.12 else Vector2.ZERO, aim, btn if q.st == Pl.CHARGE and m.best_contact(0, 90) > T.LEAD or (q.st == Pl.IDLE and to.length() < 0.15 and m.best_contact(0, 90) > T.LEAD) else 0)
 	if l.has("serve"):
-		var up: int = app.view.contact_in(m, 0)
+		var up: int = m._toss_left()
 		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or (m.ph == MatchSim.Ph.TOSS and (up < 0 or up > T.LEAD)) else 0)
 	var mv := Vector2.ZERO
-	var hold := 3 if l.kind == [T.K.BLOCK] else 34
+	var hold := 3 if l.kind[0] == T.K.BLOCK else 60
 	if T.K.SAVE in l.kind:
 		var go: Vector3 = Vector3(6.4, 0, 0.5) if l.has("want") and st.run.size() == 1 else st.run[0]      # stay on their half: only from there is there a net drive
 		if st.run.size() == 1 and m.exited > 0:
@@ -1478,8 +1510,9 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		mv = Vector2(under.x, under.z) * 4.0 if under.length() > 0.1 else Vector2.ZERO
 		hold = 12
 	var best := m.best_contact(0, 90)
-	var may: bool = (not l.get("wall", false) or m.walled) and (T.K.SAVE not in l.kind or m.exited > 0) and (T.K.JUMP not in l.kind or m.bounces == 1)
-	var on := best > T.LEAD + int(T.K.JUMP in l.kind) if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
+	var early: bool = l.get("wall", false) and l.has("charge") and not m.walled      # ready from the start, let go only after the glass
+	var may: bool = (not l.get("wall", false) or m.walled or early) and (T.K.SAVE not in l.kind or m.exited > 0) and (T.K.JUMP not in l.kind or m.bounces == 1)
+	var on := early or best > T.LEAD + int(T.K.JUMP in l.kind) if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)
 	return Inp.pack(mv, aim, btn if on else btn & Inp.DASH)
 
 ## A ball that passes, comes back off the glass and is played: the body turns side-on and the eyes stay on it.
@@ -1658,8 +1691,17 @@ func drill_x4() -> void:
 			await _frames(6)
 			await snap("x4_out")
 
+func drill_end() -> void:
+	await drill(["THE JUMP CHALLENGE", "BANDEJA AND VIBORA", "DROP SHOT", "CHIQUITA", "THE SERVE"])
+
+func drill_quality() -> void:
+	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "THE LOB", "VOLLEY", "HEAD HIGH", "BAJADA", "BLOCK A SMASH", "PUNISH A POOR SMASH"])
+
+func drill_fence() -> void:
+	await drill(["READ THE FENCE"])
+
 func drill_saves() -> void:
-	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF"])
+	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF", "THE SAVE CHALLENGE"])
 
 func lab() -> void:
 	Lab.file = "res://build/lab_test.cfg"      # not the player's own

@@ -10,6 +10,7 @@ static func setup(m: MatchSim, o: Dictionary) -> void:
 	m.last_team = 1
 	m.last_slot = 2
 	m.last_kind = o.get("fk", T.K.FLAT)
+	m.bite = o.get("bite", 1.0)
 	m.rally = 5
 	m.ball.p = o.get("from", Vector3(0, 1, -7))
 	var r := Shots.solve(m.ball.p, o.to, o.get("top", 0.0), 0.0, o.get("pace", 12.0), o.get("clr", 0.4))
@@ -110,9 +111,7 @@ func test_x3_over_the_side() -> void:
 	h.ok(r.x == 1 and r.point.why == MatchSim.Why.X3, "x3: exit %s, %s" % [r.x, r.point])
 
 func test_x4_needs_skill() -> void:
-	var r := scenario(OVERH.merged(X4, true).merged({"off": 5}, true))
-	h.ok(r.x != 2, "a badly timed smash must not go x4")
-	r = scenario(OVERH.merged(X4, true).merged({"hold": 4}, true))
+	var r := scenario(OVERH.merged(X4, true).merged({"hold": 4}, true))
 	h.ok(r.x != 2, "an uncharged smash must not go x4")
 	r = scenario(OVERH.merged({"btn": Inp.TOP, "aim": Vector2(0, 0.4)}))
 	h.ok(r.x != 2, "nor one aimed at the middle of their court")
@@ -129,10 +128,17 @@ func test_exit_save() -> void:
 		"at": Vector3(3.2, 0, 5.5), "run": [Vector3(4.4, 0, 1.4), Vector3(5.6, 0, 1.4), Vector3(7.6, 0, 5.0)], "hold": 30, "aim": Vector2(0, 0.6)}, BASE, T.K.SAVE)
 	h.ok(r.events.any(func(e): return e.type == "exit"), "the ball left the court first")
 
-func test_timing_direction() -> void:
-	var a := scenario(BASE.merged({"btn": Inp.FLAT, "off": 0}))
-	var e := scenario(BASE.merged({"btn": Inp.FLAT, "off": 6}))
-	var l := scenario(BASE.merged({"btn": Inp.FLAT, "off": -5}))
-	h.ok(a.hit.perfect, "on-time is perfect: %s" % a.hit)
-	h.ok(e.hit.err >= 4 and l.hit.err <= -4, "early %s late %s" % [e.hit.err, l.hit.err])
-	h.ok(e.point.team == 1 or l.point.team == 1, "bad timing at full power is punished")
+## The same preparation from the same spot is the same shot, whenever the button is let go.
+func test_any_moment_is_the_same_shot() -> void:
+	for x: Array in [[BASE, 0], [OVERH, 0], [{"to": Vector3(0.7, 0, 6), "at": Vector3(0, 0, 2.6), "pace": 15.0}, 0]]:
+		var ps := []
+		var land := []
+		for off in [-4, -2, 0, 3, 6, 9]:
+			var r := scenario(x[0].merged({"btn": Inp.FLAT, "off": off, "hold": 90}))
+			h.ok(not r.hit.is_empty(), "off %d" % off)
+			ps.append(snappedf(r.hit.power, 0.1))
+			var at: Array = r.events.filter(func(e: Dictionary) -> bool: return e.type == "ball" and e.hit == Ball.FLOOR and e.p.z < 0.0)
+			land.append(at[0].p if at else Vector3.ZERO)
+		var far := land.map(func(p: Vector3) -> float: return p.distance_to(land[2])).max() as float
+		print("    let go 4 ticks late to 10 early: %s m/s, lands within %.2f m" % [ps, far])
+		h.ok(ps.max() - ps.min() < 2.2 and far < 0.5, "always the same, but for the little less preparation of who lets go early")

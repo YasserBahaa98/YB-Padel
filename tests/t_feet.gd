@@ -59,7 +59,7 @@ func test_bad_feet_bad_shot() -> void:
 		h.ok(not r.hit or not r.hit.perfect or off < 0.6, "no perfect from %.1f m off" % off)
 	print("    power %s\n    feet  %s" % [speed, foot])
 	h.ok(foot[0] > 0.9 and speed[0] > 20.0, "standing right is rewarded")
-	h.ok(speed[3] < speed[0] * 0.75, "reaching is weak")
+	h.ok(speed[3] < speed[0] * 0.88 and speed[3] > speed[0] * 0.6, "reaching costs a little")
 	h.ok(foot[4] < 0.0, "too far is a miss, nobody is pulled to the ball")
 
 ## The smash marker is the perfect place, and standing too far back, even on the landing spot, costs power, not the ball.
@@ -148,15 +148,15 @@ func test_save_from_their_half() -> void:
 func test_lobs() -> void:
 	var air := []
 	var deep := []
-	for off in [0, -5]:           # clean, then late
-		var r := B.hit(Vector3(0.7, 0.9, 8.0), Inp.LOB, 1.0, off, Vector2(0, 0.9))
+	for c in [1.0, 0.0]:          # prepared, then not
+		var r := B.hit(Vector3(0.7, 0.9, 8.0), Inp.LOB, c, 0, Vector2(0, 0.9))
 		h.ok(r["in"], "the lob lands in")
 		var m := MatchSim.new()
 		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
 		m.bounces = 1
 		m.ball.p = Vector3(0.7, 0.9, 8.0)
 		var q := m.pl[0]
-		q.charge = 1.0; q.err = off; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
+		q.charge = c; q.err = 0; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
 		m._hit(0)
 		m.pl[2].p = Vector3(0, 0, -2.8)
 		var early := 99.0            # height at which the net player can first meet it

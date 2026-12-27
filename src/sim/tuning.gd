@@ -57,15 +57,24 @@ const P_RADIUS := 0.4
 # --- swing ---
 const LEAD := 6                    # ticks from release to ideal contact (also hides network latency)
 const LEAD_MIN := 1
-const LEAD_MAX := 15
+const OPEN := 16                   # let go this many ticks before the contact or any time later: the same shot every time ...
+const EARLY := 22                  # ... up to here it still gets there, but it is worse and worse
+const RISE := 16.0                 # ticks over which the ball takes on its green before a moment that has to be exact
+const EDGE := 0.7                  # what is left of the quality at the very edge
 const LATE := 2                    # this many ticks after the ball has passed the best spot the racket can still get to it
 const PERFECT := 2                 # |err| in ticks
 const GOOD := 4
 const SHOW := 36                   # the moment to let go is settled this many ticks ahead, and from then on it stays where it is
-const TIMING := 0.9                # share of a timing error that counts, on every shot
-const CHARGE_T := 40               # ticks to full charge
+const TIMING := 0.9                # share of a timing error that counts, on a serve
+const CHARGE_T := 40               # ticks to a full preparation, counted from the moment the other side hits the ball
+const QUICK_T := 14                # in a fast rally at the net less will do, never less than this
+const QUICK := 0.5                 # there it takes this share of the ball's flight
+const PREP_0 := 0.4                # quality without any preparation, from perfect feet
+const FEET_0 := 0.7                # what the worst feet leave of the quality
+const FINE := 0.9                  # from here on a shot is a perfect one
 const TAP := 7                     # shorter than this is a block
-const GLIDE := 3.6                 # m/s of the last small step into the ball
+const GLIDE := 3.6                 # m/s of the last small step into the ball ...
+const STEP_T := 8                  # ... which takes no longer than this many ticks
 const REACH := 0.90                # leftover distance to the ideal spot that still makes contact
 const REACH_OVER := 1.1            # the same for a high ball: a full arm and a racket
 const SET := 0.15                  # leftover distance that still counts as standing right
@@ -82,7 +91,7 @@ const Y_MAX := 3.2
 const RECOVER := 9
 const RECOVER_BIG := 17
 const MASH_T := 30                 # a press this soon after the last one, with no shot of your own in between, is mashing ...
-const MASH := 1.5                  # ... each of them spoils the next shot like this many ticks of bad timing ...
+const MASH := 0.15                 # ... each of them takes this share of the quality of the next shot ...
 const MASH_REC := 5                # ... and makes a missed swing take this many ticks longer
 
 const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
@@ -117,9 +126,7 @@ const SHOT := {
 const TUNE := {
 	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],
 	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
-	"kick_time": ["Quality lost per tick off", 0.10, 0.02, 0.25],
 	"kick_aim": ["Quality lost per m off target", 0.11, 0.0, 0.4],
-	"kick_tap": ["Quality with no charge", 0.6, 0.2, 1.0],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
 	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
@@ -178,12 +185,21 @@ const FLAT_T := 30                 # ticks a perfect lob holds the net players o
 const FLAT_NET := 5.0              # ... those closer to the net than this ...
 const FLAT_BACK := 1.0             # ... and not already on their way back at this speed (m/s)
 const FLAT_SLOW := 0.12            # what is left of their speed
-const QUICK_LOAD := 1.6            # there is no time to load at the net or under a lob: a volley, kick smash or rulo loads this much faster
-const VOLLEY_LATE := [0.6, 1.5]     # a volley met too late: share of its pace lost at the very latest, and how much further it is pulled off line
 const HOT := [21.0, 34.0]          # m/s: a ball met in the air above this gets away from a volley, at the top it owns it
-const HARD := [21.0, 27.0]         # m/s: a ball this fast met with less than half a load is a block, whatever the button; from the second speed on it is as hard as it gets
-const HARD_OK := [4.0, 1.0, 5.0]   # ticks off that still block it: at the first speed, at the second one anywhere up to their service line, and far behind it
-const HARD_BACK := 9.0             # m from the net where "far behind" begins
+const HARD := 21.0                 # m/s: a smash or a vibora this fast met with less than half a preparation is a block, whatever the button
+const FREE := 99
+## How precise the moment has to be to stop a real smash or vibora before it is off the glass: [how good a hit it was when it starts to get harder,
+## when it is as hard as it gets, ticks off allowed at the net, right behind the service line, and far back]. Any other ball never asks for it.
+const DANGER := {K.SMASH: [0.5, 0.8, 0, 1, 5], K.KICK: [0.5, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const TAME := 14.0                 # m/s: slower than this when it gets there, anybody blocks it
+const FLOAT := [0.55, 4.5]          # a ball less than this (m) above a normal swing and dropping slower than this (m/s) can also wait for a volley
+const HIGH := [1.1, 1.6, 0.1]      # m: a ball met between chest and head can be hit this share harder ...
+const LOW := [0.3, 0.8, 0.2]       # ... one near the floor softer ...
+const EASY_BALL := [14.0, 22.0]    # ... and only a slow one (m/s) gives itself up like that
+const WITH := 0.08                 # off the own glass it is on its way to them already: this much harder
+const ACROSS := 0.12               # flying fast across the body: this much softer
+const BAJADA_Y := 1.5              # off the glass and higher than this at contact: a bajada
+const HARD_BACK := 9.5             # m from the net where "far behind" begins
 const HARD_UP := [1.3, 4.4]        # m: a block goes up to anywhere between these, more often low than high ...
 const HARD_PACE := [8.0, 14.0]     # ... no faster along the ground than anywhere between these, m/s ...
 const HARD_DEEP := [4.5, 8.5]      # ... and lands anywhere between these, m behind the net

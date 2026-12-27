@@ -42,8 +42,8 @@ func test_kick_smash_scale() -> void:
 func test_rulo_needs_a_good_hit() -> void:
 	var why := {}
 	for i in 200:
-		var err: int = [0, 2, 3, 4, 7, -6, -8][i % 7]
-		var m := strike(Vector3(-3.0 + 0.02 * i, 2.7, 2.0 + 0.01 * i), Inp.TOP, 1.0, err, Vector2(0.95 if i % 2 else -0.95, 0.3))
+		var c: float = [1.0, 0.9, 0.8, 0.7, 0.3, 0.1, 0.0][i % 7]
+		var m := strike(Vector3(-3.0 + 0.02 * i, 2.7, 2.0 + 0.01 * i), Inp.TOP, c, 0, Vector2(0.95 if i % 2 else -0.95, 0.3))
 		if m.last_kind != T.K.RULO:
 			continue
 		var fence := false
@@ -52,8 +52,8 @@ func test_rulo_needs_a_good_hit() -> void:
 			fence = fence or m.events.any(func(e: Dictionary) -> bool: return e.type == "ball" and e.hit == Ball.MESH and m.bounces == 1)
 			m.events.clear()
 			if m.ph != MatchSim.Ph.RALLY: break
-		var good := absi(err) <= T.GOOD
-		h.ok((m.winner == 0) == good and fence == good, "err %d: team %d, fence %s" % [err, m.winner, fence])
+		var good := MatchSim.quality(c, 1.0) >= T.RULO_GOOD
+		h.ok((m.winner == 0) == good and fence == good, "prepared %.1f: team %d, fence %s" % [c, m.winner, fence])
 		var w: String = MatchSim.WHY_TXT[m.why]
 		why[w] = why.get(w, 0) + 1
 	print("    ", why)
@@ -80,8 +80,8 @@ func test_fence_is_wild_but_fair() -> void:
 func test_good_chiquita_is_lifted() -> void:
 	for y in [0.4, 0.9, 1.2]:
 		var out := []
-		for err in [0, 4]:
-			var m := strike(Vector3(0.3, 0.8, 7.5), Inp.TOP | Inp.TOUCH, 0.8, err, Vector2(0, 0.4))
+		for c in [1.0, 0.1]:
+			var m := strike(Vector3(0.3, 0.8, 7.5), Inp.TOP | Inp.TOUCH, c, 0, Vector2(0, 0.4))
 			m.bounces = 0; m.crossed = true
 			m.ball.p = Vector3(0, y, -3.0)
 			var q := m.pl[2]
@@ -90,16 +90,16 @@ func test_good_chiquita_is_lifted() -> void:
 			out.append(m.ball.v.length())
 		h.ok(out[0] < out[1] - 1.0 if y < 1.0 else out[0] > out[1] * 0.93, "taken at %.1f m: %s m/s" % [y, out])
 
-## Green spot, "PERFECT" and an ordinary hold near the net: that has to be a finisher, and the event says what was loaded.
+## Green spot, a full preparation near the net: that has to be a finisher. A shorter one is worth less, and the event says how much it was.
 func test_perfect_from_the_spot_is_a_great_one() -> void:
-	for x in [[14, 0.7, 0.86], [28, 0.98, 1.0], [40, 0.98, 1.0]]:
+	for x in [[14, 0.45, 0.65], [28, 0.7, 0.86], [42, 0.98, 1.0]]:
 		for clr in [2.0, 3.0, 4.0]:
 			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": x[0], "aim": Vector2(0.1, 0.68)}
 			var m := MatchSim.new()
 			S.setup(m, o.duplicate())
 			o.at = m.smash_spot(0)[1] + Vector3(0.2, 0, 0.3)
 			var e: Dictionary = S.scenario(o).hit
-			h.ok(e.kind == T.K.KICK and e.perfect and e.grade >= x[1] and e.grade <= x[2], "held %d ticks: %d%%, loaded %d%%" % [x[0], e.grade * 100, e.load * 100])
+			h.ok(e.kind == T.K.KICK and e.perfect == (e.grade > T.FINE) and e.grade >= x[1] and e.grade <= x[2], "held %d ticks: %d%%, loaded %d%%" % [x[0], e.grade * 100, e.load * 100])
 
 ## The further back it is struck, the closer to their glass it has to land; distance alone costs nothing.
 func test_kick_smash_is_judged_by_where_it_lands() -> void:

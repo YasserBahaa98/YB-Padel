@@ -35,14 +35,13 @@ var who: Array[Dictionary] = [{}, {}, {}, {}]  # slot -> {name, char, bot, me}
 var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
-const SEE := 1.0                               # ticks between drawing the timing arc and seeing it on a screen
-const HOLD := 0.4                              # s the line stays where you let go, after the swing
-var beat := false                              # the timing arc is up (Hud draws it) ...
-var beat_t := 0.0                              # ... this many ticks before the moment to let go, minus is late ...
-var beat_room := Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)      # ... and this much room is around it, see MatchSim.room
-var _rest := 0.0
+const SEE := 1.0                               # ticks between drawing the ball and seeing it on a screen
+var tone := 0.0                                # how far it has left its own colour ...
+var green := 0.0                               # ... and how far the green has filled the orange
+var _pop := 0.0                                # it swells for a moment as it turns green
+var _felt: ShaderMaterial
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
-var teach := false                             # tutorial and shot lab: the timing arc shows even when it is switched off, and so do the best aim of a kick smash and the way to a rulo
+var teach := false                             # tutorial and shot lab: the ball changes colour even when that is switched off, and there is help with the best aim of a kick smash and the way to a rulo
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
 var _hold := [0.0, 0.0, 0.0, 0.0]              # ticks of hit-stop owed per player
@@ -105,6 +104,9 @@ func _ready() -> void:
 	add_child(controls)
 	ball = load("res://assets/models/ball.glb").instantiate()
 	add_child(ball)
+	_felt = load("res://assets/models/ball_felt.tres").duplicate()
+	for mi: MeshInstance3D in ball.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _felt
 	for i in 4:
 		_d.append(Fruit.still())
 		var l := Label3D.new()
@@ -429,53 +431,35 @@ func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
 	var up := ax
 	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
 	var fr := Basis(x, up, x.cross(up))
-	var k := BALL_R                        # the model is a unit sphere
+	var k := BALL_R * (1.0 + 0.12 * tone + 0.35 * _pop)      # the model is a unit sphere
 	ball.global_transform = Transform3D(fr * Basis.from_scale(Vector3(side_s, st, side_s) * k) * fr.inverse() * _spin_rot, p)
 
 # ------------------------------------------------------------------ reading aids
 
-## Ticks until the ideal contact for the local player, or -1.
-func contact_in(m: MatchSim, slot: int) -> int:
-	if slot < 0:
-		return -1
-	if m.ph == MatchSim.Ph.TOSS and slot == m.server():
-		_tip.copy_from(m.ball)
-		var up := false
-		var best := -1
-		var bc := 0.12
-		for k in 50:
-			if _tip.v.y > 0.0:
-				up = true
-			if (up or m.pt > 14) and absf(_tip.p.y - 0.72) < bc:
-				bc = absf(_tip.p.y - 0.72)
-				best = k
-			for s in T.SUB:
-				_tip.step(T.DT / T.SUB)
-		return best
-	return m.best_contact(slot, 90)
-
-## Where the line on the timing arc is. It stops where you let go, so that you see where it landed.
-func _beat(m: MatchSim, q: Pl, s: int, was: bool, dt: float) -> void:
-	if q.st == Pl.SWING:
-		if q.hit_at > 0:
-			beat_t = move_toward(beat_t, float(q.err), dt * 60.0) if absf(beat_t - q.err) < 3.0 else float(q.err)
-		beat = was or q.hit_at > 0
-		_rest = HOLD if beat else 0.0
-	elif _rest > 0.0 and q.st != Pl.CHARGE:
-		_rest -= dt
-		beat = true
-	elif q.st in [Pl.IDLE, Pl.CHARGE]:
-		_rest = 0.0
-		var k := contact_in(m, s) if m.ph != MatchSim.Ph.RALLY or q.meet > 0 else -1      # it shows once the moment is settled
-		if k >= 0:
-			beat = true
-			beat_t = k - T.LEAD - roll.alpha - SEE
-			beat_room = m.room(s, k)
+## The ball itself says it: its own colour, then orange when you get to it from here, and green fills it from below: full means let go now.
+## No glow around it, so its edge stays sharp.
+func _signal(m: MatchSim, s: int, dt: float) -> void:
+	var c := Vector2(-1, 0)
+	if s >= 0 and (Opt.timing == 0 or teach) and m.pl[s].st in [Pl.IDLE, Pl.CHARGE] and (m.ph == MatchSim.Ph.TOSS or m.pl[s].meet > 0):
+		c = m.cue(s, roll.alpha + SEE)
+	var on := c.x >= 0.0
+	var was := green
+	tone = move_toward(tone, float(on), dt * 24.0)
+	if on:                                         # from a bad spot it stays orange: it can be hit, but not well
+		green = move_toward(green, c.y, dt * 20.0)
+	elif tone <= 0.0:
+		green = 0.0
+	if green >= 0.98 and was < 0.98:
+		_pop = 1.0
+	_pop = move_toward(_pop, 0.0, dt * 6.0)
+	_felt.set_shader_parameter("fill", green)
+	_felt.set_shader_parameter("tone", tone)
 
 var _smash := false              # the smash spot is showing
 
 func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var s := roll.seat
+	_signal(m, s, dt)
 	fx.shadow.visible = ball.visible
 	fx.shadow.position = Vector3(b.x, 0.012, b.z)
 	fx.shadow.scale = Vector3.ONE * clampf(1.6 - b.y * 0.10, 0.7, 1.6)
@@ -517,8 +501,6 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var jm := fx.stand.material_override as ShaderMaterial
 		jm.set_shader_parameter("col", UI.MINT if under else UI.LEMON)
 		jm.set_shader_parameter("amount", 1.0)
-	var was := beat
-	beat = false
 	fx.drop.visible = false
 	fx.reticle.visible = false
 	power = -1.0
@@ -527,8 +509,6 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		return
 	var q := m.pl[s]
 	var serving := m.server() == s and m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]
-	if Opt.timing == 0 or teach:                  # the tutorial always shows it
-		_beat(m, q, s, was, dt)
 	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
 		controls.point()
 		var a := controls.aim
@@ -570,13 +550,10 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
-		var c := MatchSim.loaded(T.K.KICK if q.b == Inp.TOP and _smash else T.K.FLAT, q.charge) if q.st == Pl.CHARGE else 0.0
-		if js[0] >= 0 or m.exited > 0 and controls.to_net and not kill and MatchSim.over_fence(b, side, a) or not controls.to_net and (q.b & Inp.LOB or q.b & Inp.TOUCH and not m.exited):
-			c = 0.0                       # holding longer does nothing for this shot: no power shown
-		elif q.st == Pl.CHARGE:
-			power = c
+		if q.st == Pl.CHARGE and js[0] < 0:            # a jump goes by its moment only
+			power = q.charge
 		var rc := fx.reticle.material_override as ShaderMaterial
-		rc.set_shader_parameter("charge", 0.0)          # power is shown under the timing arc, this one is only the aim
+		rc.set_shader_parameter("charge", 0.0)          # the preparation has its own arc, this one is only the aim
 		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if on_spot else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
@@ -802,35 +779,51 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		if e.perfect and e.charge > 0.6:
 			Sfx.crowd("ooh", -8.0)
 	if mine:
-		var c := UI.MINT if e.perfect else (UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL)
-		var tx := "PERFECT" if e.perfect else ("GOOD" if absi(e.err) <= T.GOOD else ("EARLY" if e.err > 0 else "LATE"))
-		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
-			c = UI.CORAL if e.foot < 0.35 and k != T.K.JUMP else UI.LEMON
-			if absi(e.err) <= T.GOOD:
-				tx = "ON TIME"
-		if not e.perfect and absi(e.err) > T.PERFECT:
-			tx += "  %d ms" % roundi(absi(e.err) * 16.67)
-		if e.foot <= T.FOOT_OK and k != T.K.SERVE:
-			tx += "  · just reached it" if k == T.K.JUMP else "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
-		if e.get("heat", 0.0) > 0.4 and k == T.K.BLOCK:
-			tx += "  · too hot for a tap"
+		var c := UI.MINT
+		var tx := "PERFECT"
+		if e.exact:                                    # a serve, a jump, a real smash or a vibora: the moment counts
+			if not e.perfect:
+				tx = "GOOD" if absi(e.err) <= T.PERFECT else ("EARLY" if e.err > 0 else "LATE")
+				c = UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL
+				if absi(e.err) > 1:
+					tx += "  %d ms" % roundi(absi(e.err) * 16.67)
+		elif k == T.K.BLOCK and e.foot > T.FOOT_OK:    # a tap is not meant to be more than that
+			tx = "BLOCKED"
+			c = UI.CREAM
+		elif not e.perfect:
+			tx = "GOOD" if e.q >= 0.72 else ("SO-SO" if e.q >= 0.5 else "POOR")
+			c = UI.LEMON if e.q >= 0.72 else (UI.CREAM if e.q >= 0.5 else UI.CORAL)
 		if e.get("beaten", false):
-			tx += "  · that one wants it dead on time"
+			c = UI.CORAL
+			tx += "  · that one wants it dead on time" if e.err != 0 else "  · that one wants you in the right spot"
 		elif e.get("mash", 0) > 0:
 			tx += "  · one press only"
+		elif not e.perfect and k != T.K.SERVE:         # and what it lost most by
+			var by_feet: float = (1.0 - T.FEET_0) * (1.0 - e.foot)
+			var by_prep: float = 0.0 if k in [T.K.JUMP, T.K.BLOCK] else (1.0 - T.PREP_0) * (1.0 - e.load)
+			if k == T.K.JUMP and e.foot <= T.FOOT_OK:
+				tx += "  · just reached it"
+			elif not e.exact and e.err + T.LEAD > T.OPEN + 1 and by_prep < 0.3:
+				tx += "  · let go too soon"
+			elif not e.exact and e.err + T.LEAD < T.LEAD_MIN:
+				tx += "  · let go too late"
+			elif by_feet > maxf(by_prep, 0.05):
+				tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
+			elif by_prep > 0.05:
+				tx += "  · %d%% prepared" % roundi(e.load * 100.0)
 		if e.get("dig", 0.0) > 0.4:
 			tx += "  · at your feet"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
 		popped.emit(tx, beside, c, 40 if e.perfect else 32)
 		var pct := ""
 		if k in [T.K.KICK, T.K.RULO]:                 # and what it lost most by, beyond timing and feet
-			var by_load: float = 1.0 - lerpf(T.tune.kick_tap, 1.0, e.load)
+			var by_load: float = (1.0 - T.PREP_0) * (1.0 - e.load)
 			var by_aim := MatchSim.aim_loss(e.aim_off)
 			pct = "  %d%%" % roundi(e.grade * 100.0)
 			if e.far_net > maxf(0.04, maxf(by_load, by_aim)):
 				pct += "  · closer to the net"
 			elif maxf(by_load, by_aim) > 0.04:
-				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% loaded" % roundi(e.load * 100.0)
+				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% prepared" % roundi(e.load * 100.0)
 			if e.corner:
 				pct += "  · into the side glass"
 		popped.emit(T.K_NAME[k] + pct + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
@@ -978,7 +971,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; beat = false; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; tone = 0.0; _felt.set_shader_parameter("tone", 0.0); fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

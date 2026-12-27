@@ -1,13 +1,14 @@
 extends RefCounted
 var h
-## The settled moment, hard balls, mashing and the speed limit.
+## The settled moment, the few balls that want it exactly, mashing and the speed limit.
 
-static func strike(z: float, speed: float, err: int, n: int, mash := 0, btn := Inp.FLAT, charge := 0.0) -> MatchSim:
+static func strike(z: float, speed: float, err: int, n: int, mash := 0, btn := Inp.FLAT, charge := 0.0, kind := T.K.SMASH, bite := 1.0) -> MatchSim:
 	var m := MatchSim.new()
 	m.replays = false
 	m.ph = MatchSim.Ph.RALLY
 	m.last_team = 1; m.last_slot = 2; m.rally = n; m.tick = n * 13; m.crossed = true
-	m.ball.p = Vector3(-2.0 + n * 0.2, 1.2, z)
+	m.last_kind = kind; m.bite = bite
+	m.ball.p = Vector3(-2.0 + n % 20 * 0.2, 1.2, z)
 	m.ball.v = Vector3(0, -1, speed)
 	var q := m.pl[0]
 	q.p = Vector3(m.ball.p.x - 0.7, 0, z + 0.4); q.b = btn; q.err = err; q.last_q = 1.0; q.az = 0.7; q.mash = mash; q.charge = charge
@@ -26,93 +27,74 @@ func test_hard_balls_want_precision() -> void:
 	for z in [1.5, 4.0, 6.9]:
 		var tops := []
 		var pace := []
-		for n in 20:
-			for err in [-1, 0, 1]:
+		for n in 60:
+			for err in [0]:
 				var m := strike(z, 31.0, err, n)
 				var sp := Vector2(m.ball.v.x, m.ball.v.z).length()
 				pace.append(sp)
-				h.ok(sp < 14.5, "a block is no counter-attack: %.1f" % sp)
+				h.ok(sp < 15.5, "a block is no counter-attack: %.1f" % sp)
 				tops.append(lands(m))
-			for err in [-3, -2, 2, 3]:
+			for err in [-2, -1, 1, 2]:
 				h.ok(lands(strike(z, 31.0, err, n)) < 0.0, "not dead on time at %.1f m is lost" % z)
 			h.ok(lands(strike(z, 31.0, 0, n, 2)) < 0.0, "mashing does not block it")
 		tops.sort(); pace.sort()
 		print("    from %.1f m: up to %.1f / %.1f / %.1f m, %.0f / %.0f / %.0f km/h (lowest, middle, highest)" % [z, tops[0], tops[30], tops[-1], pace[0] * 3.6, pace[30] * 3.6, pace[-1] * 3.6])
 		h.ok(tops.min() > 0.0 and tops.max() - tops.min() > 1.5, "in, at any height: %.1f to %.1f" % [tops.min(), tops.max()])
 	for err in [-4, 4]:
-		h.ok(lands(strike(9.3, 31.0, err, 3)) > 0.0, "kinder at the back")
-	h.ok(lands(strike(3.0, 12.0, 3, 3)) > 0.0, "a normal ball is as easy as ever")
+		h.ok(lands(strike(9.5, 31.0, err, 3)) > 0.0, "kinder at the back")
+	h.ok(lands(strike(7.5, 25.0, 1, 3)) > 0.0 and lands(strike(7.5, 25.0, 3, 3)) < 0.0, "a frame of room right behind the service line")
 	var hold := strike(3.0, 28.0, 0, 3, 0, Inp.FLAT, 0.8)
 	var sp := hold.ball.v.length()
-	h.ok(sp > 12.0 and lands(hold) > 0.0, "a loaded volley still holds: %.1f" % sp)
+	h.ok(sp > 12.0 and lands(hold) > 0.0, "a prepared volley still holds: %.1f" % sp)
 
-## What the timing bar promises is what the rules do: every ball let go in its green or yellow comes back, just outside a hard one is lost.
-func test_the_bar_tells_the_truth() -> void:
-	for c: Array in [[2.0, 31.0], [4.0, 24.0], [9.3, 31.0], [4.0, 12.0]]:
-		var m := MatchSim.new()
-		m.replays = false
-		m.ph = MatchSim.Ph.RALLY
-		m.last_team = 1; m.last_slot = 2; m.crossed = true
-		m.ball.p = Vector3(0, 1.3, c[0] - c[1] * 0.1)
-		m.ball.v = Vector3(0, 0, c[1])
-		m.pl[0].p = Vector3(-0.7, 0, c[0] + 0.4)
-		var w := m.room(0, 6)
-		var sp := (m.path_at(6) - m.path_at(5)).length() * T.HZ
-		print("    %.0f km/h at %.1f m: %s" % [c[1] * 3.6, c[0], w])
-		h.ok((w == Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)) == (c[1] < T.HARD[0] or c[0] > 9.0), "only a hard ball at the net is tighter")
-		if c[0] < 9.0:
-			for err in range(-w.z, w.z + 1):
-				h.ok(lands(strike(c[0], sp, err, 3)) > 0.0, "%d inside the bar comes back" % err)
-		if c[1] > T.HARD[0] and c[0] < 7.0:
-			h.ok(lands(strike(c[0], sp, w.z + 1, 3)) < 0.0 and lands(strike(c[0], sp, -w.z - 1, 3)) < 0.0, "outside it is lost")
+## How precise you have to be depends on the shot and on how well it was hit, and on nothing else.
+func test_who_wants_the_exact_moment() -> void:
+	var fly := Vector3(0, -2, 28)
+	var ok := func(k: int, q: float, z: float) -> int: return MatchSim.block_ok(k, q, fly, z, 1.0)
+	print("    ticks of room for a smash hit 50 / 65 / 80 / 100 %%: at the net %s, behind the service line %s" % [[0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 3.0)), [0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 7.6))])
+	h.ok(ok.call(T.K.SMASH, 1.0, 3.0) == 0 and ok.call(T.K.SMASH, 1.0, 7.6) == 1, "a good smash")
+	h.ok(ok.call(T.K.VIBORA, 1.0, 3.0) == 4 and ok.call(T.K.VIBORA, 1.0, 7.6) == T.FREE, "a good vibora")
+	h.ok(ok.call(T.K.SMASH, 0.5, 3.0) == T.FREE and ok.call(T.K.VIBORA, 0.6, 3.0) == T.FREE, "a poor one is anybody's")
+	for k in [T.K.FLAT, T.K.VOLLEY, T.K.BAJADA, T.K.LOB]:
+		h.ok(ok.call(k, 1.0, 3.0) == T.FREE, "no other shot")
+	h.ok(MatchSim.block_ok(T.K.SMASH, 1.0, Vector3(0, 0, -20), 8.0, 1.0) == T.FREE and MatchSim.block_ok(T.K.SMASH, 1.0, Vector3(0, 0, 10), 8.0, 1.0) == T.FREE, "nor off the glass, nor when it is spent")
 
-## The same for smashes flying at you in a live game, tapped at every moment around the right one.
-func test_the_bar_against_smashes() -> void:
+## The ball is full green exactly when the rules let it through, for smashes flying at you in a live game, tapped at every moment around the right one.
+func test_the_ball_tells_the_truth() -> void:
 	var hard := 0
 	var lied := 0
 	var lost := 0
-	var warn := []
-	var flick := 0
 	for n in 12:
 		for err in range(-4, 5):
 			var m := MatchSim.new()
 			m.replays = false
 			m.ph = MatchSim.Ph.RALLY
-			m.last_team = 1; m.last_slot = 2; m.rally = 4; m.crossed = false
+			m.last_team = 1; m.last_slot = 2; m.rally = 4; m.crossed = false; m.last_kind = T.K.SMASH if n % 3 else T.K.VIBORA; m.bite = 1.0 - 0.04 * n
 			var z := 1.5 + n * 0.45
 			for i in [1, 3]: m.pl[i].on = false
 			m.ball.p = Vector3(0, 2.6, -4.0)
 			m.ball.v = Vector3(0, 0, z + 4.0).normalized() * (24.0 + n % 4 * 3.0) + Vector3(0, -2.0, 0)
 			m.pl[0].p = Vector3(-0.7, 0, z)
-			var room := Vector3i.ZERO
-			var left := -1
-			var up := 0                             # how often the bar comes up for one ball
-			var was := false
+			var green := false
 			for t in 60:
 				var k := m.best_contact(0, 90) if m.pl[0].meet > 0 and m.last_team == 1 else -1
-				up += int(k > 0 and not was)
-				was = k > 0
 				var btn := 0
 				if k > 0 and m.pl[0].st in [Pl.IDLE, Pl.CHARGE]:
-					if up == 1 and not left >= 0:
-						left = k - T.LEAD
-						if err == 0: warn.append(left)
-					room = m.room(0, k)
+					green = m.cue(0, 1.0).y >= 1.0     # it is let go in the next tick, as the screen allows for too
 					if k - T.LEAD > err and k - T.LEAD <= err + 4: btn = Inp.FLAT
 				m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.6), btn), 0, 0, 0])
 				for e in m.events:
-					if e.type == "hit" and e.slot == 0 and e.hard:
+					if e.type == "hit" and e.slot == 0:
 						hard += 1
 						lost += int(e.beaten)
-						lied += int(e.beaten != (absi(e.err) > room.z) and room.z < T.GOOD)
+						lied += int(e.beaten == green)
 				m.events.clear()
 				if m.last_team == 0: break
-			flick += int(up > 1)
-	print("    %d hard balls, %d lost, %d not as shown; the bar is up %s ticks ahead and flickers for %d" % [hard, lost, lied, warn, flick])
-	h.ok(hard > 30 and lost > 10 and lied == 0 and flick == 0, "the bar shows what the rules do")
+	print("    %d tapped, %d lost, %d not as the ball said" % [hard, lost, lied])
+	h.ok(hard > 60 and lost > 30 and lost < hard - 20 and lied == 0, "full green is safe, anything else is not")
 
-## Wherever you stand, the bar for a fast ball is up right away and stays. Further back it bounces first, and one who stands still does not get to it.
-func test_the_bar_is_up_early() -> void:
+## Wherever you stand, the colour for a fast ball is there right away and stays. Further back it bounces first, and one who stands still does not get to it.
+func test_the_colour_is_there_early() -> void:
 	var worst := 99
 	for n in 40:
 		var z := 1.5 + n * 0.15
@@ -134,8 +116,8 @@ func test_the_bar_is_up_early() -> void:
 	print("    settled at least %d ticks before the ball is there" % worst)
 
 func test_mashing_spoils_a_lob() -> void:
-	var a := lands(strike(7.0, 10.0, 0, 4, 0, Inp.LOB))
-	h.ok(a > 5.4 and a < 6.2 and lands(strike(7.0, 10.0, 0, 4, 3, Inp.LOB)) < a - 1.0, "perfect %.1f m, mashed lower" % a)
+	var q := [0, 1, 3].map(func(n: int) -> float: return strike(7.0, 10.0, 0, 4, n, Inp.LOB, 1.0, T.K.FLAT).events[0].q)
+	h.ok(q[0] > T.FINE and q[1] < T.FINE and q[2] < q[1] - 0.2, "each press takes some of it: %s" % [q])
 
 func test_presses_count() -> void:
 	var m := MatchSim.new()

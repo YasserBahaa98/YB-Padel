@@ -1,0 +1,81 @@
+extends RefCounted
+## What makes a shot good: preparation first, feet second, and how the ball comes. No timing, no dice.
+var h
+const S := preload("res://tests/t_shots.gd")
+const B := preload("res://tests/t_balance.gd")
+
+static func strike(p: Vector3, v: Vector3, c: float, foot: float, btn := Inp.FLAT, walled := false) -> Dictionary:
+	var m := MatchSim.new()
+	S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(p.x - 0.7, 0, p.z + 0.4)})
+	m.ball.p = p; m.ball.v = v; m.bounces = 1 if walled else 0; m.walled = walled; m.crossed = true
+	var q := m.pl[0]
+	q.charge = c; q.last_q = foot; q.b = btn; q.az = 0.7; q.over = p.y > T.OVER_MIN
+	m._hit(0)
+	var e: Dictionary = m.events.filter(func(x: Dictionary) -> bool: return x.type == "hit")[0]
+	e.kmh = m.ball.v.length() * 3.6
+	return e
+
+func test_preparation_counts_most() -> void:
+	var last := 0.0
+	for c in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var e := strike(Vector3(0.7, 0.9, 8.0), Vector3(0, 0, 9), maxf(c, 0.01), 1.0)
+		h.ok(e.q > last, "longer is better")
+		last = e.q
+	h.ok(is_equal_approx(last, 1.0) and MatchSim.quality(0.0, 1.0) < MatchSim.quality(1.0, 0.0) - 0.2, "and it counts more than the feet")
+
+## Waiting with the racket up is allowed, but it is their hit that starts the clock, at once.
+func test_it_counts_from_their_hit() -> void:
+	var got := []
+	for early in [30, 0]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6)})
+		m.last_team = 0
+		for k in early: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		h.ok(m.pl[0].charge == 0.0, "nothing before it")
+		m.last_team = 1; m.pt = 0
+		for k in 12: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		got.append(m.pl[0].charge)
+	print("    12 ticks after their hit: %.2f for one who waited, %.2f for one who pressed then" % got)
+	h.ok(got[0] > 0.3 and got[0] < 0.45 and got[1] < got[0], "%s" % [got])
+
+func test_quick_at_the_net() -> void:
+	var net := MatchSim.prep_time(T.K.VOLLEY, Vector3(0, 1, -3), Vector3(0, 0, 20), Vector3(0, 0, 3))
+	h.ok(net <= 16, "a volley between net players: %d ticks" % net)
+	for x: Array in [[T.K.SMASH, 3.0], [T.K.VIBORA, 3.0], [T.K.FLAT, 9.2]]:
+		h.ok(MatchSim.prep_time(x[0], Vector3(0, 1, -3), Vector3(0, 0, 20), Vector3(0, 0, x[1])) == T.CHARGE_T, "but not for %s" % T.K_NAME[x[0]])
+
+## A slow ball between chest and head asks for it. A low or a fast one does not.
+func test_height_and_direction() -> void:
+	var up := strike(Vector3(0.7, 1.7, 3.0), Vector3(0, -1, 10), 1.0, 1.0)
+	var low := strike(Vector3(0.7, 0.35, 3.0), Vector3(0, -1, 10), 1.0, 1.0)
+	var fast := strike(Vector3(0.7, 1.7, 3.0), Vector3(0, -1, 24), 1.0, 1.0)
+	print("    volley at head height %.0f km/h, at the feet %.0f, a fast one at head height %.0f" % [up.kmh, low.kmh, fast.kmh])
+	h.ok(up.kmh > low.kmh * 1.2 and up.kmh > 95.0, "head height is a chance")
+	var poor := strike(Vector3(0.7, 1.6, 3.0), Vector3(0, -1, 10), 0.05, 0.3)
+	h.ok(poor.kmh < up.kmh * 0.7, "if you are ready for it: %.0f" % poor.kmh)
+	var glass := strike(Vector3(0.7, 1.7, 7.5), Vector3(0, -1, -7), 1.0, 1.0, Inp.FLAT, true)
+	var drive := strike(Vector3(0.7, 0.9, 7.5), Vector3(0, -1, 7), 1.0, 1.0)
+	print("    off the glass at head height %s %.0f km/h, a drive %.0f" % [T.K_NAME[glass.kind], glass.kmh, drive.kmh])
+	h.ok(glass.kind == T.K.BAJADA and glass.kmh > 100.0, "a lob off the back glass is a bajada")
+
+## A badly hit smash that comes at chest height goes back as a volley, with interest.
+func test_a_poor_smash_is_punished() -> void:
+	var out := []
+	for x: Array in [[0.4, 1.0, 1.0], [0.4, 0.5, 0.5], [1.0, 1.0, 1.0]]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 3.4), "fk": T.K.SMASH})
+		m.bite = x[0]; m.crossed = true
+		m.ball.p = Vector3(0.7, 1.4, 3.0); m.ball.v = Vector3(0, -2, 24)
+		var q := m.pl[0]
+		q.charge = x[1]; q.last_q = x[2]; q.err = 3; q.b = Inp.FLAT; q.az = 0.8
+		m._hit(0)
+		out.append(-1.0 if m.events.any(func(e: Dictionary) -> bool: return e.type == "hit" and e.beaten) else m.ball.v.length() * 3.6)
+	print("    a poor smash goes back at %.0f km/h, half prepared %.0f; a good one off the moment: %.0f" % out)
+	h.ok(out[0] > 80.0 and out[1] > 50.0 and out[1] < out[0] and out[2] < 0.0, "%s" % [out])
+
+## A slow ball that floats in just over the head is no stretched smash: a step later it is a volley at head height.
+func test_a_floating_ball_is_a_volley() -> void:
+	for to in [4.6, 5.0, 5.2, 5.6]:
+		var r := S.scenario({"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, to), "pace": 10.5, "clr": 0.45, "btn": Inp.FLAT, "hold": 60})
+		print("    lands at %.1f: %s at %.2f m, feet %.2f, %.0f km/h" % [to, T.K_NAME[r.hit.kind], r.hit.p.y, r.hit.foot, r.hit.power * 3.6])
+		h.ok(r.hit.foot > 0.5, "well met")

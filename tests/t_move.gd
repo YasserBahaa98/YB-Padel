@@ -97,29 +97,9 @@ func test_volley_beats_block() -> void:
 		q.p = Vector3(0, 0, 2.9); q.charge = c; q.err = e; q.last_q = 1.0; q.ax = 0.5; q.az = 0.8; q.b = Inp.FLAT
 		m._hit(0)
 		return m.ball.v.length()
-	print("    block %.1f; volley light %.1f, half %.1f, full %.1f; light and off %.1f" % [sp.call(0.0, 0), sp.call(0.15, 0), sp.call(0.5, 0), sp.call(1.0, 0), sp.call(0.15, 4)])
-	h.ok(sp.call(0.15, 4) > sp.call(0.0, 0) * 1.1 and sp.call(0.15, 0) > sp.call(0.0, 0) * 1.4, "any real volley beats a perfect block")
+	print("    block %.1f; volley light %.1f, half %.1f, full %.1f; light and far off %.1f" % [sp.call(0.0, 0), sp.call(0.15, 0), sp.call(0.5, 0), sp.call(1.0, 0), sp.call(0.15, -9)])
+	h.ok(sp.call(0.15, -9) > sp.call(0.0, 0) * 1.1 and sp.call(0.15, 0) > sp.call(0.0, 0) * 1.4, "any real volley beats a perfect block")
 	h.ok(sp.call(1.0, 0) < 29.5, "the best one is as hard as before")
-
-## Late costs a volley pace and direction, step by step; early keeps what it had.
-func test_late_volley_is_weak_and_wide() -> void:
-	for c in [0.35, 1.0]:
-		var sp := []
-		var off := []
-		for err in [0, -2, -3, -4, -6, -8]:
-			var m := MatchSim.new()
-			m.ph = MatchSim.Ph.RALLY
-			m.last_team = 1
-			m.ball.p = Vector3(0.0, 1.3, 2.8)
-			m.ball.v = Vector3(0, 0, 14)
-			var q := m.pl[0]
-			q.p = Vector3(-0.7, 0, 3.2); q.charge = c; q.err = err; q.last_q = 1.0; q.ax = 0.0; q.az = 0.8; q.b = Inp.FLAT
-			m._hit(0)
-			sp.append(snappedf(m.ball.v.length(), 0.1))
-			off.append(snappedf(rad_to_deg(absf(atan2(m.ball.v.x, -m.ball.v.z))), 0.1))
-		print("    load %.2f, 0 to 8 ticks late: %s m/s, %s degrees off" % [c, sp, off])
-		h.ok(sp[0] == sp[1] and sp[2] < sp[0] * 0.95 and sp[3] < sp[0] * 0.87 and sp[5] < sp[0] * 0.65, "later is weaker: %s" % [sp])
-		h.ok(off[2] > off[1] and off[3] > off[2] and off[5] > off[4] and off[5] > 6.0, "later is wider: %s" % [off])
 
 ## A dash is worth a real step more at any moment, standing or already at full speed.
 func test_dash_is_felt_on_the_run() -> void:

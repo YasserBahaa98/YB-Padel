@@ -21,6 +21,7 @@ var gold_side := 0                # receivers' choice on golden point, 0 deuce /
 var last_team := 0
 var last_slot := -1
 var last_kind := -1
+var bite := 0.0                # how well the ball in the air was hit, 0..1
 var bounces := 0                  # floor bounces since the last hit
 var walled := false               # touched a wall since bouncing
 var crossed := false
@@ -104,7 +105,7 @@ func save() -> PackedFloat64Array:
 	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
 		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
 		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel) + float(narrow), games_to, sets_to, float(replays),
-		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), 0])
+		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), bite])
 	for q in pl:
 		q.save(a)
 	return a
@@ -117,7 +118,7 @@ func load(a: PackedFloat64Array) -> void:
 	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
 	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
 	traj = int(a[30]); duel = a[31] > 0.5; narrow = a[31] > 1.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
-	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5
+	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5; bite = a[47]
 	for i in 4:
 		pl[i].load(a, 48 + i * Pl.SIZE)
 	_path_traj = -1
@@ -455,7 +456,10 @@ func _player(i: int, inp: int) -> void:
 				if serving and ph == Ph.SERVE:
 					_toss()
 		Pl.CHARGE:
-			q.charge = clampf(float(q.t - T.TAP) / (T.CHARGE_T - T.TAP), 0.0, 1.0)
+			var held := q.t
+			if ph == Ph.RALLY:                   # waiting with the racket up is fine, but it counts from their hit on
+				held = 0 if tm == last_team else (pt + T.TAP if q.t > pt else q.t)
+			q.charge = clampf(float(held - T.TAP) / (q.need - T.TAP), 0.0, 1.0)
 			if btn & Inp.SHOT:
 				q.b = _pick(btn & (q.b | Inp.TOUCH)) if btn & q.b & Inp.SHOT else _pick(btn)
 			else:
@@ -513,7 +517,9 @@ func _player(i: int, inp: int) -> void:
 		if q.dash == 0 and q.st != Pl.IDLE:      # on the run it fades out by itself
 			q.v = q.v.limit_length(maxs)
 	elif q.st == Pl.SWING:
-		if q.hit_at > tick:
+		if q.hit_at > tick + T.STEP_T and not q.jump:
+			q.v *= 0.8
+		elif q.hit_at > tick:
 			var ideal := _stand(q, Vector3(q.hx, q.hy, q.hz), z)
 			var d := ideal - q.p
 			q.v = (d * T.HZ / float(q.hit_at - tick)).limit_length(T.JUMP_LEAP if q.jump else T.GLIDE)
@@ -618,7 +624,7 @@ static func swing_cost(b: Vector3, p: Vector3, z: float, over: bool, volley: boo
 	var df := (p.z - b.z) * z - (0.3 if over else T.FWD)
 	if over:
 		return 0.55 * (absf(b.y - T.Y_OVER) + 0.35 * absf(df) + 0.6 * maxf(0.0, df - 0.4))      # too far back: let it drop closer first
-	return absf(df) + 0.3 * absf(b.y - (T.Y_VOLLEY if volley else T.Y_GROUND))
+	return absf(df) + 0.3 * absf(b.y - (T.Y_VOLLEY if volley else clampf(b.y, T.Y_GROUND, T.HIGH[1])))      # after the bounce anything up to the head is as good
 
 ## How far out of reach a ball at b is, k ticks from now; below 0 they get to it.
 func _far(q: Pl, b: Vector3, k: int, z: float) -> float:
@@ -627,7 +633,21 @@ func _far(q: Pl, b: Vector3, k: int, z: float) -> float:
 	var gap := _stand(q, b, z) - q.p
 	if q.over and gap.z * z < 0.0:
 		gap.z *= T.OVER_BACK[1]
-	return gap.length() - T.GLIDE * k * T.DT - (T.REACH_OVER if q.over else T.REACH)
+	return gap.length() - T.GLIDE * mini(k, T.STEP_T) * T.DT - (T.REACH_OVER if q.over else T.REACH)
+
+## How well someone standing at p meets a ball at b, k ticks from now: 1 is perfect, 0 a full stretch, -1 out of reach.
+static func feet_at(p: Vector3, b: Vector3, k: int, z: float, over: bool) -> float:
+	var side := 1.0 if over or (b.x - p.x) * z > -0.12 else -1.0
+	var gap := Vector2(b.x - (0.28 if over else T.LAT) * side * z - p.x, b.z + z * (0.3 if over else T.FWD) - p.z)
+	var stretch := gap
+	if over and gap.y * z < 0.0:
+		gap.y *= T.OVER_BACK[0]
+		stretch.y *= T.OVER_BACK[1]
+	var step_ := T.GLIDE * clampi(k, 0, T.STEP_T) * T.DT
+	if stretch.length() - step_ >= (T.REACH_OVER if over else T.REACH):
+		return -1.0
+	var set_ := T.SET * (0.4 if over else 1.0)                       # an overhead forgives less
+	return clampf(1.0 - (gap.length() - step_ - set_) / ((T.REACH - set_) * (0.7 if over else 1.0)), 0.0, 1.0)
 
 ## The button was released: look ahead along the ball's real path and commit to a contact tick.
 func _plan(i: int) -> void:
@@ -647,7 +667,7 @@ func _plan(i: int) -> void:
 	var bn := bounces
 	var pb := PackedByteArray()
 	var cr := crossed
-	for k in T.LEAD_MAX + 1:
+	for k in T.EARLY + 1:
 		tr.append(_tmp.p)
 		var legal := bn <= 1 and (bn == 1 or not must_bounce) and (cr or serving or exited > 0) and _my_side(_tmp.p, z) and in_reach(q.p, _tmp.p)
 		pb.append((1 if legal else 0) | (2 if bn == 0 else 0))
@@ -688,24 +708,17 @@ func _plan(i: int) -> void:
 				for j in range(T.LEAD_MIN, tr.size()):
 					if pb[j] & 1 and tr[j].y < T.Y_MAX and _far(q, tr[j], j, z) < -0.03 and (best == k or absi(j - k) < absi(best - k)):
 						best = j
-			q.over = tr[best].y > T.OVER_MIN
 	if best >= 0:
 		var b := tr[best]
+		q.over = b.y > T.OVER_MIN and not serving
 		var rel := (b.x - q.p.x) * z
 		q.side = 1 if rel > -0.12 else -1
 		if q.over:
 			q.side = 1
 		q.hx = b.x; q.hy = b.y; q.hz = b.z
-		var gap := _stand(q, b, z) - q.p
-		var stretch := gap
-		if q.over and gap.z * z < 0.0:
-			gap.z *= T.OVER_BACK[0]
-			stretch.z *= T.OVER_BACK[1]
-		var need := gap.length()
-		var left := need - T.GLIDE * best * T.DT
-		var set_ := T.SET * (0.4 if q.over else 1.0)                 # an overhead forgives less
-		q.last_q = clampf(1.0 - (left - set_) / ((T.REACH - set_) * (0.7 if q.over else 1.0)), 0.0, 1.0)      # footwork quality
-		if stretch.length() - T.GLIDE * best * T.DT < (T.REACH_OVER if q.over else T.REACH) or serving:
+		var feet := feet_at(q.p, b, best, z, q.over)
+		q.last_q = maxf(feet, 0.0)                                   # footwork quality
+		if feet >= 0.0 or serving:
 			q.hit_at = tick + best
 			q.err = due - T.LEAD
 			if serving or lit(i, 0.1):
@@ -717,7 +730,7 @@ func _plan(i: int) -> void:
 ## A swing from the footprints right at the net, under a kick smash that is about to fly home over it: up in the air. False if this is none.
 func _plan_jump(i: int) -> bool:
 	var js := jump_spot(i) if bounces == 1 else [-1]
-	if js[0] < 0 or js[0] > T.LEAD_MAX:
+	if js[0] < 0 or js[0] > T.EARLY:
 		return false
 	var q := pl[i]
 	var b: Vector3 = js[2]
@@ -777,6 +790,8 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 		return T.K.BLOCK
 	if bounces == 0:
 		return T.K.VOLLEY
+	if walled and ball.p.y > T.BAJADA_Y and not q.b & Inp.SLICE:
+		return T.K.BAJADA
 	return T.K.SLICE if q.b & Inp.SLICE else T.K.FLAT
 
 ## From outside, is the straight way from a to b through the open doorway?
@@ -803,9 +818,29 @@ static func rulo_depth(b: Vector3, z: float, aim: Vector2) -> float:
 	var d := maxf(aim.y * T.HALF_L, 2.4)
 	return d if d <= most else 0.0
 
-## How loaded a shot of this kind is, 0..1, after holding it for this charge.
-static func loaded(kind: int, charge: float) -> float:
-	return minf(1.0, charge * T.QUICK_LOAD) if kind in [T.K.VOLLEY, T.K.KICK, T.K.RULO] else charge
+## How good a shot is, 0..1: how long it was prepared counts most, then where the feet were. `edge` is what a very early or late release leaves of it.
+static func quality(prep: float, foot: float, edge := 1.0) -> float:
+	return lerpf(T.PREP_0, 1.0, prep) * lerpf(T.FEET_0, 1.0, foot) * edge
+
+## The contact is k ticks away when the button is let go: nearly any moment is as good as any other, only the very ends are not.
+static func edge(k: int) -> float:
+	return T.EDGE if k < T.LEAD_MIN else lerpf(1.0, T.EDGE, clampf(float(k - T.OPEN) / (T.EARLY - T.OPEN), 0.0, 1.0))
+
+## How hard a ball lets itself be hit: harder when it is slow and between chest and head or already on its way to them, softer near the floor or across the body.
+static func ease_of(y: float, v: Vector3, z: float) -> float:
+	var sp := v.length()
+	var easy := 1.0 - smoothstep(T.EASY_BALL[0], T.EASY_BALL[1], sp)
+	var f: float = 1.0 + T.HIGH[2] * smoothstep(T.HIGH[0], T.HIGH[1], y) * easy - T.LOW[2] * (1.0 - smoothstep(T.LOW[0], T.LOW[1], y))
+	if v.z * z < 0.0:
+		return f * (1.0 + T.WITH)
+	return f * (1.0 - T.ACROSS * smoothstep(0.35, 0.8, absf(v.x) / maxf(sp, 0.1)) * (1.0 - easy))
+
+## Ticks to a full preparation against a ball just struck at b with speed v: less in a quick exchange at the net, but not against a smash or a vibora.
+static func prep_time(kind: int, b: Vector3, v: Vector3, p: Vector3) -> int:
+	if kind in T.DANGER or kind == T.K.LOB or absf(p.x) > T.half_w:
+		return T.CHARGE_T
+	var flight := Vector2(b.x - p.x, b.z - p.z).length() / maxf(Vector2(v.x, v.z).length(), 1.0) * T.HZ
+	return roundi(lerpf(clampf(flight * T.QUICK, T.QUICK_T, T.CHARGE_T), T.CHARGE_T, smoothstep(T.SERVICE - 2.0, T.SERVICE + 2.0, absf(p.z))))
 
 ## How deep a kick smash struck this far from the net should land to jump highest: the further back, the closer to their glass.
 ## Right at the net there is a second way: aimed (`dep`) straight down under you, for the x4.
@@ -826,29 +861,62 @@ static func kick_min(dist: float) -> float:
 static func aim_loss(off: float) -> float:
 	return T.tune.kick_aim * maxf(0.0, absf(off) - T.KICK_AIM_OK)
 
-## Ticks off the beat that still block a ball this hard, struck this far from the net. Up to the service line there is no mercy.
-static func block_ok(speed: float, dist: float) -> float:
-	var net: float = lerpf(T.HARD_OK[0], T.HARD_OK[1], smoothstep(T.HARD[0], T.HARD[1], speed))
-	return lerpf(net, T.HARD_OK[2], smoothstep(T.SERVICE, T.HARD_BACK, dist))
+## Ticks off the moment that still stop a shot of this kind, hit this well, that arrives with v this far from the net. T.FREE: any moment will do.
+static func block_ok(kind: int, hit_q: float, v: Vector3, dist: float, z: float) -> int:
+	if kind not in T.DANGER or v.length() < T.TAME or v.z * z <= 0.0:      # not one of those, spent, or off the glass already
+		return T.FREE
+	var d: Array = T.DANGER[kind]
+	var full: float = lerpf(lerpf(d[2], d[3], smoothstep(T.SERVICE - 0.4, T.SERVICE + 0.4, dist)), d[4], smoothstep(T.HARD_BACK - 1.5, T.HARD_BACK, dist))
+	var ok := roundi(lerpf(10.0, full, clampf((hit_q - d[0]) / (d[1] - d[0]), 0.0, 1.0)))
+	return ok if ok < 10 else T.FREE
 
-## How much room the ball that player i meets k ticks from now leaves: perfect from x ticks (late is minus) to y, still good up to z either way.
-func room(i: int, k: int) -> Vector3i:
-	var normal := Vector3i(-T.PERFECT, T.PERFECT, T.GOOD)
-	if ph != Ph.RALLY or k < 1:
-		return normal
+## The same for the ball that player i meets k ticks from now.
+func room(i: int, k: int) -> int:
+	if ph != Ph.RALLY or k < 1 or absf(pl[i].p.x) > T.half_w:
+		return T.FREE
+	var v := (path_at(k) - path_at(k - 1)) * T.HZ
+	return block_ok(last_kind, bite, v, path_at(k).z * zs(team(i)), zs(team(i)))
+
+## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now, and it will be a proper one].
+## Most balls take any moment in the last quarter of a second. Only a serve, a jump, a real smash and a vibora ask for the right one, and that one builds up.
+func cue(i: int, ahead := 0.0) -> Vector2:
 	var q := pl[i]
-	var b := path_at(k)
-	if bounces == 1:
-		var js := jump_spot(i)
-		if js[0] >= 0 and _off_spot(q, js[1]) < T.JUMP_REACH:
-			return Vector3i(-T.PERFECT if js[2].y <= T.JUMP_HARD else 0, T.PERFECT, jump_ok(js[2].y))
-	var over := b.y > T.OVER_MIN
-	var kind: int = (T.K.KICK if q.b & Inp.TOP else T.K.SMASH) if over else (T.K.VOLLEY if path_bounces(k) == 0 else T.K.FLAT)
-	var speed := (path_at(k - 1) - path_at(k - 2)).length() * T.HZ if k > 1 else ball.v.length()      # as it comes in
-	if speed <= T.HARD[0] or absf(q.p.x) > T.half_w or q.st == Pl.CHARGE and loaded(kind, q.charge) >= 0.5:
-		return normal
-	var ok := int(block_ok(speed, b.z * zs(team(i))))
-	return Vector3i(-mini(ok, T.PERFECT), mini(ok, T.PERFECT), mini(ok, T.GOOD))
+	var foot := 1.0
+	var ok := T.PERFECT
+	var k := -1
+	if ph == Ph.TOSS and i == server():
+		k = _toss_left()
+	else:
+		k = best_contact(i, 90)
+	if k < 0:
+		return Vector2(-1, 0)
+	if ph == Ph.RALLY:
+		var js := jump_spot(i) if bounces == 1 else [-1]
+		if js[0] == k:
+			foot = 1.0 if _off_spot(q, js[1]) < T.JUMP_NEAR else 0.4
+			ok = 1
+		else:
+			var b := path_at(k)
+			foot = 1.0 if lit(i, 0.1) else feet_at(q.p, b, k, zs(team(i)), b.y > T.OVER_MIN)
+			ok = room(i, k)
+			if ok >= T.FREE:
+				return Vector2(foot, float(foot > T.FOOT_OK and k - ahead <= T.OPEN))
+	return Vector2(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if ok > 0 or foot > T.FOOT_OK else 0.8))
+
+## Ticks until a tossed ball has bounced and is up where the serve is hit.
+func _toss_left() -> int:
+	_tmp.copy_from(ball)
+	var up := false
+	var best := -1
+	var bc := 0.12
+	for k in 50:
+		up = up or _tmp.v.y > 0.0
+		if (up or pt > 14) and absf(_tmp.p.y - 0.72) < bc:
+			bc = absf(_tmp.p.y - 0.72)
+			best = k
+		for s in T.SUB:
+			_tmp.step(T.DT / T.SUB)
+	return best
 
 ## Ticks off the beat that still get a racket on a ball jumped at, at this height.
 static func jump_ok(y: float) -> int:
@@ -857,10 +925,6 @@ static func jump_ok(y: float) -> int:
 ## Ticks of timing error that cost something: a perfect hit has none.
 static func off_beat(err: int) -> float:
 	return maxf(0.0, absf(err) * T.TIMING - T.PERFECT)
-
-## How good a kick smash is, 0..1: timing, feet, charge, and where it is aimed. `off` as above.
-static func kick_grade(err: int, foot: float, charge: float, off: float) -> float:
-	return clampf((1.0 - T.tune.kick_time * off_beat(err)) * (0.4 + 0.6 * foot) * lerpf(T.tune.kick_tap, 1.0, charge) - aim_loss(off), 0.0, 1.0)
 
 func _hit(i: int) -> void:
 	var q := pl[i]
@@ -880,21 +944,27 @@ func _hit(i: int) -> void:
 		d = [9.0, 13.0, -6.0, 0.0, 0.35, 2.5, 8.0, 0.0, 0.4]
 	elif lob:
 		d = T.SHOT[T.K.LOB]
-	var c := 0.5 if lob or k in [T.K.DROP, T.K.CHIQUITA] else q.charge      # holding these longer does nothing
 	var off_wall := walled and not serving
 	var in_speed := ball.v.length()
 
-	# execution: timing, footwork, stretch. No dice.
-	var spoil := q.mash * T.MASH                              # mashing: as good as that much off the beat
-	var late := minf(off_beat(q.err) + spoil, 12.0) / float(T.LEAD_MAX - T.LEAD - T.PERFECT)
-	var risk := 0.45 + 0.75 * c * float(d[8])
-	c = loaded(k, c)
-	var sev := clampf(late * risk + (1.0 - q.last_q) * 0.22 * risk, 0.0, 1.0)
-	var sgn := signf(q.err) if q.err != 0 or q.mash == 0 else (1.0 if Ball._h(tick, i) < 0.5 else -1.0)
-	var lag := late if k == T.K.VOLLEY and sgn < 0.0 else 0.0
-	var far := 1.0 - q.last_q                                 # reaching for it: short, soft, high and never where it was aimed
-	var good := clampf(1.0 - late * 0.7 - far * 0.45, 0.2, 1.0)
-	var perfect := absi(q.err) <= T.PERFECT and q.last_q > T.FOOT_OK and q.mash == 0
+	# execution. No dice, and a serve and a jump apart no stopwatch either: the same preparation from the same spot is the same shot.
+	var c := q.charge
+	var sgn := signf(q.err) if q.err != 0 else 1.0
+	var far := 1.0 - q.last_q                                 # reaching for it
+	var late := 0.0
+	var sev := 0.0
+	var good := 0.0
+	var perfect := false
+	if serving or k == T.K.JUMP:
+		late = minf(off_beat(q.err), 12.0) / 7.0
+		var risk := 0.45 + 0.75 * c * float(d[8])
+		sev = clampf(late * risk + far * 0.22 * risk, 0.0, 1.0)
+		good = clampf(1.0 - late * 0.7 - far * 0.45, 0.2, 1.0)
+		perfect = absi(q.err) <= T.PERFECT and q.last_q > T.FOOT_OK
+	else:
+		c = quality(q.charge, q.last_q, edge(q.err + T.LEAD)) * maxf(0.4, 1.0 - T.MASH * q.mash)
+		good = lerpf(0.4, 1.0, c)
+		perfect = c >= T.FINE
 	var from := ball.p.z * z
 	var dep := clampf(q.az * T.HALF_L, kick_min(from) if k == T.K.KICK else float(d[5]), d[6])
 	if over_there:
@@ -902,61 +972,60 @@ func _hit(i: int) -> void:
 	var aimed := dep
 	var x4 := k == T.K.KICK and from <= T.X4_FROM and dep <= T.X4_DEEP
 	var aim_off := dep - kick_best(from, dep) if k == T.K.KICK else 0.0
-	var grade := kick_grade(q.err, q.last_q, c, aim_off) if k in [T.K.KICK, T.K.RULO] else -1.0
 	var far_net := x4_loss(from) if x4 else 0.0
-	if grade >= 0.0:
-		grade = maxf(0.0, grade - far_net - spoil * T.tune.kick_time)
+	var grade := maxf(0.0, c - aim_loss(aim_off) - far_net) if k in [T.K.KICK, T.K.RULO] else -1.0
 	if grade >= 0.0 and machine >= 0.0:
 		grade = machine
 	var full: bool = k == T.K.KICK and grade >= T.tune.kick_finish      # leaves the court, or comes home for good
-	if grade >= 0.0:
-		sev *= 0.4                                            # a poor one is tame, not wild
-	c *= 1.0 - 0.6 * far
-	# a hard ball met on the run: a block only pops it up, and off the beat it sprays. A real volley holds better.
+	# a hard ball met without much preparation only pops up. A real volley holds better.
 	var heat := 0.0
 	if k == T.K.BLOCK or k == T.K.VOLLEY:
 		heat = smoothstep(T.HOT[0], T.HOT[1], in_speed) * (1.0 if k == T.K.BLOCK else 0.7 - 0.4 * c)
-		sev = minf(sev + heat * 0.55 * off_beat(q.err), 2.0)
-	# a mistimed ground shot floats back short and soft; only a charged one still flies out or finds the net
+	# a poor ground shot or volley floats back short and soft
 	var weak := 0.0
-	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY]:
-		weak = maxf(late * (1.0 - 0.6 * c), far * 0.8)
+	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA]:
+		weak = 0.5 * (1.0 - q.last_q) if k == T.K.BLOCK else clampf((0.65 - c) * 1.3, 0.0, 1.0)      # a tap is short on pace as it is
 
 	# target
-	var tx := q.ax * T.half_w * 0.93 * (1.0 if over_there else 1.0 - 0.4 * far)
-	var short := maxf(maxf(weak, heat), far * 0.8)
-	var clean := clampf(1.0 - 1.2 * late - far, 0.0, 1.0)      # how good a lob
+	var tx := q.ax * T.half_w * 0.93 * (1.0 if over_there or serving else 1.0 - 0.35 * (1.0 - c))      # a poor one drifts to the middle
+	var short := maxf(maxf(weak, heat), 0.0 if serving or k == T.K.JUMP else 0.6 * (1.0 - c))
+	var clean := c                                            # how good a lob
 	if lob:
 		if machine >= 0.0:
 			clean = machine
 		grade = clean
 		if not over_there:
-			dep = lerpf(T.tune.lob_d0, T.tune.lob_d1, clean) - 0.9 * q.mash      # its depth is earned, not aimed
+			dep = lerpf(T.tune.lob_d0, T.tune.lob_d1, clean)     # its depth is earned, not aimed
 	elif not over_there:
 		dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
+	if k in [T.K.DROP, T.K.CHIQUITA] and not over_there:      # these go wrong the other way: too deep
+		dep = minf(aimed + 1.6 * (1.0 - c), 5.5)
 	if serving:
 		var bx := -serve_x()
 		tx = bx * clampf((q.ax * bx) * T.half_w, 0.35, T.half_w - 0.25)
 	var tgt := Vector3(tx, T.R, -z * dep)
 	var flat := tgt - ball.p
 	flat.y = 0
-	flat = flat.rotated(Vector3.UP, sgn * q.side * z * z * sev * T.ERR_ANGLE * (T.VOLLEY_LATE[1] if lag > 0.0 else 1.0))
+	flat = flat.rotated(Vector3.UP, sgn * q.side * z * z * sev * T.ERR_ANGLE)
 	flat = flat.normalized() * maxf(1.0, flat.length() + sgn * sev * T.ERR_DEPTH * (1.0 if sgn > 0 else 0.55))
 	tgt = ball.p + flat
 	tgt.y = T.R
 	var clr: float = d[4]
 	if sgn < 0:
 		clr -= sev * T.ERR_NET
-	clr += weak * 0.7 + (heat * 1.5 if sgn >= 0 or perfect else 0.0)      # late against a rocket it drops into the net
+	clr += weak * 0.7 + heat * 1.5
+	if k in [T.K.DROP, T.K.CHIQUITA]:
+		clr += 0.5 * (1.0 - c)
 
-	var pace := lerpf(d[0], d[1], c) * lerpf(0.84 if k == T.K.VOLLEY else 0.72, 1.0, good) * (1.05 if perfect else 1.0)
+	var pace := lerpf(d[0], d[1], c) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
 	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
-	pace *= 1.0 - T.VOLLEY_LATE[0] * lag
+	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.VOLLEY, T.K.BAJADA]:
+		pace *= ease_of(ball.p.y, ball.v, z)
 	var top: float = d[2]
 	if lob:
-		pace = maxf(4.0, flat.length() / (lerpf(T.tune.lob_t0, T.tune.lob_t1, clean) - 0.3 * q.mash * (1.0 - clean)))      # a mashed one is short and low: a gift
+		pace = maxf(4.0, flat.length() / (lerpf(T.tune.lob_t0, T.tune.lob_t1, clean)))
 		top = lerpf(top, T.tune.lob_top, clean)
 	elif k == T.K.KICK:
 		pace = lerpf(T.tune.kick_p0, T.tune.kick_p1, grade) * (1.05 if full else 1.0)
@@ -971,8 +1040,9 @@ func _hit(i: int) -> void:
 		if q.b & Inp.TOP: top = 6.0
 		elif q.b & Inp.FLAT: top = 0.0
 		else: top = -7.0
-	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
+	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
 	if kill:
+		sev = 1.0 - c
 		var into := Vector3(q.ax * T.half_w * 0.93, 0.45, z * 0.1)
 		var way := (into - ball.p).rotated(Vector3.UP, sgn * q.side * sev * T.ERR_ANGLE * T.SAVE_STRAY[0]) + Vector3.UP * sev * T.SAVE_STRAY[1]      # nothing is decided here: the further off the beat, the further it strays
 		if ball.p.z * z > -0.1 or absf(ball.p.x) > T.half_w and not door_open(ball.p, into):      # the feet are past the net, the ball is not: dropped just over it instead
@@ -989,10 +1059,11 @@ func _hit(i: int) -> void:
 		tgt = Vector3(sx * (T.half_w - T.RULO_IN), T.R, -z * rulo_depth(ball.p, z, Vector2(q.ax, q.az)))
 		if grade < T.RULO_GOOD:
 			clr = -9.0
-			tgt = Vector3(sx * (T.half_w + 0.4), 0.9, tgt.z) if q.err > T.PERFECT else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.5, z * 0.1)
-	# a hard ball met with a tap: slow, at a height nobody can foresee, or not at all
-	var hard := not serving and in_speed > T.HARD[0] and k not in [T.K.SAVE, T.K.JUMP] and loaded(k, q.charge) < 0.5
-	var beaten := hard and absf(q.err) + q.mash > block_ok(in_speed, from)
+			tgt = Vector3(sx * (T.half_w + 0.4), 0.9, tgt.z) if grade > 0.6 else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.5, z * 0.1)
+	# a real smash or vibora wants the right moment; stopped without much preparation it goes back slowly, at a height nobody can foresee
+	var ok := T.FREE if serving or k in [T.K.SAVE, T.K.JUMP] else block_ok(last_kind, bite, ball.v, from, z)
+	var beaten := ok < T.FREE and (absi(q.err) + q.mash > ok or ok == 0 and q.last_q <= T.FOOT_OK)
+	var hard := beaten or last_kind in T.DANGER and in_speed > T.HARD and q.charge < 0.5 and k in [T.K.BLOCK, T.K.VOLLEY, T.K.FLAT, T.K.SLICE]
 	if beaten:                       # late it drops into the net, early it flies into their fence
 		tgt = Vector3(tx, 1.6, -z * (T.HALF_L + 0.5)) if sgn > 0.0 else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.4, z * 0.1)
 		clr = -9.0
@@ -1104,11 +1175,12 @@ func _hit(i: int) -> void:
 	last_team = tm
 	last_slot = i
 	last_kind = k
+	bite = grade if k == T.K.KICK else c
 	bounces = 0
 	walled = false
 	crossed = ball.p.z * z < 0.0 and not serving      # struck from outside their half: it is over there already
 	cord = false
-	dip = k == T.K.CHIQUITA and absi(q.err) <= T.PERFECT + 1 and q.last_q > T.FOOT_OK
+	dip = k == T.K.CHIQUITA and c >= 0.7
 	exited = 0
 	is_serve = serving
 	must_bounce = serving
@@ -1120,13 +1192,15 @@ func _hit(i: int) -> void:
 	for j in 4:                      # split-step: set feet get a flying start
 		if team(j) != tm and pl[j].on and pl[j].v.length() < 1.6:
 			pl[j].split = T.SPLIT_T
+		if team(j) != tm:
+			pl[j].need = prep_time(k, ball.p, ball.v, pl[j].p)
 		if lob and perfect and team(j) != tm and pl[j].on and absf(pl[j].p.z) < T.FLAT_NET and absf(pl[j].p.x) < T.half_w and pl[j].v.z * -z < T.FLAT_BACK:      # whoever read it is already going back
 			pl[j].flat = T.FLAT_T
 			pl[j].split = 0
 			pl[j].dash = 0
 			ev("flat", {"slot": j})
-	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": loaded(k, q.charge), "q": good, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "corner": corner, "dig": dig, "hard": hard, "beaten": beaten, "in": in_speed, "mash": mash})
+	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": q.charge, "q": c, "foot": q.last_q, "heat": heat,
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "corner": corner, "dig": dig, "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash})
 
 ## The way home of a kick smash that is no finisher. Its power stays; how high it comes back over the net is earned:
 ## just good enough is a gift for whoever stands there, nearly perfect only just within reach at the net. A poor one stays over there.
@@ -1161,7 +1235,7 @@ func _kick_back(grade: float) -> bool:
 		ball.kick -= 0.12
 	return best < 0.6
 
-# ------------------------------------------------------------------ look-ahead (bots, timing ring, landing marker)
+# ------------------------------------------------------------------ look-ahead (bots, the colour of the ball, landing marker)
 
 const PATH_N := 200
 
@@ -1305,9 +1379,9 @@ func _gets_to(q: Pl, k: int, z: float) -> bool:
 	var gap := Vector2(b.x - lat * z - q.p.x, b.z + z * (0.3 if over else T.FWD) - q.p.z)
 	if over and gap.y * z < 0.0:             # standing too far back is forgiven, just as the swing does
 		gap.y *= T.OVER_BACK[1]
-	return gap.length() < (T.REACH_OVER if over else T.REACH) + T.GLIDE * T.LEAD * T.DT + T.SPEED * maxi(0, k - T.LEAD) * T.DT * (T.CHARGE_SLOW if q.st == Pl.CHARGE else 1.0)
+	return gap.length() < (T.REACH_OVER if over else T.REACH) + T.GLIDE * T.STEP_T * T.DT + T.SPEED * maxi(0, k - T.LEAD) * T.DT * (T.CHARGE_SLOW if q.st == Pl.CHARGE else 1.0)
 
-## Ticks until the contact to play for, or -1 when it is gone. Drives the timing arc, and _plan commits to the same one.
+## Ticks until the contact to play for, or -1 when it is gone. Drives the colour of the ball, and _plan commits to the same one.
 ## Each pass of the ball is one chance: the first good one counts, `second` asks for the next, the one off the glass.
 ## Once settled it is the same tick for good, unless the ball changes its way or can no longer be reached there.
 func best_contact(slot: int, horizon := 80, second := false) -> int:
@@ -1336,7 +1410,9 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 			var on := q.p + q.v * (clampf(k - T.LEAD, 0, 10) * T.DT)      # where the feet will be when it is time to let go
 			c = swing_cost(b, on, z, b.y > T.OVER_MIN, bn == 0) if in_reach(q.p, b) else 99.0
 			if bn == 0 and b.y > T.OVER_MIN:
-				if over_reach(b, on, z):
+				if b.y < T.OVER_MIN + T.FLOAT[0] and (b.y - path_at(k - 1).y) * T.HZ > -T.FLOAT[1] and feet_at(on, b, T.STEP_T, z, true) <= T.FOOT_OK:
+					c = 99.0                       # it floats in just over the head and too far in front: a step later it is a volley at head height, no stretched smash
+				elif over_reach(b, on, z):
 					over = over or k >= T.LEAD_MIN and c < 1.3      # a poor one must not hide the volley after it
 				else:
 					c += 0.9

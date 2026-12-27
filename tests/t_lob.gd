@@ -47,8 +47,8 @@ func test_lob_beats_the_net() -> void:
 			for z0 in [2.0, 3.0]:
 				var a := chase(hit(from, Inp.LOB, 1.0, 0, Vector2(0, 0.5)), z0, hold)
 				h.ok(a == "no" or float(a.get_slice("foot", 1)) <= 0.2, "perfect lob, net player at %.0f m: %s" % [z0, a])      # a feeble touch at most
-				var b := chase(hit(from, Inp.LOB, 1.0, -6, Vector2(0, 0.5)), z0, hold)
-				h.ok(b.ends_with("foot1.0"), "late lob, net player at %.0f m: %s" % [z0, b])
+				var b := chase(hit(from, Inp.LOB, 0.0, 0, Vector2(0, 0.5)), z0, hold)
+				h.ok(b.begins_with("@") and float(b.get_slice("foot", 1)) >= 0.7, "hasty lob, net player at %.0f m: %s" % [z0, b])
 		var m := hit(from, Inp.LOB, 1.0, 0, Vector2(0, 0.3))
 		var land := []
 		for k in 600:
@@ -60,8 +60,8 @@ func test_lob_beats_the_net() -> void:
 
 ## Off the floor a lob jumps up, touches the glass gently and drops close to it.
 func test_lob_bounces_up() -> void:
-	for err in [0, 3, -3, -6]:
-		var b := hit(Vector3(0.7, 0.9, 8.5), Inp.LOB, 0.6, err, Vector2(0.2, 0.9)).ball
+	for c in [1.0, 0.6, 0.3, 0.0]:
+		var b := hit(Vector3(0.7, 0.9, 8.5), Inp.LOB, c, 0, Vector2(0.2, 0.9)).ball
 		var bn := 0
 		var up := 0.0
 		var first := 0.0
@@ -74,12 +74,12 @@ func test_lob_bounces_up() -> void:
 				if bn == 2: break
 			elif e == Ball.GLASS: glass = b.v.length()
 			if bn == 1: up = maxf(up, b.p.y)
-		print("    err %+d: lands %.1f, jumps to %.1f, off the glass at %.1f m/s, second bounce at %.1f" % [err, first, up, glass, -b.p.z])
+		print("    prepared %.1f: lands %.1f, jumps to %.1f, off the glass at %.1f m/s, second bounce at %.1f" % [c, first, up, glass, -b.p.z])
 		h.ok(up > 1.5 and up < 2.6, "it jumps up")
 		h.ok(absf(-b.p.z - first) < 3.3 and glass < 6.5, "and stays where it is")
 
 func test_net_shot_from_outside() -> void:
-	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["late", Vector3(6.3, 1.0, -1.0), -5, 0.0, false], ["a little late", Vector3(6.3, 1.0, -1.0), -2, 0.0, true], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
+	for x: Array in [["close to the net", Vector3(6.3, 1.0, -1.0), 0, 0.0, true], ["unprepared", Vector3(6.3, 1.0, -1.0), 0, 0.0, false], ["aimed deep", Vector3(6.3, 1.0, -1.0), 0, 0.6, false], ["behind the fence", Vector3(7.0, 1.0, -4.0), 0, 0.0, false], ["own half", Vector3(6.3, 1.0, 1.0), 0, 0.0, false]]:
 		for btn in [Inp.FLAT, Inp.LOB]:
 			var m := MatchSim.new()
 			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(6, 0, 1)})
@@ -89,7 +89,7 @@ func test_net_shot_from_outside() -> void:
 			m.ball.p = x[1]
 			var q := m.pl[0]
 			q.p = x[1] + Vector3(-0.7, -1.0, 0.4)
-			q.charge = 0.8; q.err = x[2]; q.last_q = 1.0; q.ax = 0.3; q.az = x[3] if btn == Inp.FLAT else 0.6; q.b = btn
+			q.charge = 0.0 if x[0] == "unprepared" else 0.8; q.err = x[2]; q.last_q = 1.0; q.ax = 0.3; q.az = x[3] if btn == Inp.FLAT else 0.6; q.b = btn
 			m._hit(0)
 			var net := false
 			var top := 0.0
@@ -105,8 +105,8 @@ func test_net_shot_from_outside() -> void:
 				m.events.clear()
 				if won >= 0: break
 			print("    %s, %s: net %s, up to %.1f, lands %.1f, %.1f, won by %d" % [x[0], "lob" if btn == Inp.LOB else "flat", net, top, first.x, first.z, won])
-			h.ok(net == (x[4] and btn == Inp.FLAT), "into the net only from the right place, on time: %s" % x[0])
-			h.ok(won == 0 or x[0] == "late" and btn == Inp.FLAT, "a legal shot")
+			h.ok(net == (x[4] and btn == Inp.FLAT), "into the net only from the right place: %s" % x[0])
+			h.ok(won == 0 or x[0] == "unprepared" and btn == Inp.FLAT, "a legal shot")
 			h.ok(btn != Inp.LOB or top > 4.2, "a lob goes high over the fence")
 
 func test_kick_smash_comes_home() -> void:
@@ -122,7 +122,7 @@ func test_kick_smash_comes_home() -> void:
 
 ## A perfect lob catches the net players flat-footed, unless they are already on their way back; a normal one does not.
 func test_perfect_lob_flat_foots_the_net() -> void:
-	for x: Array in [[3.0, 0.0, 0, true], [4.6, 0.0, 0, true], [3.0, -2.0, 0, false], [7.0, 0.0, 0, false], [3.0, 0.0, 4, false]]:
+	for x: Array in [[3.0, 0.0, 1.0, true], [4.6, 0.0, 1.0, true], [3.0, -2.0, 1.0, false], [7.0, 0.0, 1.0, false], [3.0, 0.0, 0.5, false]]:
 		var m := MatchSim.new()
 		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
 		m.bounces = 1
@@ -130,7 +130,7 @@ func test_perfect_lob_flat_foots_the_net() -> void:
 		m.pl[2].p = Vector3(0, 0, -x[0])
 		m.pl[2].v = Vector3(0, 0, x[1])
 		var q := m.pl[0]
-		q.charge = 0.1; q.err = x[2]; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
+		q.charge = x[2]; q.err = 0; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
 		m._hit(0)
 		h.ok((m.pl[2].flat > 0) == x[3], "%s: %d" % [x, m.pl[2].flat])
 		for k in 25:

@@ -35,12 +35,14 @@ static func fly(b: Ball) -> Dictionary:
 	return r
 
 ## Slot 0 strikes a ball at p, `err` ticks off, with charge c.
-static func hit(p: Vector3, btn: int, c: float, err: int, aim: Vector2, incoming := 10.0, foot := 1.0, bounces := 1, wild := true) -> Dictionary:
+static func hit(p: Vector3, btn: int, c: float, err: int, aim: Vector2, incoming := 10.0, foot := 1.0, bounces := 1, wild := true, theirs := T.K.FLAT) -> Dictionary:
 	var m := MatchSim.new()
 	m.ph = MatchSim.Ph.RALLY
 	m.last_team = 1
 	m.last_slot = 2
 	m.rally = 5
+	m.last_kind = theirs
+	m.bite = 1.0
 	m.bounces = bounces
 	m.ball.p = p
 	m.ball.v = Vector3(0, 0, incoming)
@@ -86,7 +88,7 @@ func test_only_a_decent_kick_smash_escapes_from_the_back() -> void:
 						for az: float in [0.3, 0.6, 0.9]:
 							var r := hit(Vector3(0.3, 2.6, z), btn, c, err, Vector2(ax, az), 10.0, 1.0, 0, false)      # without the luck of the fence
 							if r.escaped:
-								var ok: bool = btn == Inp.TOP and MatchSim.kick_grade(err, 1.0, MatchSim.loaded(T.K.KICK, c), az * T.HALF_L - MatchSim.kick_best(z)) >= T.tune.kick_cross or btn == Inp.FLAT and err == 0 and z < T.KICK_FROM
+								var ok: bool = btn == Inp.TOP and MatchSim.quality(c, 1.0, MatchSim.edge(err + T.LEAD)) - MatchSim.aim_loss(az * T.HALF_L - MatchSim.kick_best(z)) >= T.tune.kick_cross or btn == Inp.FLAT and c == 1.0 and z < T.KICK_FROM
 								n[ok] = n.get(ok, 0) + 1
 	h.ok(n.get(true, 0) > 10, "a decent kick smash can: %s" % n)
 	h.ok(n.get(false, 0) == 0, "nothing else can: %s" % n)
@@ -104,11 +106,11 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 	var p := Vector3(0.3, 1.2, 2.5)
 	var aim := Vector2(0.2, 0.8)
 	h.ok(hit(p, Inp.FLAT, 0.0, 0, aim, 15.0, 1.0, 0).apex < 1.7, "a normal ball is blocked low")
-	var r := hit(p, Inp.FLAT, 0.0, 0, aim, FAST, 1.0, 0)
+	var r := hit(p, Inp.FLAT, 0.0, 0, aim, FAST, 1.0, 0, true, T.K.SMASH)
 	h.ok(r["in"] and r.apex > 2.2, "a perfect tap only pops a smash up: %s" % r)
 	for err: int in [5, -5]:
-		h.ok(not hit(p, Inp.FLAT, 0.0, err, aim, FAST, 1.0, 0)["in"], "an off-beat tap loses it (%d)" % err)
-	var v := hit(p, Inp.FLAT, 1.0, 0, aim, FAST, 1.0, 0)
+		h.ok(not hit(p, Inp.FLAT, 0.0, err, aim, FAST, 1.0, 0, true, T.K.SMASH)["in"], "an off-beat tap loses it (%d)" % err)
+	var v := hit(p, Inp.FLAT, 1.0, 0, aim, FAST, 1.0, 0, true, T.K.SMASH)
 	h.ok(v["in"] and v.apex < r.apex - 0.4, "a loaded, perfect volley holds it: %s" % v)
 
 func test_bandeja_can_be_dug_off_the_glass() -> void:
