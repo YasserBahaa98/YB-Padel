@@ -65,12 +65,15 @@ const PERFECT := 2                 # |err| in ticks
 const GOOD := 4
 const SHOW := 36                   # the moment to let go is settled this many ticks ahead, and from then on it stays where it is
 const TIMING := 0.9                # share of a timing error that counts, on a jump at the net
-const CHARGE_T := 42               # ticks to a full preparation, counted from the moment the other side hits the ball
-const QUICK_T := 14                # in a fast rally at the net less will do, never less than this
-const QUICK := 0.5                 # there it takes this share of the ball's flight
+const CHARGE_T := 48               # ticks to a full preparation, counted from the moment the other side hits the ball
+const QUICK_T := 15                # in a fast rally at the net less will do, never less than this
+const QUICK := 0.56                # there it takes this share of the ball's flight
 const PREP_0 := 0.4                # quality without any preparation, from perfect feet
-const FEET_0 := 0.7                # what the worst feet leave of the quality
+const FEET_0 := 0.64               # what the worst feet leave of the quality ...
+const FEET_OFF := 0.8              # ... and standing a little off (footwork this good) leaves this much
 const FINE := 0.9                  # from here on a shot is a perfect one
+const CHARGE_EASE := 0.2           # it fills this much faster at the start and this much slower at the end, in the same time
+const DASH_COST := 0.2             # a dash with the racket up takes this much of a full preparation away
 const TAP := 7                     # shorter than this is a block
 const GLIDE := 3.6                 # m/s of the last small step into the ball ...
 const STEP_T := 8                  # ... which takes no longer than this many ticks
@@ -131,7 +134,7 @@ const TUNE := {
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
-	"lob_t0": ["Flight of a bad one, s", 2.15, 1.0, 3.0],
+	"lob_t0": ["Flight of a bad one, s", 2.75, 1.0, 3.0],
 	"lob_t1": ["Flight of a clean one, s", 1.5, 0.9, 2.5],
 	"lob_top": ["Dive (topspin)", 40.0, 0.0, 60.0],
 	"lob_d0": ["Depth of a bad one, m", 6.4, 3.0, 9.0],
@@ -155,12 +158,12 @@ const SERVE_GOOD := 10             # ... and a decent one. Earlier is weak and s
 const SERVE_UP := 28               # let go too early the racket waits this long: the ball has to come up from its bounce first
 const SERVE_LATE := 0.28           # m longer for every tick too late
 ## pace, topspin, sidespin, net clearance
-const SERVES := {2: [18.5, 4.0, 18.0, 0.18], 4: [21.0, 30.0, 0.0, 0.12]}      # Inp.TOP breaks away sideways like a vibora, Inp.SLICE dips
+const SERVES := {2: [18.5, 4.0, 18.0, 0.18], 4: [13.65, 30.0, 0.0, 0.12]}      # Inp.TOP breaks away sideways like a vibora, Inp.SLICE dips
 const SLICE_IN := 1.4              # that one stays this far from the side fence, or it would hop into the wire, which is a fault ...
 const SLICE_AT := 3.0              # ... lands this short ...
 const SLICE_BOUNCE := -3.0         # ... and dies: Ball.kick is this minus how well it was hit ...
 const SLICE_ON := [0.6, 0.24]       # ... it keeps this share of its way forward, badly hit and perfect ...
-const SLICE_HOP := [3.2, 1.85]      # ... and hops up this fast (m/s)
+const SLICE_HOP := [3.2, 2.05]      # ... and hops up this fast (m/s)
 
 const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down to keep it from coming back over the net
 const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence

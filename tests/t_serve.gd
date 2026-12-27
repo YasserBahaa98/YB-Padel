@@ -1,5 +1,5 @@
 extends RefCounted
-## The serve: a moment on the arc, three kinds, and a slice that costs the receiver a dash but is never an ace by itself.
+## The serve: a moment on the arc, three kinds, and a slice that has to be read early but is never an ace by itself.
 var h
 
 static func serve(btn: int, err: int, ax: float, az := 0.55, x := 1.6, duel := false) -> MatchSim:
@@ -79,7 +79,7 @@ func test_perfect_ones_are_in() -> void:
 						var l := lands(serve(btn, 0, ax, az, x, duel))
 						h.ok(not l[0], "button %d from %.1f aimed %.1f/%.1f" % [btn, x, ax, az])
 
-func test_a_slice_needs_a_dash() -> void:
+func test_a_slice_wants_an_early_start() -> void:
 	var walk := 0
 	var n := 0
 	var worst := 1.0
@@ -87,11 +87,13 @@ func test_a_slice_needs_a_dash() -> void:
 		for ax in [0.0, 0.35, 0.7, 1.0]:
 			var m := serve(Inp.SLICE, 0, ax, 0.6, x)
 			n += 1
-			walk += int(returned(m, 12, false) > T.FOOT_OK)
-			worst = minf(worst, returned(m, 12, true))
-			h.ok(returned(m, 15, true) >= 0.0, "a quarter of a second is still in time")
-	print("    perfect slices: reached in good shape without a dash %d of %d, worst footwork with one %.2f" % [walk, n, worst])
-	h.ok(walk == 0 and worst > 0.8, "a dash gets every one of them, and only a dash")
+			h.ok(returned(m, 12, false) >= 0.0, "started at once it can be run down")
+			walk += int(returned(m, 24, false) > T.FOOT_OK)
+			worst = minf(worst, returned(m, 18, true))
+	print("    perfect slices: started 0.4 s late: reached in good shape without a dash %d of %d; 0.3 s late with one: worst footwork %.2f" % [walk, n, worst])
+	h.ok(walk <= n / 3 and worst > 0.8, "a dash makes up for a late start, running does not")
+	var v := serve(Inp.SLICE, 0, 0.5).ball.v
+	h.ok(Vector2(v.x, v.z).length() * 3.6 < 60.0, "and it is a slow one: %.0f km/h" % (Vector2(v.x, v.z).length() * 3.6))
 	print("    hops %.2f / %.2f m" % [lands(serve(Inp.SLICE, 0, 0.5))[2], lands(serve(Inp.SLICE, 12, 0.5))[2]])
 	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.3 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.3, "it dies, a bad one hops up")
 	for btn in [Inp.FLAT, Inp.TOP]:

@@ -3,6 +3,8 @@ class_name Bot
 
 const LEVELS: Array[String] = ["Normal", "Hard", "Insane"]
 const SKILL := [0.72, 0.87, 0.98]
+const RISKY := 5                   # ticks of room to block a ball: with no more than this they would rather not
+const KICK_IN := 7.6               # m from the net up to which an easy lob gets a kick smash
 
 static func _h(a: int, b: int) -> float:       # deterministic 0..1 hash
 	var x := (a * 73856093) ^ (b * 19349663) ^ 0x5bd1e995
@@ -19,6 +21,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var r2 := _h(m.traj * 7 + i, m.rally + 91)
 	var aim := Vector2(r * 1.7 - 0.85, 0.35 + 0.6 * r2)
 	var smart := _h(m.traj * 5 + i, m.rally + 53) < clampf((skill - 0.5) * 2.1, 0.0, 1.0)      # does it think about this ball, or just hit it?
+	var able := clampf((skill - SKILL[0]) / (SKILL[2] - SKILL[0]), 0.0, 1.0)      # 0 on Normal, about a half on Hard, 1 on Insane
 	var home := Vector3((2.4 if i & 1 == 0 else -2.4) * z, 0, z * 7.0)
 	if m.duel:
 		home.x = 0.0
@@ -95,11 +98,15 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if dist < T.SPEED * 0.92 * k * T.DT - 0.2 + (0.9 if q.dash_cd == 0 else 0.0):
 			# the clever ones wait for the comfortable ball, off the glass if need be; at the net it is taken early
 			var cost := absf(b.y - (T.Y_OVER if over else 1.0)) + (k * 0.03 if up else (0.8 if bn == 0 and not over else 0.0) + k * 0.004)
+			# a hard smash at the net is a coin toss: let it go by and take it off the floor or the glass, if there is any way to
+			var risky := bn == 0 and MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) <= RISKY
+			if risky and _h(m.traj + 13, i + 83) < lerpf(0.8, 1.0, able):
+				cost += 20.0
 			if cost < ease:
 				ease = cost
 				pick = k
 				stand = s
-			if not smart:
+			if not smart and not risky:
 				break
 	if pick < 0:
 		return Inp.pack(_to(q.p, Vector3(m.ball.p.x, 0, home.z)), aim, 0)
@@ -124,18 +131,29 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	elif absf(q.p.x) > w - 0.3 and absf(stand.x) < w and absf(q.p.z) > T.DOOR - 0.3:
 		go = Vector3(signf(q.p.x) * (w + 0.4), 0, z)
 	var btn := 0
+	var best := m.best_contact(i, 60)
+	if best < 0:
+		best = pick
+	if q.st == Pl.CHARGE:                       # the swing meets the ball there, not where it was first thought of
+		pick = best
 	var pb := m.path_at(pick)
+	# how well prepared this one is going to be: what there is, or what is left after getting there
+	var full := float(q.need - T.TAP)
+	var ready := (pick - T.LEAD - maxi(0, T.TAP - q.t)) / full + q.charge if q.st == Pl.CHARGE else (pick - T.LEAD - T.TAP - maxf(0.0, (stand - q.p).length() - 0.5) / T.SPEED * T.HZ) / full
 	var kind := Inp.TOP
 	if pb.y > T.OVER_MIN:
 		kind = [Inp.SLICE, Inp.SLICE, Inp.FLAT, Inp.TOP][int(r2 * 3.99)]
+		if ready > 0.6 and absf(pb.z) < KICK_IN and r2 < kick_share(absf(pb.z), able):      # an easy lob: everybody knows what to do with it
+			kind = Inp.TOP
+			aim = Vector2(aim.x * 0.6, MatchSim.kick_best(absf(pb.z)) / T.HALF_L)
 	else:
 		kind = [Inp.TOP, Inp.FLAT, Inp.SLICE, Inp.LOB, Inp.LOB, Inp.TOP][int(r * 5.99)]
-		if pb.z * z > 8.0 and r2 < 0.5:
+		if (pb.z * z > 8.0 or _foes(m, tm, 5.5) > 0) and r2 < 0.5:
 			kind = Inp.LOB
 		if r2 > 0.9:
 			kind |= Inp.TOUCH
 	if smart:
-		var c := _choose(m, tm, pb, m.path_bounces(pick) == 0, r, r2, q.st == Pl.CHARGE and q.charge > 0.4 or pick > T.LEAD + 22 and (stand - q.p).length() < 1.6)
+		var c := _choose(m, tm, pb, m.path_bounces(pick) == 0, r, r2, ready, able)
 		kind = c[0]
 		aim = c[1]
 	var slack := (stand - q.p).length() < 1.2
@@ -144,12 +162,9 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var off := roundi((_h(m.traj, i + 31) - 0.5) * 2.0 * (1.0 - skill) * 14.0 * (1.0 + strain))
 	if kind == Inp.LOB:                     # and nobody lobs perfectly every time
 		off += roundi((_h(m.traj + 3, i + 77) - 0.5) * 7.0)
-	var best := m.best_contact(i, 60)
-	if best < 0:
-		best = pick
 	if q.st == Pl.CHARGE:
 		btn = kind if best > T.LEAD + off else 0
-	elif slack and best <= pick + 14 and best >= pick - 14 and best <= T.LEAD + (36 + int(r2 * 6.0) if smart and (stand - q.p).length() < 0.5 else (16 if pb.y > T.OVER_MIN else 8) + int(r2 * 24.0)):
+	elif slack and best <= pick + 14 and best >= pick - 14 and best <= T.LEAD + (int(q.need * lerpf(0.72, 1.0, able)) - 4 + int(r2 * 6.0) if (smart or pb.y > T.OVER_MIN and ready > 0.6) and (stand - q.p).length() < 0.5 else (18 if pb.y > T.OVER_MIN else 9) + int(r2 * 28.0)):
 		btn = kind
 	if q.dash_cd == 0 and q.st == Pl.IDLE and (go - q.p).length() > 2.5:
 		btn |= Inp.DASH
@@ -163,8 +178,12 @@ static func _foes(m: MatchSim, tm: int, d: float) -> int:
 			n += 1
 	return n
 
-## The shot for a ball met at b: [buttons, aim]. `ready`: there is time to set up a big one.
-static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: float, ready: bool) -> Array:
+## How many of the easy lobs met this far from the net are finished with a kick smash. The rest are viboras, or flat ones right at the net.
+static func kick_share(near: float, able: float) -> float:
+	return lerpf(0.6, 1.0, able) * lerpf(0.9, 0.35, smoothstep(T.KICK_FROM - 0.6, KICK_IN, near))
+
+## The shot for a ball met at b: [buttons, aim]. `ready`: how far it will be prepared, 0..1.
+static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: float, ready: float, able: float) -> Array:
 	var z := MatchSim.zs(tm)
 	var gap := 0.0                              # the lane that is furthest from both of them
 	var room := -1.0
@@ -180,27 +199,31 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 			room = free
 			gap = ax
 	var near := b.z * z
-	var foes := _foes(m, tm, 4.6)
+	var foes := _foes(m, tm, 5.5)
 	if absf(b.x) > T.half_w:
 		return [Inp.LOB if r < 0.6 else Inp.FLAT, Vector2(gap, 0.7)]
 	if b.y > T.OVER_MIN:
-		if ready and near < T.KICK_FROM - 0.6:
-			if r < 0.2:
+		if ready > 0.6 and near < KICK_IN and r < kick_share(near, able):              # an easy lob is there to be finished
+			if r < 0.12:
 				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
-			if near < T.X4_FROM and MatchSim.x4_loss(near) < 0.1 and r < 0.35:
+			if near < T.X4_FROM and MatchSim.x4_loss(near) < 0.1 and r < 0.4:
 				return [Inp.TOP, Vector2(gap * 0.2, T.X4_AIM / T.HALF_L)]
-			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)] if r < 0.65 else [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
+			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)]
+		if ready > 0.6 and near < T.KICK_FROM - 0.6:
+			return [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
 		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts
 	if air and near < 5.0:
 		if foes == 0 and r < 0.15:
 			return [Inp.SLICE | Inp.TOUCH, Vector2(gap, 0.2)]
 		return [Inp.FLAT, Vector2(gap, 0.85)]
 	if foes > 0:
-		if r < 0.35 or near > 8.6:
+		if r < 0.55 or near > 8.6 or ready < 0.35:      # over their heads, always when in trouble
 			return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
-		if r < 0.7:
+		if r < 0.8:
 			return [Inp.TOP | Inp.TOUCH, Vector2(gap, 0.3)]
 		return [Inp.FLAT, Vector2(gap, 0.6)]
+	if r < 0.35 and near > 5.0:
+		return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
 	return [Inp.FLAT if r2 < 0.65 else Inp.SLICE, Vector2(gap, 0.85)]
 
 static func _to(a: Vector3, b: Vector3) -> Vector2:

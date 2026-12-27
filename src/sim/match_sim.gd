@@ -452,6 +452,7 @@ func _player(i: int, inp: int) -> void:
 				q.st = Pl.CHARGE
 				q.t = 0
 				q.charge = 0.0
+				q.lost = 0
 				q.b = _pick(btn)
 				if serving and ph == Ph.SERVE:
 					_toss()
@@ -459,7 +460,15 @@ func _player(i: int, inp: int) -> void:
 			var held := q.t
 			if ph == Ph.RALLY:                   # waiting with the racket up is fine, but it counts from their hit on
 				held = 0 if tm == last_team else (pt + T.TAP if q.t > pt else q.t)
-			q.charge = clampf(float(held - T.TAP) / (q.need - T.TAP), 0.0, 1.0)
+				if tm == last_team:
+					q.lost = 0
+				held -= q.lost
+				q.charge = fill(float(held - T.TAP) / (q.need - T.TAP))
+				if q.dash == T.DASH_T - 1:       # dashed a tick ago: it costs the same from a full arc as from a half one
+					var cost := maxi(0, held - T.TAP) - roundi(filled(q.charge - T.DASH_COST) * (q.need - T.TAP))
+					q.lost += cost
+					held -= cost
+			q.charge = fill(float(held - T.TAP) / (q.need - T.TAP))
 			if btn & Inp.SHOT:
 				q.b = _pick(btn & (q.b | Inp.TOUCH)) if btn & q.b & Inp.SHOT else _pick(btn)
 			else:
@@ -832,9 +841,23 @@ static func rulo_depth(b: Vector3, z: float, aim: Vector2) -> float:
 	var d := maxf(aim.y * T.HALF_L, 2.4)
 	return d if d <= most else 0.0
 
+## How full the preparation is after this share of its time: a little quicker at first, a little slower towards the end.
+static func fill(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * (1.0 + T.CHARGE_EASE * (1.0 - x))
+
+## The other way round: the share of the time it takes to get there.
+static func filled(c: float) -> float:
+	var a := 1.0 + T.CHARGE_EASE
+	return clampf((a - sqrt(a * a - 4.0 * T.CHARGE_EASE * clampf(c, 0.0, 1.0))) / (2.0 * T.CHARGE_EASE), 0.0, 1.0)
+
+## What the footwork leaves of a shot: it drops quickly to 80% at 0.8, then slowly, 70% at 0.3.
+static func placed(foot: float) -> float:
+	return foot if foot > T.FEET_OFF else lerpf(T.FEET_0, T.FEET_OFF, foot / T.FEET_OFF)
+
 ## How good a shot is, 0..1: how long it was prepared counts most, then where the feet were. `edge` is what a very early or late release leaves of it.
 static func quality(prep: float, foot: float, edge := 1.0) -> float:
-	return lerpf(T.PREP_0, 1.0, prep) * lerpf(T.FEET_0, 1.0, foot) * edge
+	return lerpf(T.PREP_0, 1.0, prep) * placed(foot) * edge
 
 ## The contact is k ticks away when the button is let go: nearly any moment is as good as any other, only the very ends are not.
 static func edge(k: int) -> float:

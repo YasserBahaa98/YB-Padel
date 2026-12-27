@@ -1311,6 +1311,107 @@ func ball_colours() -> void:
 	Opt.court = 0
 	Opt.time = 0
 
+## Seen from above: how much of a shot is left when you stand there. Straight from the rules, a normal ball on the left, a lob with its footprints on the right.
+func heat() -> void:
+	_game()
+	Opt.court = 0
+	var v: MatchView = app.view
+	var both := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for j in 2:
+		var m := _scene({"btn": 0, "to": Vector3(0.3, 0, 4.6), "at": Vector3(-1.0, 0, 5.2), "pace": 6.0, "clr": 3.0} if j else {"btn": 0, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "pace": 12.0})
+		await _till(func() -> bool: return (m.smash_spot(0)[0] if j else m.best_contact(0, 90)) in range(1, 30), 600)
+		var c := m.path_at(m.smash_spot(0)[0] if j else m.best_contact(0, 90))
+		m.pl[0].p = Vector3(c.x - 0.28, 0, c.z + 0.3) + Vector3(-0.95, 0, 1.0) if j else Vector3(c.x - T.LAT, 0, c.z + T.FWD)
+		app.hud.process_mode = Node.PROCESS_MODE_DISABLED
+		app.hud.hide()
+		await _frames(12 if j else 3)
+		Net.roll.paused = true
+		v.auto_cam = false
+		var wide := 7.0
+		var n := 1200
+		var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var f := PackedFloat32Array(); f.resize(n * n)
+		for y in n:
+			for x in n:
+				f[y * n + x] = MatchSim.feet_at(Vector3(c.x + (x / float(n) - 0.5) * wide, 0, c.z + (y / float(n) - 0.5) * wide), c, T.STEP_T, 1.0, j == 1)
+		var ramp := Gradient.new()
+		ramp.offsets = [0.0, 0.5, 1.0]
+		ramp.colors = [Color(0.03, 0.17, 0.20), Color(0.06, 0.48, 0.42), Color(0.62, 1.0, 0.82)]
+		for y in range(3, n - 3):
+			for x in range(3, n - 3):
+				var a := f[y * n + x]
+				if a < 0.0:
+					continue
+				var col := ramp.sample(remap(MatchSim.placed(a), T.FEET_0, 1.0, 0.0, 1.0))
+				for lv: float in [0.0, T.FOOT_OK, 1.0]:
+					var cut := false
+					for o: int in [-3, 3, -3 * n, 3 * n]:
+						cut = cut or (f[y * n + x + o] >= lv) != (a >= lv)
+					if cut and (lv != T.FOOT_OK or fposmod(atan2(y - n / 2.0, x - n / 2.0) * 40.0, 2.0) < 1.2):
+						col = UI.CREAM
+				im.set_pixel(x, y, Color(col, 0.94))
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(wide, wide)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = ImageTexture.create_from_image(im)
+		mat.render_priority = -5
+		q.mesh = pm; q.material_override = mat
+		add_child(q)
+		q.position = Vector3(c.x, 0.012, c.z)
+		var ball := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.18
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.9, 1.0, 0.2); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ball.mesh = sm; ball.material_override = bm
+		add_child(ball)
+		ball.position = Vector3(c.x, 3.2, c.z)
+		v.ball.visible = false
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 5.6
+		cam.position = Vector3(c.x, 12, c.z + (0.55 if j else 0.35))
+		cam.rotation_degrees = Vector3(-90, 0, 0)
+		cam.make_current()
+		var layer := CanvasLayer.new(); layer.layer = 50
+		add_child(layer)
+		var say := func(t: String, at: Vector2, size: int, w := 700) -> void:      # metres from the ball, or pixels when far off
+			var l := UI.label(t, size, UI.CREAM, w)
+			l.add_theme_color_override("font_outline_color", UI.INK)
+			l.add_theme_constant_override("outline_size", 10)
+			layer.add_child(l)
+			l.reset_size()
+			l.position = (cam.unproject_position(Vector3(c.x + at.x, 0, c.z + at.y)) if at.length() < 20.0 else at) - (l.size / 2.0 if at.length() < 20.0 else Vector2.ZERO)
+		say.call("HIGH BALL" if j else "NORMAL BALL", Vector2(520, 24), 44)
+		say.call("with the footprints" if j else "forehand left of the ball, backhand right", Vector2(520, 78), 26, 500)
+		say.call("ball", Vector2(0.27, 0.0), 24)
+		say.call("inner line: perfect feet     dashed: the ball lights up inside it     outer line: out of reach", Vector2(520, 1030), 24, 500)
+		var mid := Vector2(-0.28, 0.3) if j else Vector2(T.LAT, T.FWD)
+		say.call("100%", mid + (Vector2(0, 0.42) if j else Vector2.ZERO), 30)
+		for g: Array in [[0.8, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.8))], [0.3, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.3))]]:
+			for r in 200:
+				var way := Vector2(0.75, 0.66) if j else Vector2(0.35, 0.94)
+				var p := mid + way * r * 0.01
+				if MatchSim.feet_at(Vector3(c.x + p.x, 0, c.z + p.y), c, T.STEP_T, 1.0, j == 1) < g[0]:
+					say.call(g[1], p, 26)
+					break
+		await _frames(4)
+		v.ball.visible = false
+		await RenderingServer.frame_post_draw
+		var shot := get_viewport().get_texture().get_image()
+		shot.convert(Image.FORMAT_RGB8)
+		shot.resize(1920, 1080, Image.INTERPOLATE_LANCZOS)
+		both.blit_rect(shot, Rect2i(485, 0, 950, 1080), Vector2i(j * 970, 0))
+		for x: Node in [q, ball, layer, cam]: x.queue_free()
+		v.ball.visible = true
+		Net.roll.paused = false
+		v.auto_cam = true
+		v.cam.make_current()
+	both.save_png("res://shots/heat.png")
+	print("SHOT heat")
+
 ## The ball on its way to you: its own colour, then the disc of light. On all five courts, plus one that wants the exact moment at the net.
 func beat() -> void:
 	_game()
@@ -1929,6 +2030,9 @@ func serves() -> void:
 
 func drill_jump() -> void:
 	await drill(["JUMP AT THE NET", "THE JUMP CHALLENGE", "THE DOOR TAP"])
+
+func drill_prep() -> void:
+	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "VOLLEY", "THE LOB", "BANDEJA AND VIBORA"])
 
 func drill_net() -> void:
 	await drill(["FLAT SMASH", "KICK SMASH", "RULO"])

@@ -21,8 +21,8 @@ const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. You need a moment to get going and to turn. The last one is far: tap {dash} for a quick first push, it takes a while to come back.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are five views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
 	{"t": "WATCH THE BALL", "s": "The ball itself tells you: when it turns white in a disc of green light, let go. Hold {flat} until then. Any moment while it is lit gives the very same shot, so there is no hurry. Once is enough: mashing the button spoils it.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
-	{"t": "PREPARE", "s": "This is what makes a shot good: how long you were ready before you hit it. Hold {flat} early and the arc beside you fills. Green, all the way up, is your best shot, harder and just where you aim. You may hold before the coach hits, but it only counts from there on.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.95, "n": 2},
-	{"t": "STAND RIGHT", "s": "Your feet count too, a little. Run into the circle first, one step beside the ball. It turns green: now they are perfect. From a bad spot the ball never lights up: you can hit it, but not well. Holding {flat} slows you down, so arrive first.",
+	{"t": "PREPARE", "s": "This is what makes a shot good: how long you were ready before you hit it. Hold {flat} early and the arc beside you fills. Green, all the way up, is your best shot, harder and just where you aim. You may hold before the coach hits, but it only counts from there on. Dash first and hold second: a {dash} while you hold empties a fifth of the arc.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.95, "n": 2},
+	{"t": "STAND RIGHT", "s": "Your feet count too: a small step off costs a fifth of the shot, a bad spot a third of it. Run into the circle first, one step beside the ball. It turns green: now they are perfect. From a bad spot the ball never lights up: you can hit it, but not well. Holding {flat} slows you down, so arrive first.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
 	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
 	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it drops straight down off the glass. Its trail is blue.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
@@ -59,9 +59,9 @@ const LESSONS := [
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "want": ["net", "over"], "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat}: the ball drops and a white line climbs the arc beside you. Let go while it is in the green. Early is weak and short, late is long, and soon a fault. It must land in the box diagonally across. {flat} is the flat one, the fastest.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.FLAT, "key": "flat", "good": true, "n": 2},
 	{"t": "SPIN SERVE", "s": "Same arc, but hold {top}: it bends away sideways like a vibora and jumps off their side glass. Aim wide to pull them off the court.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.TOP, "key": "top", "good": true, "n": 1},
-	{"t": "SLICE SERVE", "s": "Now hold {slice}: it dips, lands short and dies there. Aim it left or right only. Hit in the green they need a quick start and a dash to get to it. Off the green it hops up nicely for them.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.SLICE, "key": "slice", "good": true, "n": 1},
-	{"t": "RETURN A SLICE SERVE", "s": "The coach serves you one of those. As soon as you see it dip, run in and tap {dash}: it lands short and barely hops. Then any shot will do.",
-		"feed": {"at": Vector3(2.9, 0, 8.2), "from": Vector3(-1.95, 0.74, -7.05), "to": Vector3(2.7, 0, 3.0), "pace": 21.0, "clr": 0.12, "top": 30.0, "kick": T.SLICE_BOUNCE - 1.0, "k": T.K.SERVE}, "mirror": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.CHIQUITA, T.K.DROP], "key": "flat", "n": 2},
+	{"t": "SLICE SERVE", "s": "Now hold {slice}: it dips, lands short and dies there. Aim it left or right only. It is slow, but hit in the green it barely hops, so they have to start at once. Off the green it hops up nicely for them.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.SLICE, "key": "slice", "good": true, "n": 1},
+	{"t": "RETURN A SLICE SERVE", "s": "The coach serves you one of those. It is slow, but it lands short and barely hops: run in as soon as you see it dip, and tap {dash} if you are late. Then any shot will do.",
+		"feed": {"at": Vector3(2.9, 0, 8.2), "from": Vector3(-1.95, 0.74, -7.05), "to": Vector3(2.7, 0, 3.0), "pace": 13.65, "clr": 0.12, "top": 30.0, "kick": T.SLICE_BOUNCE - 1.0, "k": T.K.SERVE}, "mirror": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.CHIQUITA, T.K.DROP], "key": "flat", "n": 2},
 ]
 
 const TOSS := 66                 # ticks the coach's ball is up in the air before it is hit: time to get ready
@@ -506,6 +506,8 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 		return "Good, but not perfect: only %d%% prepared. Hold earlier." % roundi(e.load * 100.0)
 	if (l.has("foot") or l.get("good", false)) and e.foot <= T.FOOT_OK:
 		return "From the wrong spot. Stand one step beside the ball before you swing."
+	if e.load < float(l.get("charge", 0.0)) and m.pl[0].lost > 0:
+		return "You dashed while holding, that cost a fifth of the arc. Dash first, then hold."
 	if e.load < float(l.get("charge", 0.0)):
 		return "Only %d%% prepared. Press earlier and keep holding." % roundi(e.load * 100.0)
 	return ""

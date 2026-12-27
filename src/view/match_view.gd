@@ -831,7 +831,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		elif e.get("mash", 0) > 0:
 			tx += "  · one press only"
 		elif not e.perfect and k != T.K.SERVE:         # and what it lost most by
-			var by_feet: float = (1.0 - T.FEET_0) * (1.0 - e.foot)
+			var by_feet: float = 1.0 - MatchSim.placed(e.foot)
 			var by_prep: float = 0.0 if k in [T.K.JUMP, T.K.BLOCK] else (1.0 - T.PREP_0) * (1.0 - e.load)
 			if k == T.K.JUMP and e.foot <= T.FOOT_OK:
 				tx += "  · just reached it"

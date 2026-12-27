@@ -59,6 +59,16 @@ func test_lob_beats_the_net() -> void:
 		h.ok(land[1][1] - land[0][1] > 0.9, "and can still be dug out: %.2f s" % (land[1][1] - land[0][1]))
 
 ## Off the floor a lob jumps up, touches the glass gently and drops close to it.
+func test_the_worse_the_higher() -> void:
+	var tops := []
+	for c in [1.0, 0.7, 0.4, 0.0]:
+		var b := hit(Vector3(0.7, 0.9, 8.5), Inp.LOB, c, 0, Vector2(0.2, 0.9)).ball
+		var top := 0.0
+		while b.step(T.DT / T.SUB) != Ball.FLOOR: top = maxf(top, b.p.y)
+		tops.append(snappedf(top, 0.1))
+	print("    top of a lob prepared 100 / 70 / 40 / 0 %%: %s m" % [tops])
+	h.ok(tops[0] < tops[1] and tops[1] < tops[2] and tops[2] < tops[3] and tops[3] > tops[0] + 2.0, "%s" % [tops])
+
 func test_lob_bounces_up() -> void:
 	for c in [1.0, 0.6, 0.3, 0.0]:
 		var b := hit(Vector3(0.7, 0.9, 8.5), Inp.LOB, c, 0, Vector2(0.2, 0.9)).ball

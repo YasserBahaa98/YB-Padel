@@ -22,6 +22,8 @@ func test_preparation_counts_most() -> void:
 		h.ok(e.q > last, "longer is better")
 		last = e.q
 	h.ok(is_equal_approx(last, 1.0) and MatchSim.quality(0.0, 1.0) < MatchSim.quality(1.0, 0.0) - 0.2, "and it counts more than the feet")
+	h.ok(absf(MatchSim.quality(1.0, 0.8) - 0.8) < 0.01, "a small step off costs a fifth")
+	h.ok(absf(MatchSim.quality(1.0, 0.3) - 0.7) < 0.01, "a bad spot nearly a third")
 
 ## Waiting with the racket up is allowed, but it is their hit that starts the clock, at once.
 func test_it_counts_from_their_hit() -> void:
@@ -36,7 +38,32 @@ func test_it_counts_from_their_hit() -> void:
 		for k in 12: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
 		got.append(m.pl[0].charge)
 	print("    12 ticks after their hit: %.2f for one who waited, %.2f for one who pressed then" % got)
-	h.ok(got[0] > 0.3 and got[0] < 0.45 and got[1] < got[0], "%s" % [got])
+	h.ok(got[0] > 0.25 and got[0] < 0.4 and got[1] < got[0], "%s" % [got])
+
+## A dash with the racket up takes a flat fifth of a full preparation, also from a full arc, and it fills up again from there.
+func test_a_dash_costs_a_fifth() -> void:
+	for hold in [30, 48, 80]:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6)})
+		m.last_team = 1; m.pt = 0; m.ball.v = Vector3(0, 0.1, 0.01); m.ball.p = Vector3(3, 90, 5)
+		var q := m.pl[0]
+		for k in hold: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		var was := q.charge
+		m.step([Inp.pack(Vector2(1, 0), Vector2.ZERO, Inp.FLAT | Inp.DASH), 0, 0, 0])
+		m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		h.ok(absf(was - q.charge - T.DASH_COST) < 0.06, "after %d ticks from %.2f to %.2f" % [hold, was, q.charge])
+		var low := q.charge
+		for k in 12: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		h.ok(q.charge > minf(low + 0.2, 0.99), "and it fills again: %.2f" % q.charge)
+
+func test_it_fills_a_little_slower_towards_the_end() -> void:
+	h.ok(MatchSim.fill(0.0) == 0.0 and MatchSim.fill(1.0) == 1.0, "from empty to full")
+	var last := 1.0
+	for i in 10:
+		var step := MatchSim.fill(0.1 * (i + 1)) - MatchSim.fill(0.1 * i)
+		h.ok(step < last and step > 0.07, "slower and slower, but never slow: %.3f" % step)
+		last = step
+		h.ok(absf(MatchSim.filled(MatchSim.fill(0.1 * i)) - 0.1 * i) < 0.001, "and back")
 
 func test_quick_at_the_net() -> void:
 	var net := MatchSim.prep_time(T.K.VOLLEY, Vector3(0, 1, -3), Vector3(0, 0, 20), Vector3(0, 0, 3))

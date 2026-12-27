@@ -92,7 +92,7 @@ func test_good_chiquita_is_lifted() -> void:
 
 ## Green spot, a full preparation near the net: that has to be a finisher. A shorter one is worth less, and the event says how much it was.
 func test_perfect_from_the_spot_is_a_great_one() -> void:
-	for x in [[14, 0.45, 0.65], [28, 0.7, 0.86], [42, 0.98, 1.0]]:
+	for x in [[14, 0.45, 0.65], [28, 0.7, 0.86], [50, 0.98, 1.0]]:
 		for clr in [2.0, 3.0, 4.0]:
 			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": x[0], "aim": Vector2(0.1, 0.68)}
 			var m := MatchSim.new()
