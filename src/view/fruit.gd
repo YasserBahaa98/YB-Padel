@@ -331,7 +331,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	_child("tuft2", "tuft", Basis.from_euler(Vector3(_tufx.x * 0.95, 0, _tufz.x * 0.95)))
 	_face(d, dt, E, ew, st)
 
-	_legs(d, dt, S, E, ew, gw, duty, tc, speed, dirv, hip_y, hipb, air, st, over)
+	_legs(d, dt, S, E, ew, gw, duty, tc, speed, dirv, hip_y, air, st, over)
 
 	# --- arms: pose offsets ride along with the leaning, bobbing body
 	var rest_o: Vector3 = _rest["body"]
@@ -373,7 +373,7 @@ func drive(d: Dictionary, dt: float) -> void:
 
 ## A foot on the ground stays where it is in the world; a foot in the air travels from where it left to where it will land.
 ## Slow: it steps when the body has moved on. Fast: the run cycle says when.
-func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw: float, duty: float, tc: float, speed: float, dirv: Vector3, hip_y: float, hipb: Basis, air: float, st: int, over: bool) -> void:
+func _legs(d: Dictionary, dt: float, S: Dictionary, E: Dictionary, ew: float, gw: float, duty: float, tc: float, speed: float, dirv: Vector3, hip_y: float, air: float, st: int, over: bool) -> void:
 	var gt := Transform3D(Basis(Vector3.UP, _yaw.x), position)
 	var gi := gt.affine_inverse()
 	var hb := Basis(Vector3.UP, hip_y * 0.6)

@@ -80,16 +80,13 @@ var _rec_ev: Array[Dictionary] = []
 var _rp := 0.0                                 # replay cursor in ticks
 var _rp_end := 0.0
 var _rp_hit := 0.0
-var _rp_from := 0
 var _rp_slot := 0
 var _rp_kind := 0
 var _rp_ev := 0
 var _rp_i := 0
 var _rp_done := false
 var _d: Array[Dictionary] = []
-var _tip := Ball.new()
 var _smash_glow := 0.0
-var _mat_ball: Array = []
 
 func _init(a: Arena) -> void:
 	arena = a

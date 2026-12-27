@@ -6,7 +6,7 @@ G="/c/Program Files/Godot/Godot.exe"
 rm -rf build/YB-Padel build/YB-Padel.zip; mkdir -p build/YB-Padel; touch build/.gdignore
 "$G" --headless --import >/dev/null 2>&1
 "$G" --headless --export-release "Windows" "build/YB-Padel/YB Padel.exe" > build/export.log 2>&1
-grep -i "error" build/export.log && exit 1
+grep -i "error" build/export.log | grep -v "in use at exit\|in use exist at exit" && exit 1      # those two are only Godot tidying up after itself
 [ -f "build/YB-Padel/YB Padel.exe" ] || exit 1
 cat > "build/YB-Padel/READ ME.txt" <<'T'
 YB PADEL

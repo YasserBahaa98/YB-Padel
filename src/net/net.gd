@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 25
+const VERSION := 26
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -271,7 +271,7 @@ func _signal(d: Dictionary) -> void:
 func _add_peer(id: int, offer: bool) -> void:
 	if _peers.has(id):
 		_close_peer(_peers[id])
-	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "echo_at": 0.0, "line": {}, "left": false, "drops": 0, "probe": 0.0}
+	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "echo_at": 0.0, "ask": 0, "line": {}, "left": false, "drops": 0, "probe": 0.0}
 	if not force_relay and ClassDB.class_exists("WebRTCLibPeerConnection"):
 		var r := RtcLink.new(offer)
 		r.out.connect(func(s: Dictionary) -> void: _sig(id, s))
@@ -395,6 +395,7 @@ func _packet(id: int, p: Dictionary, b: PackedByteArray) -> void:
 				if r.time > p.echo:      # they can overtake each other
 					p.echo = r.time
 					p.echo_at = Link.now()
+				p.ask = r.ask
 				players[id].ping = r.rtt
 				players[id].kind = p.path
 		Wire.SNAP:
@@ -647,6 +648,9 @@ func _swap() -> void:
 		roll.set_bot(s, false)
 	swaps = {}
 	roll.sit(seats.find(my_id))
+	_relay_line = {}               # everybody starts from the whole state again
+	for id in _peers:
+		_peers[id].line = {}
 	_share()
 
 # ------------------------------------------------------------------ matches
@@ -716,7 +720,7 @@ func _process(delta: float) -> void:
 			var p: Dictionary = _peers[id]
 			if not players.has(id):
 				continue
-			var who := [id, seats.find(id), int(p.echo + Link.now() - p.echo_at) if p.echo else 0]      # the ping is the road, not our waiting
+			var who := [id, seats.find(id), int(p.echo + Link.now() - p.echo_at) if p.echo else 0, p.ask]      # the ping is the road, not our waiting
 			if p.path == "relay":
 				far.append(who)
 			elif p.path == "direct":
@@ -733,7 +737,7 @@ func _process(delta: float) -> void:
 						_peers[w[0]].relay.send(b)
 	elif mode == "client" and _peers.has(0):
 		var p: Dictionary = _peers[0]
-		if roll.client_due(p.path == "relay") if roll.seat >= 0 else roll._fresh >= 30:
+		if roll.client_due(p.path == "relay"):
 			var l := _link(p)
 			if l:
 				l.send(roll.client_packet())

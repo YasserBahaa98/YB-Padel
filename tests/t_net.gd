@@ -79,14 +79,18 @@ func test_wire_roundtrip() -> void:
 	var m := MatchSim.new()
 	load("res://tests/t_match.gd").play(m, 900)
 	var a := m.save()
-	var b := Wire.snap(a, [1, 2, 3, 1 << 40], [[4, -3, 55]], [[2, 5, 77]], 1)
+	var b := Wire.snap(a, [1, 2, 3, 1 << 40], [[4, -3, 55]], [[2, 5, 77]], 1, 0x23)
 	var p := Wire.open(b)
 	p.get_u8()
-	h.ok(p.get_u8() == 1 and p.get_u8() == 4 and p.get_8() == -3 and p.get_u32() == 55, "header")
+	h.ok(p.get_u8() == 1 and p.get_u8() == 4 and p.get_8() == -3 and p.get_u32() == 55 and p.get_u8() == 0x23, "header")
 	for i in 4:
 		h.ok(Wire.get_inp(p) == [1, 2, 3, 1 << 40][i], "input")
 	h.ok(Wire.get_changes(p) == [[2, 5, 77]], "what comes next")
-	h.ok(Roll._same(a, Wire.get_floats(p, MatchSim.SIZE)), "state survives, %d bytes" % b.size())
+	h.ok(a == Wire.get_floats(p, MatchSim.SIZE), "state survives to the last bit, %d bytes" % b.size())
+	var list := [7, 7, 7, 9, 9, 1 << 40]
+	p = Wire.open(Wire.inputs(50, list, 1, 2, 3))
+	p.seek(p.get_position() + 11)
+	h.ok(Wire.get_inputs(p) == list, "a run of inputs")
 	print("    snapshot %d bytes" % b.size())
 
 func _pair(seat: int) -> Array:

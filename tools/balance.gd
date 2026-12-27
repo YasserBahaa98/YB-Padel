@@ -214,7 +214,6 @@ func slack(tr: Dictionary, at: Array, serve: bool, m: MatchSim) -> Array:
 	var air := 0
 	var w := T.half_w
 	var b1 := roundi(tr.t_b1 * 60.0)
-	var i0 := 0
 	for k in range(T.LEAD_MIN, ps.size()):
 		var b := ps[k]
 		var nb := bn[k] & 3

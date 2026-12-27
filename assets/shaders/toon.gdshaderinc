@@ -7,6 +7,7 @@ uniform vec3 sss_tint : source_color = vec3(1.0, 0.45, 0.30);
 uniform float sss_amt = 0.25;
 
 void toon_light(vec3 n, vec3 l, vec3 v, float att, vec3 col, float rough, float spec_amt, bool dirl, inout vec3 diff, inout vec3 spec) {
+	if (att <= 0.0) return;                    // out of its cone or in the shade: nothing to add
 	float ndl = dot(n, l);
 	float wrap = dirl ? 0.05 : wrap_amt;       // the sun's own shadow starts at the terminator, so the ramp has to end before it
 	float s = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);

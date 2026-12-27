@@ -8,3 +8,5 @@ secret.cfg
 *.blend1
 /android/
 __pycache__/
+# left behind when Windows still holds the library
+addons/webrtc_native/lib/~*

@@ -7,7 +7,7 @@ const TIMES := {
 	"night": {"top": Color(0.015, 0.02, 0.07), "mid": Color(0.06, 0.05, 0.17), "hor": Color(0.26, 0.15, 0.30), "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.38, "rot": Vector3(-52, 150, 0), "amb": 0.75, "flood": 4.0, "stars": 1.0, "night": 1.0,
 		"haze": Color(0.20, 0.13, 0.27), "wall": Color(0.10, 0.08, 0.15), "fog": Color(0.4, 0.4, 0.75), "exp": 1.15},
 }
-const ADS := ["RIPE OR DIE", "SQUEEZE ME JUICE BAR", "MOULD & SONS, SOLICITORS", "ZEST AIRLINES: MOSTLY LANDS", "PULP FICTION BOOKSHOP", "DR. PEEL, DERMATOLOGIST", "SEEDLESS LIFE INSURANCE", "BRUISED? CALL PEAR SUPPORT", "FERMENT: THE CLUB AFTER THE CLUB"]
+const ADS := ["RIPE OR DIE", "SQUEEZE ME JUICE BAR", "MOULD & SONS, SOLICITORS", "ZEST AIRLINES: MOSTLY LANDS", "PULP FICTION BOOKSHOP", "DR. PEEL, DERMATOLOGIST", "SEEDLESS LIFE INSURANCE", "BRUISED? CALL PEAR SUPPORT"]
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -33,7 +33,6 @@ var _narrow := false
 ## Carpet colours in Opt.COURTS order. Only the first court has sand on it.
 const TURF := [[Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.02, 0.17, 0.46), Color(0.03, 0.23, 0.55)], [Color(0.03, 0.33, 0.21), Color(0.05, 0.40, 0.26)],
 	[Color(0.25, 0.13, 0.49), Color(0.31, 0.18, 0.57)], [Color(0.13, 0.14, 0.18), Color(0.18, 0.19, 0.24)]]
-var _fogv: FogVolume
 var _we: WorldEnvironment
 var _dof := CameraAttributesPractical.new()
 var _beauty := true
@@ -92,7 +91,7 @@ func _environment() -> void:
 	env.glow_strength = 0.95
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.25
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if false else Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.ssao_radius = 0.9
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.4
@@ -107,16 +106,12 @@ func _environment() -> void:
 	_dof.dof_blur_amount = 0.05
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_split_1 = 0.12
 	sun.directional_shadow_split_2 = 0.28
 	sun.directional_shadow_split_3 = 0.55
-	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 2.2
 	sun.shadow_blur = 1.2
-
 	add_child(sun)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -129,7 +124,6 @@ func _environment() -> void:
 			l.spot_attenuation = 0.7
 			l.spot_angle_attenuation = 0.6
 			l.light_color = Color(1.0, 0.95, 0.86)
-			l.shadow_enabled = sx * sz > 0.0
 			l.shadow_bias = 0.05
 			l.shadow_normal_bias = 1.5
 			l.shadow_blur = 1.5
@@ -244,7 +238,7 @@ func _ads() -> void:
 	for sx: float in [-1.0, 1.0]:
 		for i in 4:
 			var l := Label3D.new()
-			l.text = ADS[(i + (4 if sx > 0 else 0)) % ADS.size()]
+			l.text = ADS[i + (4 if sx > 0 else 0)]
 			l.font = f
 			l.font_size = 96
 			l.pixel_size = 0.0046
@@ -295,7 +289,6 @@ func _crowd_build() -> void:
 			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-
 		mi.custom_aabb = AABB(Vector3(-20, 0, -22), Vector3(40, 6, 44))
 		add_child(mi)
 		_crowd.append(mi)
@@ -355,7 +348,6 @@ func set_time(t: String) -> void:
 	sun.light_energy = c.sun_e
 	env.ambient_light_energy = c.amb
 	env.tonemap_exposure = c.exp
-	env.fog_enabled = false
 	env.volumetric_fog_albedo = c.fog
 	for l in floods:
 		l.light_energy = c.flood
@@ -377,7 +369,6 @@ func set_quality(q: int) -> void:
 	env.volumetric_fog_length = 48.0
 	env.volumetric_fog_gi_inject = 0.0
 	env.volumetric_fog_ambient_inject = 0.2
-	env.glow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 70.0 if q >= 2 else 40.0
 	sun.directional_shadow_blend_splits = q >= 2

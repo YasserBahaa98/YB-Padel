@@ -53,6 +53,7 @@ var _path_traj := -1
 var _path_t0 := 0
 var _moved := true                # false while the players act: the ball is then still where the last tick left it
 var _tmp := Ball.new()
+var _scout := Ball.new()          # flies ahead for _path
 var machine := -1.0               # the shot lab asks for a kick smash or lob of exactly this quality
 
 func _init(duel_ := false, games_ := T.GAMES_DEFAULT, sets_ := 1, narrow_ := false) -> void:
@@ -612,6 +613,8 @@ func _stand(q: Pl, b: Vector3, z: float) -> Vector3:
 
 ## Nothing but air between someone at a and a ball at b? No racket goes through the glass or the fence, only through the doorways.
 static func in_reach(a: Vector3, b: Vector3) -> bool:
+	if Ball.inside(a) and Ball.inside(b):
+		return true
 	for sx: float in [-T.half_w, T.half_w]:
 		if (a.x < sx) != (b.x < sx):
 			var zc := absf(lerpf(a.z, b.z, (sx - a.x) / (b.x - a.x)))
@@ -1342,30 +1345,36 @@ const PATH_N := 200
 
 ## Ball position per tick from now on; index 0 is the current tick.
 func path_at(k: int) -> Vector3:
-	_ensure_path()
-	return _path[clampi(tick - _path_t0 + k, 0, _path.size() - 1)]
+	return _path[_ahead(k)]
 
 ## Floor bounces of the live ball by tick k from now (counting those already made).
 func path_bounces(k: int) -> int:
-	_ensure_path()
-	return _path_ev[clampi(tick - _path_t0 + k, 0, _path_ev.size() - 1)]
+	return _path_ev[_ahead(k)]
 
-func _ensure_path() -> void:
-	if _path_traj == traj and tick >= _path_t0 and tick - _path_t0 < 60:
-		return
-	_path_traj = traj
-	_path_t0 = tick if _moved else tick - 1
-	_tmp.copy_from(ball)
-	_path.clear()
-	_path_ev.clear()
-	var bn := bounces
-	for k in PATH_N:
-		_path.append(_tmp.p)
+## Where in the look-ahead the tick k from now is. The ball is flown only as far as somebody asks: most questions are answered
+## within a few ticks, and a rollback throws the rest away. Loops call this once and then _fly() when they run off the end.
+func _ahead(k: int) -> int:
+	if _path_traj != traj or tick < _path_t0 or tick - _path_t0 >= 60:
+		_path_traj = traj
+		_path_t0 = tick if _moved else tick - 1
+		_scout.copy_from(ball)
+		_path.clear()
+		_path_ev.clear()
+		_path.append(ball.p)
+		_path_ev.append(bounces)
+	var i := clampi(tick - _path_t0 + k, 0, PATH_N - 1)
+	if i >= _path.size():
+		_fly(i)
+	return i
+
+func _fly(to: int) -> void:
+	var bn := _path_ev[-1]
+	for n in range(_path.size(), mini(to + 8, PATH_N)):
+		for s in T.SUB if bn < 3 else 0:
+			if _scout.step(T.DT / T.SUB) == Ball.FLOOR:
+				bn += 1
+		_path.append(_scout.p)
 		_path_ev.append(bn)
-		if bn < 3:
-			for s in T.SUB:
-				if _tmp.step(T.DT / T.SUB) == Ball.FLOOR:
-					bn += 1
 
 ## Can someone at p still get up to this high ball? Too far back is forgiven, in part.
 static func over_reach(b: Vector3, p: Vector3, z: float) -> bool:
@@ -1381,14 +1390,20 @@ func smash_spot(slot: int) -> Array:
 	if ph != Ph.RALLY or team(slot) == last_team or must_bounce or bounces > 0 or exited > 0:
 		return out
 	var bc := 99.0
+	var o := _ahead(0)
+	var was := _path[o]
 	for k in range(1, PATH_N):
-		if path_bounces(k) > 0:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		if _path_ev[i] > 0:
 			break
-		var b := path_at(k)
+		var b := _path[i]
 		var c := absf(b.y - T.Y_OVER)
-		if b.y > T.OVER_MIN and b.y <= T.Y_MAX and b.y <= path_at(k - 1).y and b.z * z > 0.5 and Ball.inside(b) and c < bc:
+		if b.y > T.OVER_MIN and b.y <= T.Y_MAX and b.y <= was.y and b.z * z > 0.5 and Ball.inside(b) and c < bc:
 			bc = c
 			out = [k, Vector3(b.x - 0.28 * z, 0, b.z + 0.3 * z)]
+		was = b
 	return out
 
 ## Where to jump for a kick smash that flies home over the net: [ticks, place to stand, where it is met], or [-1, ...] if this ball gives none, being too low or too high.
@@ -1397,24 +1412,36 @@ func jump_spot(slot: int) -> Array:
 	if ph != Ph.RALLY or team(slot) == last_team or bounces > 1 or exited > 0 or is_serve:
 		return out
 	var z := zs(team(slot))
+	var o := _ahead(0)
+	var was := _path[o]
 	for k in range(1, PATH_N):
-		if path_bounces(k) > 1:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		if _path_ev[i] > 1:
 			break
-		var b := path_at(k)
-		if path_bounces(k) == 1 and b.z * z <= T.JUMP_Z and path_at(k - 1).z * z > T.JUMP_Z:
+		var b := _path[i]
+		if _path_ev[i] == 1 and b.z * z <= T.JUMP_Z and was.z * z > T.JUMP_Z:
 			if b.y >= T.JUMP_LOW and b.y <= T.JUMP_TOP and absf(b.x) < T.half_w - 0.3:
 				out = [k, Vector3(b.x, 0, b.z + 0.3 * z), b]
 			break
+		was = b
 	return out
 
 ## Which way a ball that has bounced is about to leave the cage: 0 not at all, 1 over the side, 2 over the back.
 func leaving() -> int:
 	if exited > 0:
 		return exited
-	for k in range(0, 150) if bounces > 0 else []:
-		if path_bounces(k) > 1:
+	if bounces == 0:
+		return 0
+	var o := _ahead(0)
+	for k in 150:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		if _path_ev[i] > 1:
 			break
-		var p := path_at(k)
+		var p := _path[i]
 		if absf(p.x) > T.half_w + 0.05:
 			return 1
 		if absf(p.z) > T.HALF_L + 0.05:
@@ -1427,10 +1454,14 @@ func chase_spot(s: int) -> Array:
 	var q := pl[s]
 	var out := [-1, Vector3.ZERO]
 	var bc := 99.0
+	var o := _ahead(0)
 	for k in range(4, 190):
-		if path_bounces(k) > 1:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		if _path_ev[i] > 1:
 			break
-		var c := path_at(k)
+		var c := _path[i]
 		if c.y > 1.9 or c.y < 0.3 or absf(c.x) < T.half_w + 0.5 and absf(c.z) < T.HALF_L + 0.5:
 			continue
 		var st := Vector3(c.x - T.LAT * z, 0, c.z + T.FWD * z)
@@ -1503,15 +1534,20 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 	var overs := 0                           # how many of the passes are that
 	var c1 := 99.0
 	var c2 := 99.0
-	for k in range(0, horizon + 1):
-		var b := path_at(k)
-		var bn := path_bounces(k)
+	var o := _ahead(0)
+	var was := _path[maxi(o - 1, 0)]
+	for k in horizon + 1:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		var b := _path[i]
+		var bn := _path_ev[i]
 		var c := 99.0
-		if bn <= 1 and k < horizon and not (must_bounce and bn == 0) and _my_side(b, z) and b.y <= T.Y_MAX and absf(b.x - q.p.x) <= 2.2:
+		if absf(b.x - q.p.x) <= 2.2 and b.y <= T.Y_MAX and bn <= 1 and k < horizon and not (must_bounce and bn == 0) and _my_side(b, z):
 			var on := q.p + q.v * (clampf(k - T.LEAD, 0, 10) * T.DT)      # where the feet will be when it is time to let go
 			c = swing_cost(b, on, z, b.y > T.OVER_MIN, bn == 0) if in_reach(q.p, b) else 99.0
 			if bn == 0 and b.y > T.OVER_MIN:
-				if b.y < T.OVER_MIN + T.FLOAT[0] and (b.y - path_at(k - 1).y) * T.HZ > -T.FLOAT[1] and feet_at(on, b, T.STEP_T, z, true) <= T.FOOT_OK:
+				if b.y < T.OVER_MIN + T.FLOAT[0] and (b.y - was.y) * T.HZ > -T.FLOAT[1] and feet_at(on, b, T.STEP_T, z, true) <= T.FOOT_OK:
 					c = 99.0                       # it floats in just over the head and too far in front: a step later it is a volley at head height, no stretched smash
 				elif over_reach(b, on, z):
 					over = over or k >= T.LEAD_MIN and c < 1.3      # a poor one must not hide the volley after it
@@ -1536,6 +1572,7 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 			break
 		c2 = c1
 		c1 = c
+		was = b
 	var n := 0
 	for j in ks.size():
 		if cs[j] <= low + 0.35 or j < overs:

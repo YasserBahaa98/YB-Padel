@@ -170,7 +170,7 @@ func test_one_message_for_all_on_the_relay() -> void:
 	sent.clear()
 	n._peers[2].path = "direct"
 	n._peers[2].rtc = Counter.new(-2, sent)
-	for k in 6:
+	for k in Roll.BEAT[1] + 1:
 		n._process(1.0 / 60)
 	h.ok(sent.has(1) and sent.has(3) and sent.has(-2) and not sent.has(2) and not sent.has("all"), "a mixed room: %s" % [sent])
 	n.free()

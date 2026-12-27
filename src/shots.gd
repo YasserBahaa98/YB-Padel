@@ -789,7 +789,7 @@ func ready() -> void:
 	var d := Fruit.still(Vector3.ZERO, 0.0)
 	d.live = true
 	d.look = Vector3(0, 1.2, 6)
-	var c := cam(Vector3(1.2, 1.3, 4.2), Vector3(0, 0.85, 0), 30)
+	cam(Vector3(1.2, 1.3, 4.2), Vector3(0, 0.85, 0), 30)
 	var sheet := Image.create(1920, 960, false, Image.FORMAT_RGB8)
 	for k in 96:
 		if k == 40:
@@ -1016,28 +1016,6 @@ func effects() -> void:
 		sheet.save_png("res://shots/effects_%d.png" % t)
 	print("SHOT effects")
 
-## GPU cost of the play view, preset by preset: median and best tenth of the frames, so other programs disturb it less.
-func cost() -> void:
-	_game()
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
-	Net.solo(false)
-	Net.start_match()
-	var vp := get_viewport().get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(vp, true)
-	for q: int in [2, 1, 0]:
-		Opt.graphics(get_window(), q)
-		app.arena.set_quality(q)
-		for t: String in ["sunset", "night"]:
-			app.arena.set_time(t)
-			await _frames(60)
-			var g := []
-			for i in 500:
-				await get_tree().process_frame
-				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
-			g.sort()
-			print("COST q%d %s median %.2f ms  best tenth %.2f ms" % [q, t, g[250], g[50]])
-
 ## Motion numbers from a bot match, sampled every rendered frame; works headless and at any --fixed-fps.
 ## pop: how far a joint is from where its last two frames said it would be. slide: sole travel while on the floor.
 func probe() -> void:
@@ -1069,7 +1047,6 @@ func probe() -> void:
 	var body := {}
 	var sole := {}
 	var rb := {}
-	var last := -1
 	var mr := false
 	while m.tick < 60 * 150:
 		await get_tree().process_frame
@@ -2074,3 +2051,21 @@ func high() -> void:
 
 func drill_serve() -> void:
 	await drill(["THE SERVE", "SPIN SERVE", "SLICE SERVE", "RETURN A SLICE SERVE"])
+
+## The same moment in every setting, to compare pictures after a change to the graphics: LOOK=name QUALITY=0..2
+func look() -> void:
+	var tag := OS.get_environment("LOOK")
+	_game(int(OS.get_environment("QUALITY")))
+	for time: String in ["sunset", "night"]:
+		_scene({"btn": 0, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "opp": Vector3(-2, 0, -4), "opp2": Vector3(2, 0, -7), "pace": 12.0})
+		app.arena.set_time(time)
+		await _frames(40)
+		Net.roll.paused = true
+		await _frames(30)
+		await snap("look_%s_%s" % [tag, time])
+		app.view.set_process(false)
+		cam(Vector3(-11.5, 3.2, 9.0), Vector3(1, 1.0, -2), 50.0)
+		await _frames(10)
+		await snap("look_%s_%s_side" % [tag, time])
+		get_child(get_child_count() - 1).free()
+		app.view.set_process(true)

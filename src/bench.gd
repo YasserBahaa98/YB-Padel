@@ -1,10 +1,10 @@
 extends Node3D
 ## Frame-rate benchmark at 1080p: title page, then a bot match through the real match view.
-##   -- bench [0|1|2] [seconds] [what.property=value ...] [ab]
+##   -- bench [0|1|2] [seconds] [what.property=value ...] [vs what.property=value ... [vs ...]]
 ## seconds = 0 plays one whole match instead, saves user://demo.png and prints the final score.
-## what = env, sun, floods, probe, crowd, win, rs (see _rs) or part of a node's name in the arena.
-## With "ab" the overrides go on and off every half second and the two GPU times are printed side by side, so other
-## programs on the same GPU slow both down alike.
+## what = env, sun, floods, probe, crowd, venue, fruits, win, rs (see _rs) or part of a node's name in the arena.
+## Each "vs" starts a variant. The match freezes and the picture goes round through the plain one and all variants, a slice of
+## a second each, so every GPU time is of the same frame and other programs on the GPU slow all of them down alike.
 
 const TITLE := 3.0                   # seconds on the title page before the match
 var t := -TITLE
@@ -16,11 +16,11 @@ var cpu := 0.0
 var app: Node3D
 var last := 0
 var pipes := 0
-var over: Array = []                 # [object, property, normal value, bench value]
-var ab := false
-var on := false
+var over: Array = [[]]               # per variant: [object, property, normal value, bench value]
+var at := 0                          # the variant on screen
 var skip := 0
-var side: Array = [[], []]
+var side: Array = [[]]
+var slice := 0.0
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -38,15 +38,15 @@ func _ready() -> void:
 	app.build()
 	app.menu.show_page("main")
 	for kv: String in a.slice(3):
-		if kv == "ab":
-			ab = true
+		if kv == "vs":
+			over.append([])
+			side.append([])
 			continue
 		var p := kv.split("=")
 		var w := p[0].split(".")
 		for o: Object in _find(w[0]):
-			over.append([o, w[1], _rs(w[1], null) if w[0] == "rs" else o.get(w[1]), str_to_var(p[1])])
-	if not ab:
-		_swap(true)
+			over[-1].append([o, w[1], _rs(w[1], null) if w[0] == "rs" else o.get(w[1]), str_to_var(p[1])])
+	_swap(0, true)
 	Net.local_input = func() -> int: return Bot.think(Net.roll.sim, 0) if Net.roll else Inp.none()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	last = Time.get_ticks_usec()
@@ -59,6 +59,8 @@ func _find(w: String) -> Array:
 		"env": return [ar.env]
 		"sun": return [ar.sun]
 		"floods": return ar.floods
+		"venue": return ar.find_children("Venue*", "MeshInstance3D", true, false)
+		"fruits": return app.view.fruits.filter(func(f: Fruit) -> bool: return f != null)
 		"probe": return [ar._probe]
 		"crowd": return ar._crowd
 		"win": return [get_window()]
@@ -85,9 +87,8 @@ func _rs(k: String, v: Variant) -> Variant:
 			RenderingServer.environment_set_ssao_quality(v, true, 0.5, 2, 50.0, 300.0)
 	return v
 
-func _swap(v: bool) -> void:
-	on = v
-	for e: Array in over:
+func _swap(i: int, v: bool) -> void:
+	for e: Array in over[i]:
 		if e[0] == self: _rs(e[1], e[3] if v else e[2])
 		else: e[0].set(e[1], e[3] if v else e[2])
 
@@ -112,12 +113,18 @@ func _process(dt: float) -> void:
 		ms.append(took)
 		gpu.append(g)
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid())
-		if ab:
-			if on != (int(t * 2.0) % 2 == 1):
-				_swap(not on)
-				skip = 12                  # frames until the measured time is the new setting's
-			elif skip > 0: skip -= 1
-			else: side[int(on)].append(g)
+		if over.size() > 1:
+			Net.roll.paused = true
+			app.view.set_process(false)
+			slice += dt
+			if skip > 0: skip -= 1
+			else: side[at].append(g)
+			if slice > 0.35 and side[at].size() > 0 and skip == 0:
+				if at > 0: _swap(at, false)
+				at = (at + 1) % over.size()
+				if at > 0: _swap(at, true)
+				slice = 0.0
+				skip = 5                   # frames until the measured time is the new setting's
 	if secs == 0.0:
 		if (Net.roll == null or Net.roll.sim.ph != MatchSim.Ph.OVER) and t < 600.0:
 			return
@@ -134,10 +141,10 @@ func _process(dt: float) -> void:
 			1000.0 * ms.size() / s, 1000.0 / ms[int(ms.size() * 0.99)], ms[-1], g / gpu.size(), gpu[gpu.size() / 2], gpu[gpu.size() / 10], cpu / ms.size(),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_video_adapter_name()])
-		if ab:
-			for i in 2: side[i].sort()
-			print("AB %s  gpu median %.2f -> %.2f ms, best tenth %.2f -> %.2f ms (%d and %d frames)" % [" ".join(OS.get_cmdline_user_args().slice(3)),
-				side[0][side[0].size() / 2], side[1][side[1].size() / 2], side[0][side[0].size() / 10], side[1][side[1].size() / 10], side[0].size(), side[1].size()])
+		var says := " ".join(OS.get_cmdline_user_args().slice(3)).split("vs")
+		for i in over.size() if over.size() > 1 else 0:
+			side[i].sort()
+			print("VS %6.2f ms  %s  (%d frames)" % [side[i][side[i].size() / 2], says[i].strip_edges() if i or says[0].strip_edges() else "as it is", side[i].size()])
 		if secs == 0.0:                    # after the numbers: reading the picture back and packing the PNG takes a third of a second
 			get_viewport().get_texture().get_image().save_png("user://demo.png")
 		get_tree().quit()

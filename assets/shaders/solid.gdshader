@@ -11,12 +11,15 @@ varying vec3 op;
 
 void vertex() { op = VERTEX; }
 
-float h(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+vec4 h4(float x, float y, vec2 z, float x1) { vec4 a = vec4(x, x1, x, x1), b = vec4(z.xx, z.yy); return fract(a * y * b * (a + y + b)); }      // the four corners of a cell at one height
 float ns(vec3 x) {
 	vec3 i = floor(x), f = fract(x);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
-		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+	vec3 p = fract(i * 0.3183099 + 0.1) * 17.0, q = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;      // shared by all eight corners
+	vec4 lo = h4(p.x, p.y, vec2(p.z, q.z), q.x), up = h4(p.x, q.y, vec2(p.z, q.z), q.x);
+	vec2 a = mix(vec2(lo.x, lo.z), vec2(lo.y, lo.w), f.x), b = mix(vec2(up.x, up.z), vec2(up.y, up.w), f.x);
+	vec2 c = mix(a, b, f.y);
+	return mix(c.x, c.y, f.z);
 }
 
 void fragment() {

@@ -72,9 +72,8 @@ save('net', biquad(mixb(.3, [noise(.3, .05)], [tone(.3, 90, .06, 1.2)]), 'lp', 7
 save('cord', room(mixb(.4, [tone(.4, (t) => 210 - 40 * t, .09, 1)], [tone(.4, 423, .05, .5)], [biquad(noise(.1, .02), 'bp', 1500, .8), 0, .8]), .1), .7);
 save('perfect', room(mixb(.7, [tone(.7, 1568, .16, .6)], [tone(.7, 2349, .13, .45)], [tone(.7, 3136, .08, .3)], [tone(.5, 4699, .04, .2)]), .35, .5, 7000), .5);
 const wh = (d, a, b, q) => biquad(buf(d).map((_, i, s) => nz() * Math.sin(Math.PI * Math.min(1, i / s.length)) ** 1.5), 'bp', (t) => a + (b - a) * Math.sin(Math.PI * t / d * .8), q);
-save('whoosh', wh(.2, 500, 2600, 1.1), .55); save('whoosh_big', wh(.34, 260, 1900, .9), .8); save('dash', wh(.24, 300, 1200, .8), .5);
+save('whoosh_big', wh(.34, 260, 1900, .9), .8); save('dash', wh(.24, 300, 1200, .8), .5);
 save('slowmo_in', biquad(sat(mixb(.9, [tone(.9, (t) => 190 - 150 * t, .5, 1)], [wh(.8, 2400, 300, 1), 0, 1.3]), 1.4), 'lp', 3000), .7);
-save('splat', mixb(.3, [biquad(noise(.25, .05), 'lp', (t) => 2600 * Math.exp(-t * 14) + 200, 2)], [tone(.2, (t) => 260 * Math.exp(-t * 16) + 60, .06, .9)]), .7);
 // ---------------------------------------------------------------- voices: glottal pulse through vowel formants
 const V = { uh: [620, 1190, 2550], ah: [760, 1220, 2600], eh: [560, 1820, 2560], oo: [340, 860, 2300], oh: [470, 900, 2450], ee: [300, 2240, 2950] };
 function voice(d, f0, vow, amp, breath = .06, to = null) {
