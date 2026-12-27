@@ -61,17 +61,17 @@ func test_height_and_direction() -> void:
 ## A badly hit smash that comes at chest height goes back as a volley, with interest.
 func test_a_poor_smash_is_punished() -> void:
 	var out := []
-	for x: Array in [[0.4, 1.0, 1.0], [0.4, 0.5, 0.5], [1.0, 1.0, 1.0]]:
+	for x: Array in [[0.3, 1.0, 1.0], [0.3, 0.5, 0.5], [0.45, 1.0, 1.0], [0.45, 1.0, 1.0, 0]]:
 		var m := MatchSim.new()
 		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 3.4), "fk": T.K.SMASH})
 		m.bite = x[0]; m.crossed = true
-		m.ball.p = Vector3(0.7, 1.4, 3.0); m.ball.v = Vector3(0, -2, 24)
+		m.ball.p = Vector3(0.7, 1.4, 3.0); m.ball.v = Vector3(0, -2, 14 if x[0] < 0.35 else 24)
 		var q := m.pl[0]
-		q.charge = x[1]; q.last_q = x[2]; q.err = 3; q.b = Inp.FLAT; q.az = 0.8
+		q.charge = x[1]; q.last_q = x[2]; q.err = 12 if x.size() == 3 else 0; q.b = Inp.FLAT; q.az = 0.8
 		m._hit(0)
 		out.append(-1.0 if m.events.any(func(e: Dictionary) -> bool: return e.type == "hit" and e.beaten) else m.ball.v.length() * 3.6)
-	print("    a poor smash goes back at %.0f km/h, half prepared %.0f; a good one off the moment: %.0f" % out)
-	h.ok(out[0] > 80.0 and out[1] > 50.0 and out[1] < out[0] and out[2] < 0.0, "%s" % [out])
+	print("    a poor smash goes back at %.0f km/h, half prepared %.0f; a mediocre one off the moment: %.0f, on it: %.0f" % out)
+	h.ok(out[0] > 80.0 and out[1] > 50.0 and out[1] < out[0] and out[2] < 0.0 and out[3] > 0.0 and out[3] < 60.0, "only a really poor one, anything better is blocked: %s" % [out])
 
 ## A slow ball that floats in just over the head is no stretched smash: a step later it is a volley at head height.
 func test_a_floating_ball_is_a_volley() -> void:

@@ -1286,7 +1286,7 @@ func marks() -> void:
 			await _till(func() -> bool: return m.best_contact(0, 90) - T.LEAD in range(1, t + 1))
 			await snap("marks_%s_%d" % [v[0], t])
 
-## Orange and green on all five courts, day and night, next to each other.
+## The ball before and at its moment on all five courts, day and night, next to each other.
 func ball_colours() -> void:
 	_game()
 	Opt.timing = 0
@@ -1311,7 +1311,7 @@ func ball_colours() -> void:
 	Opt.court = 0
 	Opt.time = 0
 
-## The ball on its way to you: its own colour, orange, green. On all five courts, plus one that wants the exact moment at the net.
+## The ball on its way to you: its own colour, then the disc of light. On all five courts, plus one that wants the exact moment at the net.
 func beat() -> void:
 	_game()
 	Opt.timing = 0
@@ -1328,9 +1328,9 @@ func beat() -> void:
 			await RenderingServer.frame_post_draw
 			ims.append(get_viewport().get_texture().get_image())
 			at.append(Vector2i(v.cam.unproject_position(v.ball.global_position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x))
-			said += "%d: tone %.1f green %.1f arc %.2f   " % [m.best_contact(0, 90), v.tone, v.green, v.power]
+			said += "%d: lit %.1f ring %.2f arc %.2f   " % [m.best_contact(0, 90), v.green, v.ring, v.power]
 		print("beat%s  %s" % [o[0], said])
-		_want(ims.size() == 6 and (v.green > 0.9) == (o[0] != "_far"), "green only from a good spot")
+		_want(ims.size() == 6 and said.contains("lit 1.0") == (o[0] != "_far"), "green only from a good spot")
 		var strip := Image.create(960, 160, false, ims[0].get_format())
 		for i in 6:
 			var c := (at[i] - Vector2i(80, 80)).clamp(Vector2i.ZERO, ims[0].get_size() - Vector2i(160, 160))
@@ -1489,8 +1489,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		if t.phase == "live" and t.hit.is_empty():
 			return Inp.pack(Vector2(to.x, to.z) * 3.0 if to.length() > 0.12 else Vector2.ZERO, aim, btn if q.st == Pl.CHARGE and m.best_contact(0, 90) > T.LEAD or (q.st == Pl.IDLE and to.length() < 0.15 and m.best_contact(0, 90) > T.LEAD) else 0)
 	if l.has("serve"):
-		var up: int = m._toss_left()
-		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or (m.ph == MatchSim.Ph.TOSS and (up < 0 or up > T.LEAD)) else 0)
+		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or m.ph == MatchSim.Ph.TOSS and m.pt + 1 < T.SERVE_AT else 0)
 	var mv := Vector2.ZERO
 	var hold := 3 if l.kind[0] == T.K.BLOCK else 60
 	if T.K.SAVE in l.kind:
@@ -1504,6 +1503,12 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		if d.length() < 0.25 and st.run.size() > 1:
 			st.run.pop_front()
 		elif d.length() > 2.0 and q.dash_cd == 0:
+			btn |= Inp.DASH
+	if m.last_kind == T.K.SERVE and l.has("feed") and t.hit.is_empty() and t.phase == "live" and m.pt > 12:      # a slice: in, and with a dash
+		var c := m.path_at(maxi(1, 52 - m.pt))
+		var d := Vector3(c.x - T.LAT, 0, c.z + T.FWD) - q.p
+		mv = Vector2(d.x, d.z) * 4.0 if d.length() > 0.1 else Vector2.ZERO
+		if d.length() > 2.0 and q.dash_cd == 0:
 			btn |= Inp.DASH
 	if T.K.JUMP in l.kind and m.jump_spot(0)[0] >= 0:
 		var under: Vector3 = m.jump_spot(0)[1] - q.p
@@ -1669,14 +1674,14 @@ func drill_x4() -> void:
 	app.menu.tutorial.emit(i)
 	await _frames(5)
 	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
-	var o := {"aim": Vector2(0, 0.16), "hold": 34}
+	var o := {"aim": Vector2(0, 0.16), "hold": 46}
 	Net.local_input = func() -> int:
 		if t.phase == "home":
 			return t._input_now()
 		var p := _pupil(t, t.m, {"run": []})
 		var best := t.m.best_contact(0, 90)
 		return Inp.pack(Vector2.ZERO, o.aim, Inp.btn(p) if best <= T.LEAD + o.hold else 0)
-	for c: Array in [[Vector2(0, 0.6), 34, "deep"], [Vector2(0, 0.44), 34, "deep"], [Vector2(0, 0.16), 10, "loaded"], [Vector2(0, 0.16), 34, ""], [Vector2(0.1, 0.24), 34, ""]]:
+	for c: Array in [[Vector2(0, 0.6), 46, "deep"], [Vector2(0, 0.44), 46, "deep"], [Vector2(0, 0.16), 10, "prepared"], [Vector2(0, 0.16), 46, ""], [Vector2(0.1, 0.24), 46, ""]]:
 		o.aim = c[0]
 		o.hold = c[1]
 		var had := t.n
@@ -1692,10 +1697,13 @@ func drill_x4() -> void:
 			await snap("x4_out")
 
 func drill_end() -> void:
-	await drill(["THE JUMP CHALLENGE", "BANDEJA AND VIBORA", "DROP SHOT", "CHIQUITA", "THE SERVE"])
+	await drill(["THE JUMP CHALLENGE", "BANDEJA AND VIBORA", "DROP SHOT", "CHIQUITA"])
 
 func drill_quality() -> void:
-	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "THE LOB", "VOLLEY", "HEAD HIGH", "BAJADA", "BLOCK A SMASH", "PUNISH A POOR SMASH"])
+	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "THE LOB", "VOLLEY"])
+
+func drill_defend() -> void:
+	await drill(["BAJADA", "BLOCK A SMASH", "PUNISH A POOR SMASH"])
 
 func drill_fence() -> void:
 	await drill(["READ THE FENCE"])
@@ -1883,13 +1891,13 @@ func seats() -> void:
 
 ## The jump at the net: the footprints, a forehand and a backhand as film strips, and the lesson.
 func jump() -> void:
-	for sd: Array in [["fh", -0.3], ["bh", 0.35]]:
+	for sd: Array in [["fh", -0.3, Inp.FLAT], ["bh", 0.35, Inp.FLAT], ["door", -0.3, Inp.SLICE], ["door_bh", 0.35, Inp.SLICE]]:
 		var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "fk": T.K.KICK, "at": Vector3(0.3, 0, 1.6)})
 		Net.local_input = func() -> int:
 			var js := m.jump_spot(0)
 			if js[0] < 0: return Inp.none()
 			var d: Vector3 = js[1] + Vector3(sd[1], 0, 0) - m.pl[0].p
-			return Inp.pack(Vector2(d.x, d.z) * 4.0 if d.length() > 0.08 else Vector2.ZERO, Vector2(0.2, 0.6), Inp.FLAT if m.bounces == 1 and js[0] > T.LEAD + 1 and js[0] < T.LEAD + 14 else 0)
+			return Inp.pack(Vector2(d.x, d.z) * 4.0 if d.length() > 0.08 else Vector2.ZERO, Vector2(0.2, 0.6), sd[2] if m.bounces == 1 and js[0] > T.LEAD + 1 and js[0] < T.LEAD + 14 else 0)
 		if sd[0] == "fh":
 			await _till(func() -> bool: return m.bounces == 1 and m.jump_spot(0)[0] >= 0 and m.jump_spot(0)[0] < 34, 400)
 			await snap("jump_wait")
@@ -1897,4 +1905,44 @@ func jump() -> void:
 		await _strip("strip_jump_" + sd[0], func(c: Camera3D) -> void:
 			var p := m.pl[0].p
 			c.look_at_from_position(p + Vector3(2.2, 1.6, -4.2), p + Vector3(0, 1.8, 0)), 16, 2)
-	await drill(["JUMP AT THE NET"])
+
+## The new serves: the arc on its way, let go, and what the ball does.
+func serves() -> void:
+	_game()
+	Net.solo(false)
+	Net.start_match()
+	for o: Array in [["flat", Inp.FLAT], ["spin", Inp.TOP], ["slice", Inp.SLICE]]:
+		await _frames(30)
+		var m := Net.roll.sim
+		m.srv_team = 0
+		m.faults = 0
+		m._spots(true)
+		m._go(MatchSim.Ph.SERVE)
+		Net.local_input = func() -> int:
+			return Inp.pack(Vector2.ZERO, Vector2(-0.6, 0.55), o[1] if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or m.ph == MatchSim.Ph.TOSS and m.pt + 1 < T.SERVE_AT else 0)
+		for at: int in [14, 33]:
+			await _till(func() -> bool: return m.ph == MatchSim.Ph.TOSS and m.pt >= at, 200)
+			await snap("serve_%s_%d" % [o[0], at])
+		await _till(func() -> bool: return m.ph == MatchSim.Ph.RALLY and m.bounces == 1, 200)
+		await _frames(4)
+		await snap("serve_%s_in" % o[0])
+
+func drill_jump() -> void:
+	await drill(["JUMP AT THE NET", "THE JUMP CHALLENGE", "THE DOOR TAP"])
+
+func drill_net() -> void:
+	await drill(["FLAT SMASH", "KICK SMASH", "RULO"])
+
+func drill_base() -> void:
+	await drill(["AIM", "SLICE", "OFF THE GLASS", "BLOCK"])
+
+## A kick smash that flies home far over everybody: the faint line under it.
+func high() -> void:
+	var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 6.4), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": 0.5, "fk": T.K.KICK, "at": Vector3(0.3, 0, 3.6)})
+	await _till(func() -> bool: return m.bounces == 1 and m.ball.p.z < 7.0 and m.ball.v.z < 0.0, 400)
+	await snap("high_a")
+	await _till(func() -> bool: return m.ball.p.z < 2.0, 400)
+	await snap("high_b")
+
+func drill_serve() -> void:
+	await drill(["THE SERVE", "SPIN SERVE", "SLICE SERVE", "RETURN A SLICE SERVE"])

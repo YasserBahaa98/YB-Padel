@@ -5,7 +5,7 @@ static var path := "user://settings.cfg"
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
 const TIMES: Array[String] = ["Alternate", "Sunset", "Night"]
 const FACES: Array[String] = ["Simple", "With cheeks", "None"]
-const TIMINGS: Array[String] = ["Colour of the ball", "Off (show-off)"]
+const TIMINGS: Array[String] = ["Light on the ball", "Off (show-off)"]
 const COURTS: Array[String] = ["Sandy blue", "Clean blue", "Clean green", "Clean purple", "Clean black"]
 
 static var name := ""
@@ -34,7 +34,7 @@ const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "sh
 
 ## The end of "let go when ..."
 static func cue() -> String:
-	return ["the ball is green", "the ball gets to you"][timing]
+	return ["the ball lights up", "the ball gets to you"][timing]
 
 ## Names in the file: a setting whose choices changed gets a new one, so that an old number is not read as something else.
 static func _key(k: String) -> String:

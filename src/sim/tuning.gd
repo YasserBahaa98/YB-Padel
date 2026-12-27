@@ -17,7 +17,6 @@ const OUT_X := 12.0                # how far out players may run
 const OUT_Z := 13.0
 const WALL_LOW := 3.0
 const WALL_HIGH := 4.0
-const LAMP := [6.0, 0.06, 6.6, 0.055]      # the four light posts are fence posts that go on up: |z|, how far outside the side wall, top, radius
 
 # --- ball ---
 const R := 0.04
@@ -65,8 +64,8 @@ const LATE := 2                    # this many ticks after the ball has passed t
 const PERFECT := 2                 # |err| in ticks
 const GOOD := 4
 const SHOW := 36                   # the moment to let go is settled this many ticks ahead, and from then on it stays where it is
-const TIMING := 0.9                # share of a timing error that counts, on a serve
-const CHARGE_T := 40               # ticks to a full preparation, counted from the moment the other side hits the ball
+const TIMING := 0.9                # share of a timing error that counts, on a jump at the net
+const CHARGE_T := 42               # ticks to a full preparation, counted from the moment the other side hits the ball
 const QUICK_T := 14                # in a fast rally at the net less will do, never less than this
 const QUICK := 0.5                 # there it takes this share of the ball's flight
 const PREP_0 := 0.4                # quality without any preparation, from perfect feet
@@ -103,7 +102,7 @@ const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLE
 
 # pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
 const SHOT := {
-	K.SERVE:    [13.0, 19.0,  -3.0,  2.0, 0.22, 4.2, 6.6, 0.0, 0.7],
+	K.SERVE:    [13.0, 24.0,   8.0,  0.0, 0.10, 4.2, 6.6, 0.0, 0.7],      # flat; the other two are in SERVES
 	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
 	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # the rest is in TUNE
@@ -117,7 +116,7 @@ const SHOT := {
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
-	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 2.4, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one is an x4
+	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 2.4, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one leaves over the back wall, or tapped through a side door
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
@@ -148,6 +147,21 @@ static func defaults() -> Dictionary:
 		d[k] = TUNE[k][1]
 	return d
 
+## The serve is a moment on the way up of the arc beside the server: ticks from the press to the best moment to let go ...
+const SERVE_AT := 34
+const SERVE_SWEEP := 68            # ... which is the middle of the arc ...
+const SERVE_OK := 3                # ... ticks off that still give a perfect one ...
+const SERVE_GOOD := 10             # ... and a decent one. Earlier is weak and short, later is long, soon too long
+const SERVE_UP := 28               # let go too early the racket waits this long: the ball has to come up from its bounce first
+const SERVE_LATE := 0.28           # m longer for every tick too late
+## pace, topspin, sidespin, net clearance
+const SERVES := {2: [18.5, 4.0, 18.0, 0.18], 4: [21.0, 30.0, 0.0, 0.12]}      # Inp.TOP breaks away sideways like a vibora, Inp.SLICE dips
+const SLICE_IN := 1.4              # that one stays this far from the side fence, or it would hop into the wire, which is a fault ...
+const SLICE_AT := 3.0              # ... lands this short ...
+const SLICE_BOUNCE := -3.0         # ... and dies: Ball.kick is this minus how well it was hit ...
+const SLICE_ON := [0.6, 0.24]       # ... it keeps this share of its way forward, badly hit and perfect ...
+const SLICE_HOP := [3.2, 1.85]      # ... and hops up this fast (m/s)
+
 const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down to keep it from coming back over the net
 const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence
 const RULO_GOOD := 0.75            # quality it takes; anything less finds the net, or the fence without a bounce
@@ -169,6 +183,7 @@ const X4_FROM := 2.4               # only a kick smash struck this close to the 
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...
 const X4_DEEP := 2.6               # ... and no deeper than this
+const X4_TOP := 20.8               # m/s, 75 km/h: nothing tapped or hammered down right at the net flies faster, or nobody would see it leave
 const CORNER_TOP := 3.0            # m: a kick smash into the side glass stays in and climbs no higher than this (1 in 100 a little more)
 const AIR := 1.3                   # and of any other ground shot or volley: a bad contact floats, but it never turns into a lob
 const DROP_AIR := [1.25, 1.05]            # and of a drop shot or chiquita: a bad one finds the net or lands too deep, it never balloons
@@ -176,9 +191,11 @@ const JUMP_LOW := 2.0              # a kick smash on its way home over the net c
 const JUMP_TOP := 3.6              # ... and this: nobody jumps higher, so the best kick smashes stay out of reach
 const JUMP_Z := 0.6                # it is met this far from the net ...
 const JUMP_REACH := 2.0            # ... from no further off the footprints than this: they leap the rest of the way ...
-const JUMP_NEAR := 0.75            # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
+const JUMP_NEAR := 1.2             # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
 const JUMP_LEAP := 12.0            # m/s
 const JUMP_HARD := 2.5             # up to this height the perfect moment is 3 ticks long as for any shot, above it 2
+const DOOR_ERR := 1                # tapped sideways out of the door instead: this many ticks off at most, whatever the height
+const DOOR_AIM := 0.15             # aimed at least this far to one side it goes for that door, else for the nearer one
 const JUMP_ERR := [5.0, 3.0]       # ticks off that still get a racket on it, at the lowest and at the highest
 const JUMP_REC := 34               # ticks until the feet are back and ready
 const FLAT_T := 30                 # ticks a perfect lob holds the net players on their heels ...
@@ -190,7 +207,8 @@ const HARD := 21.0                 # m/s: a smash or a vibora this fast met with
 const FREE := 99
 ## How precise the moment has to be to stop a real smash or vibora before it is off the glass: [how good a hit it was when it starts to get harder,
 ## when it is as hard as it gets, ticks off allowed at the net, right behind the service line, and far back]. Any other ball never asks for it.
-const DANGER := {K.SMASH: [0.5, 0.8, 0, 1, 5], K.KICK: [0.5, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const DANGER := {K.SMASH: [0.35, 0.8, 0, 1, 5], K.KICK: [0.35, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const SITTER := [0.35, 0.4, 0.55, 0.7]      # a smash worse than the first is a sitter, from the second on it is a real one: only this share of the pace, and this much (m) higher over the net
 const TAME := 14.0                 # m/s: slower than this when it gets there, anybody blocks it
 const FLOAT := [0.55, 4.5]          # a ball less than this (m) above a normal swing and dropping slower than this (m/s) can also wait for a volley
 const HIGH := [1.1, 1.6, 0.1]      # m: a ball met between chest and head can be hit this share harder ...

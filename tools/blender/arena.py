@@ -67,13 +67,21 @@ def court(name, HW):                             # HW: half the width, 5 m or 3 
             # door jamb pads
             bx(C, pad, (X, 0.95, s * 1.96), (0.13, 1.9, 0.05), 0.02)
             # floodlights
-            # fence post 4 m from the back wall that goes on up, a crossbar and two lamps on top: T.LAMP in tuning.gd
+            # fence post 4 m from the back wall that goes on up in a bow, bent outward and back over the court, with one lamp panel at its end. Only for show: no ball meets it
             px, pz = X, s * 6.0
-            tb(C, steel, [(px, 2.9, pz), (px, 6.6, pz)], 0.055, 10)
-            bx(C, steel, (px, 6.6, pz), (0.08, 0.08, 1.7), 0.01)
-            for dz in (-0.5, 0.5):
-                bx(C, paint, (px - sx * 0.12, 6.72, pz + dz), (0.42, 0.10, 0.70), 0.03)
-                bx(C, lamp, (px - sx * 0.12, 6.66, pz + dz), (0.35, 0.03, 0.62))
+            arc = []
+            for i in range(25):
+                t = i / 24
+                a = math.radians(-50 + 118 * t)             # a bow: out from the fence, up, and back over the court
+                arc.append((px + sx * (2.4 * math.cos(a) - 2.4 * math.cos(math.radians(-50))), 2.9 + 2.4 * (math.sin(a) - math.sin(math.radians(-50))), pz))
+            tb(C, steel, [(px, 2.5, pz)] + arc, [0.06] * 14 + [0.052] * 12, 10)
+            ex, ey, _ = arc[-1]
+            for M_, mt, c, sz in ((C, paint, (ex - sx * 0.35, ey + 0.05, pz), (0.95, 0.09, 1.5)), (C, lamp, (ex - sx * 0.35, ey - 0.005, pz), (0.86, 0.03, 1.4))):
+                v, f, uv = box(G(0, 0, 0), (sz[0], sz[2], sz[1]), 0.0)
+                an = -sx * 0.22
+                off = c[1] - ey
+                v = [(ex - sx * 0.35 + p[0] * math.cos(an) + (p[2] + off) * math.sin(an), p[1] - pz, ey - p[0] * math.sin(an) + (p[2] + off) * math.cos(an)) for p in v]
+                M_.add(v, f, mt, None, None, smooth=False)
     # net
     for sx in (1, -1):
         tb(C, steel, [(sx * HW, 0, 0), (sx * HW, 0.98, 0)], 0.045, 14)

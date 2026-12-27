@@ -27,6 +27,8 @@ var fx: Fx
 var cam: Camera3D
 var controls: Controls
 var power := -1.0                              # how loaded your own shot is; -1 is none
+var sweep := -1.0                              # where the line on the arc of your serve is, 0..1; -1 is none
+var ring := -1.0                               # how far the ring around a ball that wants its exact moment is from closing, 1..0; -1 is none
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
@@ -36,8 +38,9 @@ var tags: Array[Label3D] = []
 var ball: Node3D
 var in_replay := false
 const SEE := 1.0                               # ticks between drawing the ball and seeing it on a screen
-var tone := 0.0                                # how far it has left its own colour ...
-var green := 0.0                               # ... and how far the green has filled the orange
+const RING := 32.0                             # ticks the ring takes to close
+var green := 0.0                               # 1: let go now
+var _disc: MeshInstance3D
 var _pop := 0.0                                # it swells for a moment as it turns green
 var _felt: ShaderMaterial
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
@@ -107,6 +110,9 @@ func _ready() -> void:
 	_felt = load("res://assets/models/ball_felt.tres").duplicate()
 	for mi: MeshInstance3D in ball.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _felt
+	_disc = fx._quad(1.0, "disc")
+	_disc.extra_cull_margin = 3.0
+	_disc.visible = false
 	for i in 4:
 		_d.append(Fruit.still())
 		var l := Label3D.new()
@@ -306,6 +312,7 @@ func _live(dt: float) -> void:
 			d.over = q.over
 			d.side = q.side
 		d.jump = q.jump and q.st in [Pl.SWING, Pl.RECOVER]
+		d.tap = -MatchSim.zs(tm) * signf(q.ax if absf(q.ax) > T.DOOR_AIM else q.hx) if d.jump and q.b & Inp.SLICE else 0.0
 		d.contact = Vector3(q.hx, q.hy, q.hz)
 		d.btn = q.b
 		d.look = shown if live else d.pos + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
@@ -431,29 +438,44 @@ func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
 	var up := ax
 	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
 	var fr := Basis(x, up, x.cross(up))
-	var k := BALL_R * (1.0 + 0.12 * tone + 0.35 * _pop)      # the model is a unit sphere
+	var k := BALL_R * (1.0 + 0.12 * green + 0.35 * _pop)      # the model is a unit sphere
 	ball.global_transform = Transform3D(fr * Basis.from_scale(Vector3(side_s, st, side_s) * k) * fr.inverse() * _spin_rot, p)
+	_disc.global_position = p
 
 # ------------------------------------------------------------------ reading aids
 
-## The ball itself says it: its own colour, then orange when you get to it from here, and green fills it from below: full means let go now.
-## No glow around it, so its edge stays sharp.
+## The ball itself says it: its own colour until the moment to let go, then it turns white in a small disc of green light.
+## A ball that wants the exact moment (a jump, a well hit smash or vibora) gets a ring on top that closes on it: closed is that moment.
 func _signal(m: MatchSim, s: int, dt: float) -> void:
-	var c := Vector2(-1, 0)
-	if s >= 0 and (Opt.timing == 0 or teach) and m.pl[s].st in [Pl.IDLE, Pl.CHARGE] and (m.ph == MatchSim.Ph.TOSS or m.pl[s].meet > 0):
+	var c := Vector3(-1, 0, 0)
+	if s >= 0 and (Opt.timing == 0 or teach) and m.pl[s].st in [Pl.IDLE, Pl.CHARGE] and m.pl[s].meet > 0:
 		c = m.cue(s, roll.alpha + SEE)
-	var on := c.x >= 0.0
 	var was := green
-	tone = move_toward(tone, float(on), dt * 24.0)
-	if on:                                         # from a bad spot it stays orange: it can be hit, but not well
-		green = move_toward(green, c.y, dt * 20.0)
-	elif tone <= 0.0:
-		green = 0.0
-	if green >= 0.98 and was < 0.98:
+	_light(float(c.x >= 0.0 and c.y >= 0.98))      # from a bad spot it stays as it is: it can be hit, but not well
+	ring = clampf(c.z / RING, 0.0, 1.0) if c.x >= 0.0 and c.z < T.FREE and (c.z > 0.0 or green > 0.0) else -1.0
+	if green > was:
 		_pop = 1.0
 	_pop = move_toward(_pop, 0.0, dt * 6.0)
-	_felt.set_shader_parameter("fill", green)
-	_felt.set_shader_parameter("tone", tone)
+
+var _high := false               # this kick smash comes home over the net higher than anybody can jump
+
+func _way_up(m: MatchSim) -> bool:
+	var z := MatchSim.zs(m.last_team)
+	if m.ball.p.z * z > 0.0:         # it is over already
+		return _high
+	_high = false
+	for k in range(1, 150):
+		if m.path_bounces(k) > 1:
+			break
+		if m.path_at(k).z * z > 0.0:
+			_high = m.path_at(k).y > T.JUMP_TOP
+			break
+	return _high
+
+func _light(on: float) -> void:
+	green = on
+	_disc.visible = on > 0.0 and ball.visible
+	_felt.set_shader_parameter("tone", on)
 
 var _smash := false              # the smash spot is showing
 
@@ -491,19 +513,14 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var hs := fx.stand.material_override as ShaderMaterial
 		hs.set_shader_parameter("col", UI.MINT if there else UI.CREAM)
 		hs.set_shader_parameter("amount", 1.0)
-	# a kick smash that will fly home over the net, low enough to jump at: the same footprints, in yellow, right at the net
+	# one that can be jumped at right at the net needs no footprints: the ring around the ball says when
 	var js: Array = m.jump_spot(s) if mine and not _smash else [-1]
-	if js[0] >= 0:
-		var under := Vector2(js[1].x - m.pl[s].p.x, js[1].z - m.pl[s].p.z).length() < T.JUMP_NEAR
-		fx.stand.visible = true
-		fx.stand.position = Vector3(js[1].x, 0.018, js[1].z)
-		fx.stand.scale = Vector3.ONE * (1.3 if under else 1.3 + 0.08 * sin(_t * 9.0))
-		var jm := fx.stand.material_override as ShaderMaterial
-		jm.set_shader_parameter("col", UI.MINT if under else UI.LEMON)
-		jm.set_shader_parameter("amount", 1.0)
 	fx.drop.visible = false
+	if m.last_kind == T.K.KICK and m.bounces == 1 and m.exited == 0 and _way_up(m):      # up there nobody can tell where it is
+		fx.dots(fx.drop, Vector3(b.x, 0.03, b.z), b, 0.06, UI.CREAM, 0.0, 0.16)
 	fx.reticle.visible = false
 	power = -1.0
+	sweep = -1.0
 	fx.arrow.visible = false
 	if s < 0:
 		return
@@ -527,6 +544,10 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		if serving:
 			var bx := -m.serve_x()
 			tgt = Vector2(bx * clampf(a.x * bx * T.half_w, 0.35, T.half_w - 0.25), clampf(a.y * T.HALF_L, 4.2, 6.6))
+			if m.ph == MatchSim.Ph.TOSS:
+				if q.b & Inp.SLICE:
+					tgt = Vector2(clampf(tgt.x, T.SLICE_IN - T.half_w, T.half_w - T.SLICE_IN), T.SLICE_AT)
+				sweep = clampf((m.pt + roll.alpha + SEE if q.st == Pl.CHARGE else float(T.SERVE_AT - q.err)) / T.SERVE_SWEEP, 0.0, 1.0)      # once let go it stays, to see how close it was
 		elif q.b & Inp.LOB and q.st == Pl.CHARGE and not controls.to_net:
 			tgt.y = T.tune.lob_d1      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
@@ -550,7 +571,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
-		if q.st == Pl.CHARGE and js[0] < 0:            # a jump goes by its moment only
+		if q.st == Pl.CHARGE and js[0] < 0 and not serving:            # a jump goes by its moment only
 			power = q.charge
 		var rc := fx.reticle.material_override as ShaderMaterial
 		rc.set_shader_parameter("charge", 0.0)          # the preparation has its own arc, this one is only the aim
@@ -652,8 +673,14 @@ func _place(dt: float) -> void:
 
 # ------------------------------------------------------------------ events -> feel
 
+static func shot_name(k: int, b: int) -> String:
+	if k == T.K.SERVE:
+		return "SPIN SERVE" if b & Inp.TOP else ("SLICE SERVE" if b & Inp.SLICE else "FLAT SERVE")
+	return "DOOR TAP" if k == T.K.JUMP and b & Inp.SLICE else T.K_NAME[k]
+
 static func family(k: int, b := 0) -> String:
 	if k == T.K.KICK: return "kick"
+	if k == T.K.JUMP and b & Inp.SLICE: return "soft"
 	if k in [T.K.SMASH, T.K.VIBORA, T.K.RULO, T.K.BAJADA, T.K.JUMP]: return "power"
 	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP, T.K.CHIQUITA] or k == T.K.SAVE and b & (Inp.SLICE | Inp.LOB) == Inp.SLICE: return "soft"
 	return "plain"
@@ -675,7 +702,9 @@ func _event(e: Dictionary) -> void:
 			arena.cheer(0.9)
 			Sfx.crowd("ooh", -3.0)
 			var ours := roll.seat >= 0 and MatchSim.team(roll.seat) != m.last_team
-			if e.kind == 1:
+			if e.kind == 1 and m.last_kind == T.K.JUMP:
+				called.emit("OUT THE DOOR", "Run! Through the side door!" if ours else "Tapped it straight through", UI.LEMON)
+			elif e.kind == 1:
 				called.emit("SAVE IT!" if ours else "OUT OF THE CAGE", "Through the side door!" if ours else "Over the side fence", UI.LEMON)
 			else:
 				called.emit("BYE BYE", "Over the back wall", UI.LEMON)
@@ -742,7 +771,7 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	var z := MatchSim.zs(MatchSim.team(i))
 	var fam := family(k, e.get("btn", 0))
 	var pitch := 0.62 if rp else 1.0
-	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO] and e.charge > 0.3 or k == T.K.JUMP and e.perfect
+	var heavy: bool = k in [T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO] and e.charge > 0.3 or k == T.K.JUMP and e.perfect and fam == "power"
 	Sfx.at("hit_hard" if pw > 0.52 or heavy else ("hit_mid" if pw > 0.2 else "hit_soft"), p, lerpf(-5.0, 4.0, pw), pitch * lerpf(1.08, 0.92, pw))
 	if e.perfect:
 		Sfx.at("perfect", p, 0.0 if mine else -8.0, pitch)
@@ -782,7 +811,10 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		var c := UI.MINT
 		var tx := "PERFECT"
 		if e.exact:                                    # a serve, a jump, a real smash or a vibora: the moment counts
-			if not e.perfect:
+			if k == T.K.SERVE and not e.perfect:
+				tx = "%s  %d ms" % ["EARLY" if e.err > 0 else "LATE", roundi((absi(e.err) - T.SERVE_OK) * 16.67)]
+				c = UI.LEMON if absi(e.err) <= T.SERVE_GOOD else UI.CORAL
+			elif not e.perfect:
 				tx = "GOOD" if absi(e.err) <= T.PERFECT else ("EARLY" if e.err > 0 else "LATE")
 				c = UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL
 				if absi(e.err) > 1:
@@ -826,12 +858,12 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% prepared" % roundi(e.load * 100.0)
 			if e.corner:
 				pct += "  · into the side glass"
-		popped.emit(T.K_NAME[k] + pct + ("  OFF THE GLASS" if e.wall else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
+		popped.emit(shot_name(k, e.btn) + pct + ("  OFF THE GLASS" if e.wall and k != T.K.JUMP else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
 		if controls.pad:
 			for j in Input.get_connected_joypads():
 				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)
 	elif k in [T.K.SAVE, T.K.VIBORA, T.K.BANDEJA, T.K.SMASH, T.K.KICK, T.K.BAJADA, T.K.RULO, T.K.JUMP]:
-		popped.emit(T.K_NAME[k], p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
+		popped.emit(shot_name(k, e.btn), p + Vector3(0, 0.7, 0), UI.TEAM[MatchSim.team(i)], 26)
 	if k == T.K.SAVE:
 		arena.cheer(1.0)
 		Sfx.crowd("roar", -3.0)
@@ -971,7 +1003,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; tone = 0.0; _felt.set_shader_parameter("tone", 0.0); fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; _light(0.0); ring = -1.0; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

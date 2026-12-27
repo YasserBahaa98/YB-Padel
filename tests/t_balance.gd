@@ -111,7 +111,7 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 	for err: int in [5, -5]:
 		h.ok(not hit(p, Inp.FLAT, 0.0, err, aim, FAST, 1.0, 0, true, T.K.SMASH)["in"], "an off-beat tap loses it (%d)" % err)
 	var v := hit(p, Inp.FLAT, 1.0, 0, aim, FAST, 1.0, 0, true, T.K.SMASH)
-	h.ok(v["in"] and v.apex < r.apex - 0.4, "a loaded, perfect volley holds it: %s" % v)
+	h.ok(v["in"] and v.apex > 2.0, "and a loaded one is no more than a block either: %s" % v)
 
 func test_bandeja_can_be_dug_off_the_glass() -> void:
 	for az: float in [0.6, 0.8, 0.9]:

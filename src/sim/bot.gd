@@ -31,10 +31,13 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if m.ph == MatchSim.Ph.SERVE or m.ph == MatchSim.Ph.TOSS:
 		if i != m.server():
 			return Inp.pack(Vector2.ZERO, aim, 0)
-		aim = Vector2(-m.serve_x() * (0.35 + r * 0.5), 0.5 + r2 * 0.4)
+		var n := m.pts[0] * 5 + m.pts[1] * 11 + m.games[0] * 17 + m.games[1] * 23 + i      # the toss itself bumps traj: the serve is settled before it
+		var a1 := _h(n, 3)
+		aim = Vector2(-m.serve_x() * (0.1 + a1 * 0.8), 0.5 + _h(n, 4) * 0.1)
+		var b: int = [Inp.FLAT, Inp.TOP, Inp.SLICE][int(_h(n, 5 + m.faults) * 2.99)]
 		if m.ph == MatchSim.Ph.SERVE:
-			return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt > 40 else 0)
-		return Inp.pack(Vector2.ZERO, aim, Inp.SLICE if m.pt < 30 - T.LEAD + roundi((r2 - 0.5) * 20.0 * (1.0 - skill)) else 0)
+			return Inp.pack(Vector2.ZERO, aim, b if m.pt > 40 else 0)
+		return Inp.pack(Vector2.ZERO, aim, b if m.pt < T.SERVE_AT + roundi((_h(n, 9 + m.faults) - 0.5) * 2.0 * (2.0 + 26.0 * (1.0 - skill))) else 0)
 	if m.ph != MatchSim.Ph.RALLY or m.last_team == tm or (m.must_bounce and i != m.receiver()):
 		return Inp.pack(_to(q.p, home), aim, 0)
 
@@ -50,10 +53,11 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if far < T.SPEED * 0.9 * js[0] * T.DT + 0.3 and not (pal.on and (to - pal.p).length() < far):
 			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (2.4 + 9.0 * (1.0 - skill)))
 			var b := 0
+			var how := Inp.SLICE if _h(m.traj + 9, i + 61) < 0.4 else Inp.FLAT      # through the door, or over the back wall
 			if q.st == Pl.CHARGE:
-				b = Inp.FLAT if js[0] > T.LEAD + miss else 0
+				b = how if js[0] > T.LEAD + miss else 0
 			elif far < 0.5 and js[0] <= T.LEAD + 14 and m.bounces == 1:
-				b = Inp.FLAT
+				b = how
 			if far > 2.5 and q.dash_cd == 0:
 				b |= Inp.DASH
 			return Inp.pack(_to(q.p, to), aim, b)
@@ -68,9 +72,9 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		var bn := m.path_bounces(k)
 		if bn > 1:
 			break
-		if b.z * z < 0.5 or b.y > 2.9 or b.y < 0.2 or absf(b.x) > 9.5 or (m.must_bounce and bn == 0):
+		if b.z * z < 0.5 or b.y > 2.9 or b.y < (0.08 if m.is_serve else 0.2) or absf(b.x) > 9.5 or (m.must_bounce and bn == 0):
 			continue
-		if bn == 1 and b.y < 0.3:
+		if bn == 1 and b.y < 0.3 and not m.is_serve:
 			continue
 		var over := b.y > T.OVER_MIN
 		if smart and over and b.y > m.path_at(k - 1).y:      # still on its way up: no smash

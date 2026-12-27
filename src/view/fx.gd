@@ -62,7 +62,7 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	var flat := mode not in ["wave", "halo", "dots"]
+	var flat := mode not in ["wave", "halo", "dots", "disc"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
 		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand"].find(mode))
@@ -206,7 +206,7 @@ func mark(at: Vector3, strong: float) -> void:
 	(m.material_override as ShaderMaterial).set_shader_parameter("col", Color(0.92, 0.85, 0.62, 0.55) if Opt.court == 0 else Color(0.85, 0.92, 1.0, 0.20))      # pressed pile, no sand
 
 ## A dashed strip from a to b, turned to the camera.
-func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, flow: float) -> void:
+func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, flow: float, amount := 0.45) -> void:
 	var y := b - a
 	var l := y.length()
 	m.visible = l > 0.25
@@ -220,6 +220,7 @@ func dots(m: MeshInstance3D, a: Vector3, b: Vector3, wide: float, col: Color, fl
 	s.set_shader_parameter("len", l)
 	s.set_shader_parameter("flow", flow)
 	s.set_shader_parameter("col", col)
+	s.set_shader_parameter("amount", amount)
 
 ## One of everything, so that its shader is compiled before the first rally.
 func warm_up() -> void:

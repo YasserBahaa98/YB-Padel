@@ -258,14 +258,15 @@ func test_lit_is_perfect() -> void:
 		n += int(r.hit != null and not r.hit.is_empty() and r.hit.foot == 1.0)
 	h.ok(n == 40, "%d of 40" % n)
 
-## The light posts stand on the side fence 4 m from the back wall and stop a ball from any side.
-func test_light_posts_are_solid() -> void:
-	for i in 400:
+## The light posts bend out of the way: above the fence there is only air.
+func test_nothing_above_the_fence() -> void:
+	for i in 40:
 		var b := Ball.new()
-		var c := Vector3(5.06 if i % 4 < 2 else -5.06, 4.5, 6.0 if i % 2 else -6.0)
-		b.p = c + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * 0.55
-		b.v = (c - b.p).normalized() * (5.0 + i % 36)
-		var hit := false
-		for k in 30:
-			hit = hit or b.step(T.DT / T.SUB) == Ball.MESH
-		h.ok(hit, "through a post at %.0f m/s" % (5 + i % 36))
+		b.p = Vector3(4.6 if i % 2 else -4.6, 3.6 + i * 0.05, 6.0 if i % 4 < 2 else -6.0)
+		b.v = Vector3(12.0 * signf(b.p.x), 0, 0)
+		var out := false
+		for k in 12:
+			var e := b.step(T.DT / T.SUB)
+			out = out or e == Ball.EXIT
+			h.ok(e != Ball.MESH and e != Ball.GLASS, "nothing in the way")
+		h.ok(out, "it leaves")

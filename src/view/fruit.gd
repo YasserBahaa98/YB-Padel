@@ -556,7 +556,10 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 		if btn & Inp.SLICE:
 			fol = Vector3(0.16, 1.00, 0.52); fdir = Vector3(0.65, 0.05, 0.7)
 		bl = Vector3(0.26, 1.62, 0.30)
-		if not rside:                                          # a jump on the backhand: from over the other shoulder, across and down
+		var tap_to: float = d.get("tap", 0.0)
+		if tap_to != 0.0:                                      # a flick of the wrist to that side, no hammer
+			fol = Vector3(0.34 * tap_to, 1.34, 0.46); fdir = Vector3(0.95 * tap_to, 0.12, 0.30)
+		elif not rside:                                        # a jump on the backhand: from over the other shoulder, across and down
 			back = Vector3(0.30, 1.34, -0.06); bdir = Vector3(0.45, 0.50, -0.70)
 			fol = Vector3(-0.50, 0.80, 0.38); fdir = Vector3(-0.70, -0.45, 0.35)
 			bl = Vector3(0.40, 1.15, 0.10)

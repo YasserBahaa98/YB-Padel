@@ -101,23 +101,6 @@ func step(dt: float) -> int:
 			s *= 0.5
 			p.y = h + T.R * 1.5
 			ev = CORD
-	# light posts: above the fence they stand alone
-	if maxf(o.y, p.y) > T.WALL_LOW and minf(o.y, p.y) < T.LAMP[2] and absf(absf(p.x) - T.half_w) < 0.6 and absf(absf(p.z) - T.LAMP[0]) < 0.6:
-		var c := Vector2(signf(p.x) * (T.half_w + T.LAMP[1]), signf(p.z) * T.LAMP[0])
-		var f := Vector2(o.x, o.z) - c
-		var d := Vector2(p.x - o.x, p.z - o.z)
-		var r: float = T.LAMP[3] + T.R
-		var fd := f.dot(d)
-		var disc := fd * fd - d.length_squared() * (f.length_squared() - r * r)
-		if fd < 0.0 and disc >= 0.0:
-			var t := maxf(0.0, (-fd - sqrt(disc)) / d.length_squared())
-			var y := lerpf(o.y, p.y, t)
-			if t <= 1.0 and y > T.WALL_LOW and y < T.LAMP[2]:
-				p = Vector3(o.x + d.x * t, y, o.z + d.y * t)
-				if absf(o.x) < T.half_w:      # it leaves the court with its next step, if it still does
-					p.x = clampf(p.x, 0.001 - T.half_w, T.half_w - 0.001)
-				_surf(Vector3(f.x + d.x * t, 0, f.y + d.y * t).normalized(), 0.6, 0.3)
-				ev = MESH
 	# side walls
 	var lim := T.half_w
 	var was_in := absf(o.x) < lim
@@ -166,7 +149,12 @@ func step(dt: float) -> int:
 		var sp := -v.y
 		var e := clampf(T.E_FLOOR + top * T.SPIN_E - maxf(0.0, sp - 6.0) * 0.006, 0.45, 0.9)
 		_surf(Vector3.UP, e, T.MU_FLOOR)
-		if kick <= T.LOB_BOUNCE:     # a lob drops from the sky: it jumps up and hardly travels, so the glass only nudges it back
+		if kick <= T.SLICE_BOUNCE:   # a slice serve bites: it hardly gets up and hardly goes on
+			var w := T.SLICE_BOUNCE - kick
+			v = Vector3(v.x, 0, v.z) * lerpf(T.SLICE_ON[0], T.SLICE_ON[1], w) + Vector3.UP * lerpf(T.SLICE_HOP[0], T.SLICE_HOP[1], w)
+			s *= 0.1
+			kick = 0.0
+		elif kick <= T.LOB_BOUNCE:   # a lob drops from the sky: it jumps up and hardly travels, so the glass only nudges it back
 			v = Vector3(v.x * T.tune.lob_on, clampf(sp * 0.55, minf(4.0, T.tune.lob_up), T.tune.lob_up), v.z * T.tune.lob_on)
 			s *= 0.1
 			kick = 0.0

@@ -21,7 +21,7 @@ func test_kick_smash_scale() -> void:
 			for g in [0.3, 0.55, 0.62, 0.68, 0.76, 0.84, 1.0]:
 				var b := strike(p, Inp.TOP, 1.0, 0, Vector2(0.1, az), g).ball
 				ys.append(snappedf(Shots.back(b.p, b.v, b.s, b.kick), 0.1))
-				h.ok(b.v.length() > 20.0, "always a smash: %.0f m/s at %d%%" % [b.v.length(), g * 100])
+				h.ok(b.v.length() > 20.0 if g > 0.35 else b.v.length() < 16.0, "a smash, unless it is a really bad one: %.0f m/s at %d%%" % [b.v.length(), g * 100])
 			var b2 := strike(p, Inp.TOP, 1.0, 0, Vector2(0.1, az), 0.5).ball
 			var top := 0.0
 			var bn := 0
@@ -251,7 +251,8 @@ func test_x4_is_tapped_down_at_the_net() -> void:
 				var y := Shots.back(b.p, b.v, b.s, b.kick)
 				var want: bool = z <= T.X4_FROM and d <= T.X4_DEEP and g >= T.tune.kick_finish
 				h.ok((y == Shots.OUT) == want, "from %.1f aimed %.1f at %d%%: %.1f" % [z, d, g * 100, y])
-				h.ok(not want or Shots.over_back and Shots.top > 5.0, "high over the back wall")
+				h.ok(not want or Shots.over_back and Shots.top > 4.2, "over the back wall: %.1f" % Shots.top)
+				h.ok(z > T.X4_FROM or d > T.X4_DEEP or b.v.length() <= T.X4_TOP + 0.01, "slow enough to be seen: %.1f" % b.v.length())
 	h.ok(strike(Vector3(0.3, 2.7, 1.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
 
 ## An x4 is at its best right at the net and gets worse with every step away from it.
@@ -265,7 +266,7 @@ func test_x4_wants_the_net() -> void:
 	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2] and g[4] < g[3], "%s" % [g])
 
 ## Their kick smash of quality g flies home; slot 0 stands under it at the net and lets go `err` ticks off.
-static func jump(g: float, err: int, side := 0.0) -> Dictionary:
+static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -> Dictionary:
 	var m := MatchSim.new()
 	m.replays = false
 	m.ph = MatchSim.Ph.RALLY
@@ -276,7 +277,7 @@ static func jump(g: float, err: int, side := 0.0) -> Dictionary:
 	o.p = Vector3(0.4, 0, -3.3); o.charge = 1.0; o.last_q = 1.0; o.ax = 0.05; o.az = MatchSim.kick_best(3.0) / T.HALF_L; o.b = Inp.TOP; o.over = true
 	m._hit(2)
 	m.machine = -1.0
-	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0}
+	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0}
 	for k in 500:
 		var js := m.jump_spot(0)
 		var btn := 0
@@ -284,13 +285,17 @@ static func jump(g: float, err: int, side := 0.0) -> Dictionary:
 			out.spot = true
 			out.y = js[2].y
 			if m.pl[0].st == Pl.IDLE and not out.hit: m.pl[0].p = js[1] + Vector3(side, 0, 0)
-			btn = Inp.LOB if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
-		m.step([Inp.pack(Vector2.ZERO, Vector2(0.2, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
+			btn = with if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
+		m.step([Inp.pack(Vector2.ZERO, Vector2(aim, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
 		for e in m.events:
 			if e.type == "hit" and e.slot == 0 and e.kind == T.K.JUMP:
 				out.hit = true
 				out.side = e.side
-			elif e.type == "exit" and out.hit: out.gone = e.kind == 2
+				out.v = m.ball.v.length()
+			elif e.type == "exit" and out.hit:
+				out.gone = e.kind == 2
+				out.door = e.kind == 1
+				out.way = signf(e.p.x)
 			elif e.type == "ball" and e.hit == Ball.FLOOR and out.hit and not out["in"]: out["in"] = Ball.inside(e.p) and e.p.z < 0.0
 			elif e.type == "point": out.won = e.team
 		m.events.clear()
@@ -310,11 +315,38 @@ func test_jump_smash() -> void:
 			if absi(err) >= 6: h.ok(not r.hit, "far off is a miss")
 			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
-	for off in [-0.7, 0.7]:
-		h.ok(jump(0.78, 0, off).gone, "near the footprints is good enough")
-	for off in [-1.8, -1.2, 1.2, 1.8]:
+	h.ok(jump(0.78, 0).v <= T.X4_TOP + 0.01, "no faster than 75 km/h")
+	for off in [-1.1, -0.7, 0.7, 1.1]:
+		h.ok(jump(0.78, 0, off).gone, "near it is good enough")
+	for off in [-1.8, -1.4, 1.4, 1.8]:
 		for err in [-2, 0, 2]:
 			var r := jump(0.78, err, off)
 			h.ok(r.hit and r["in"] and not r.gone, "a leap from %.1f m saves the point and no more: %s" % [off, r])
 	h.ok(not jump(0.78, 0, 2.4).hit, "nobody leaps further")
 	h.ok(jump(0.78, 0, 0.35).side == -1 and jump(0.78, 0, -0.35).side == 1, "backhand and forehand")
+
+## Tapped sideways it leaves through the side door it is aimed at, or the nearer one. Only a perfect one does, anything else is a touch back.
+func test_door_tap() -> void:
+	for g in [0.7, 0.78, 0.84]:
+		for err in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
+			for aim in [-0.6, 0.0, 0.6]:
+				var r := jump(g, err, 0.0, Inp.SLICE, aim)
+				if absi(err) <= T.DOOR_ERR:
+					h.ok(r.door and r.won == 0 and (aim == 0.0 or r.way == signf(aim)), "%d%%, %d off, aimed %.1f: %s" % [g * 100, err, aim, r])
+				else:
+					h.ok(not r.door and not r.gone and (not r.hit or r["in"]), "%d off is only a touch: %s" % [err, r])
+	h.ok(not jump(0.78, 0, 1.5, Inp.SLICE).door, "nor from far off")
+	for x in [-4.6, -3.0, -0.5, 0.0, 1.0, 3.6, 4.6]:      # from anywhere along the net, to either side
+		for y in [T.JUMP_LOW, 2.8, T.JUMP_TOP]:
+			for aim in [-0.5, 0.0, 0.5]:
+				var m := MatchSim.new()
+				m.replays = false
+				m.ph = MatchSim.Ph.RALLY
+				m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.bounces = 1; m.crossed = true; m.rally = 4
+				m.ball.p = Vector3(x, y, T.JUMP_Z); m.ball.v = Vector3(0, 0, -9)
+				var q := m.pl[0]
+				q.jump = true; q.over = true; q.last_q = 1.0; q.b = Inp.SLICE; q.ax = aim; q.p = Vector3(x, 0, 0.9)
+				m._hit(0)
+				Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+				var to := signf(aim) if aim != 0.0 else signf(x + 0.001)
+				h.ok(Shots.door and m.ball.v.x * to > 0.0, "from %.1f at %.1f m, aimed %.1f" % [x, y, aim])

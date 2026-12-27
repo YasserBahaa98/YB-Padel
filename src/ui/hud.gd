@@ -320,7 +320,7 @@ func _hint_text(m: MatchSim, s: int) -> String:
 	if s < 0:
 		return ""
 	if m.ph == MatchSim.Ph.SERVE and m.server() == s:
-		return "%s  hold to toss, let go when %s" % ["X / A / B" if pad else "Left / Right mouse or E", Opt.cue()]
+		return "%s   hold, let go %s" % ["X flat   A spin   B slice" if pad else "Left click flat   E spin   Right click slice", "in the green" if Opt.timing == 0 else "in the middle of the toss"]
 	if m.ph == MatchSim.Ph.SERVE and m.golden() and MatchSim.team(s) != m.srv_team:
 		return "Golden point: %s to change the receiving side" % ("Y" if pad else "Space")
 	if m.ph == MatchSim.Ph.RALLY and m.exited == 1 and MatchSim.team(s) != m.last_team:
@@ -341,13 +341,19 @@ const ARC := 4.0                  # half its width
 const ARC_A := 0.84               # half its length, as an angle
 const ARC_COL := Color(1.0, 0.70, 0.16)
 
-## The arc beside you fills while you prepare: full is the best shot you can hit. When to let go is the ball's business.
+const GREEN := Color(0.20, 0.90, 0.42)
+var _arc_serve := false
+
+## The arc beside you fills while you prepare: full, it is green, is the best shot you can hit. When to let go is the ball's business.
+## For a serve it is a scale instead: let go when the line is in the green.
 func _draw_arc() -> void:
+	_draw_ring()
 	var s := view.roll.seat if view and view.roll else -1
 	var f: Fruit = view.fruits[s] if s >= 0 else null
-	var on := f != null and not view.in_replay and view.power >= 0.0 and (Opt.timing == 0 or view.teach)
+	var on := f != null and not view.in_replay and (view.power >= 0.0 or view.sweep >= 0.0) and (Opt.timing == 0 or view.teach)
 	if on:
-		_arc_p = view.power
+		_arc_serve = view.sweep >= 0.0
+		_arc_p = view.sweep if _arc_serve else view.power
 	_arc_a = move_toward(_arc_a, float(on), get_process_delta_time() * (12.0 if on else 4.0))
 	if f == null or view.in_replay or _arc_a <= 0.0 or view.cam.is_position_behind(f.global_position):
 		_arc_a = 0.0
@@ -356,9 +362,35 @@ func _draw_arc() -> void:
 	var head := _to_ui(f.global_position * Vector3(1, 0, 1) + Vector3.UP * 1.6)
 	var r := clampf(feet.distance_to(head) * 0.6, 56.0, 120.0)
 	var o := feet.lerp(head, 0.5).clamp(Vector2(20, 160), size - Vector2(r + 20, r + 20))
-	_arc.draw_arc(o, r, -ARC_A, ARC_A, 32, Color(UI.INK, 0.5 * _arc_a), ARC * 2.0 + 2.0, true)
-	if _arc_p > 0.02:
-		_arc.draw_arc(o, r, ARC_A, lerpf(ARC_A, -ARC_A, minf(_arc_p, 1.0)), 32, Color(UI.CREAM if _arc_p >= 0.99 else ARC_COL, 0.95 * _arc_a), ARC * 2.0 - 1.0, true)
+	var bar := func(a: float, b: float, c: Color, w := ARC * 2.0 - 1.0) -> void:
+		_arc.draw_arc(o, r, lerpf(ARC_A, -ARC_A, a), lerpf(ARC_A, -ARC_A, b), 32, Color(c, c.a * _arc_a), w, true)
+	bar.call(0.0, 1.0, Color(UI.INK, 0.5), ARC * 2.0 + 2.0)
+	if _arc_serve:
+		var at := func(t: int) -> float: return float(t) / T.SERVE_SWEEP
+		var z := [0.0, at.call(T.SERVE_AT - T.SERVE_GOOD), at.call(T.SERVE_AT - T.SERVE_OK), at.call(T.SERVE_AT + T.SERVE_OK + 1), at.call(T.SERVE_AT + T.SERVE_GOOD + 1), 1.0]
+		var cols := [Color(ARC_COL, 0.42), Color(ARC_COL, 0.95), GREEN, Color(ARC_COL, 0.95), Color(UI.CORAL, 0.5)]
+		for i in 5:
+			bar.call(z[i], z[i + 1], cols[i])
+		var n := Vector2.from_angle(lerpf(ARC_A, -ARC_A, _arc_p))
+		_arc.draw_line(o + n * (r - 10.0), o + n * (r + 10.0), Color(1, 1, 1, _arc_a), 4.0, true)
+	elif _arc_p > 0.02:
+		bar.call(0.0, minf(_arc_p, 1.0), GREEN if _arc_p >= 0.99 else Color(ARC_COL, 0.95))
+
+## A ring that closes on the ball, for the balls that want the exact moment.
+func _draw_ring() -> void:
+	if view == null or view.ring < 0.0 or view.in_replay or not view.ball.visible or view.cam.is_position_behind(view.ball.global_position):
+		return
+	var p := _to_ui(view.ball.global_position)
+	var r := maxf(15.0, p.distance_to(_to_ui(view.ball.global_position + view.cam.global_basis.y * 0.17)))
+	if view.green > 0.0:
+		_arc.draw_circle(p, r + 5.0, Color(UI.MINT, 0.35), false, 8.0, true)
+	else:
+		var out := r * lerpf(1.0, 4.6, view.ring)
+		var a := smoothstep(1.0, 0.85, view.ring)
+		_arc.draw_circle(p, out, Color(UI.INK, 0.4 * a), false, 6.5, true)
+		_arc.draw_circle(p, out, Color(UI.CREAM, 0.95 * a), false, 3.5, true)
+	_arc.draw_circle(p, r, Color(UI.INK, 0.45), false, 6.0, true)
+	_arc.draw_circle(p, r, Color(UI.MINT, 0.95), false, 3.0, true)
 
 func _draw_board() -> void:
 	if view == null or view.roll == null:

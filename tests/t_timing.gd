@@ -45,7 +45,7 @@ func test_hard_balls_want_precision() -> void:
 	h.ok(lands(strike(7.5, 25.0, 1, 3)) > 0.0 and lands(strike(7.5, 25.0, 3, 3)) < 0.0, "a frame of room right behind the service line")
 	var hold := strike(3.0, 28.0, 0, 3, 0, Inp.FLAT, 0.8)
 	var sp := hold.ball.v.length()
-	h.ok(sp > 12.0 and lands(hold) > 0.0, "a prepared volley still holds: %.1f" % sp)
+	h.ok(sp < 15.5 and lands(hold) > 0.0, "a prepared volley is a block too: %.1f" % sp)
 
 ## How precise you have to be depends on the shot and on how well it was hit, and on nothing else.
 func test_who_wants_the_exact_moment() -> void:
@@ -54,7 +54,7 @@ func test_who_wants_the_exact_moment() -> void:
 	print("    ticks of room for a smash hit 50 / 65 / 80 / 100 %%: at the net %s, behind the service line %s" % [[0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 3.0)), [0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 7.6))])
 	h.ok(ok.call(T.K.SMASH, 1.0, 3.0) == 0 and ok.call(T.K.SMASH, 1.0, 7.6) == 1, "a good smash")
 	h.ok(ok.call(T.K.VIBORA, 1.0, 3.0) == 4 and ok.call(T.K.VIBORA, 1.0, 7.6) == T.FREE, "a good vibora")
-	h.ok(ok.call(T.K.SMASH, 0.5, 3.0) == T.FREE and ok.call(T.K.VIBORA, 0.6, 3.0) == T.FREE, "a poor one is anybody's")
+	h.ok(ok.call(T.K.SMASH, 0.35, 3.0) == T.FREE and ok.call(T.K.SMASH, 0.45, 3.0) < T.FREE and ok.call(T.K.VIBORA, 0.6, 3.0) == T.FREE, "a poor one is anybody's")
 	for k in [T.K.FLAT, T.K.VOLLEY, T.K.BAJADA, T.K.LOB]:
 		h.ok(ok.call(k, 1.0, 3.0) == T.FREE, "no other shot")
 	h.ok(MatchSim.block_ok(T.K.SMASH, 1.0, Vector3(0, 0, -20), 8.0, 1.0) == T.FREE and MatchSim.block_ok(T.K.SMASH, 1.0, Vector3(0, 0, 10), 8.0, 1.0) == T.FREE, "nor off the glass, nor when it is spent")
