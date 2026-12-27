@@ -175,6 +175,10 @@ func _process(dt: float) -> void:
 		if Net.roll.sim.ph == MatchSim.Ph.OVER and Net.roll.sim.pt > 110 and not _carded:
 			_carded = true
 			menu.card(Net.roll.sim, view)
+		elif _carded and Net.roll.sim.ph != MatchSim.Ph.OVER:      # the last point is replayed after all
+			_carded = false
+			if menu.page == "card":
+				menu.show_page("")
 	elif view.roll != null:                 # left the match from a menu
 		_ended_quiet()
 	else:

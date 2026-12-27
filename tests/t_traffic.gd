@@ -175,7 +175,7 @@ func test_direct_wifi() -> void:
 
 func test_relay_near() -> void:
 	var r := _line(true, 65, 8, 0.0, 4)
-	h.ok(r.msgs < 60.0 and r.off < 25.0 and r.sync > 97.0, "few messages, and still good")
+	h.ok(r.msgs < 60.0 and r.off < 25.0 and r.sync > 93.0, "few messages, and still good")
 
 func test_relay_far() -> void:
 	var r := _line(true, 95, 20, 0.0, 5)

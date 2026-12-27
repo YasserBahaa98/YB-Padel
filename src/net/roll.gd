@@ -52,6 +52,8 @@ var _hand := Inp.none()              # the local player's last input
 var _fresh := 0                      # client: ticks since our last packet
 var _told := 0                       # client: the newest input the host has been sent
 var _news_tick := -1
+var _marks: Array = []               # host: the last points: [tick the serve began, the state then, tick it was over or 0]
+var _era := 0                        # host: goes up when the match was changed by hand, then everybody needs the whole state
 var _jumped := false
 var time_fn: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
 
@@ -102,14 +104,67 @@ func _step() -> void:
 			_stamps[i] += int(v != _inp[i].get(t if t <= _top else t - 1, -1))
 		_inp[i][t] = v
 	_top = maxi(_top, t)
-	var rally := sim.ph == MatchSim.Ph.RALLY
+	var was := sim.ph
+	var rally := was == MatchSim.Ph.RALLY
 	sim.step(used)
+	if is_host:
+		_mark(t, was)
 	if rally and sim.ph != MatchSim.Ph.RALLY:
 		_stamps[4] += 1              # the others hold their call until they hear this
 	for e in sim.events:
 		_emit(e)
 	sim.events.clear()
 	_hist[t] = sim.save()
+
+func _mark(t: int, was: MatchSim.Ph) -> void:
+	while _marks and _marks[-1][0] >= t:      # played again after a late input
+		_marks.pop_back()
+	if _marks and _marks[-1][2] >= t:
+		_marks[-1][2] = 0
+	if was == MatchSim.Ph.RESET and sim.ph == MatchSim.Ph.SERVE:
+		_marks.append([t, sim.save(), 0])
+		if _marks.size() > 4:
+			_marks.pop_front()
+	elif was in PLAY and sim.ph not in PLAY and _marks:
+		_marks[-1][2] = t
+const PLAY := [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY]
+
+## Host: somebody is gone since tick `began`. The point that was on then does not count: back to its serve, and wait.
+## A point that was over by then stands, and we wait after its replay. True once the match is on hold.
+func hold(began: float) -> bool:
+	if sim.pt < 0:
+		return true
+	var st := PackedFloat64Array()
+	for m: Array in _marks:
+		if m[2] == 0 or m[2] > began:
+			st = m[1].duplicate()
+			break
+	if st.is_empty() and sim.ph != MatchSim.Ph.RESET:
+		return false
+	if st:
+		var at := sim.pl.map(func(q: Pl) -> Vector3: return q.p)
+		st[0] = sim.tick
+		st[30] = sim.traj + 1
+		sim.load(st)
+		for i in 4:
+			sim.pl[i].p = at[i]          # they walk back
+	sim.hold()
+	_changed_by_hand()
+	return true
+
+func release() -> void:
+	if sim.pt < 0:
+		sim.pt = 0
+		_changed_by_hand()
+
+## Nothing may rewind to before this moment, or it would be undone.
+func _changed_by_hand() -> void:
+	_marks.clear()
+	_hist.clear()
+	_hist[sim.tick] = sim.save()
+	_dirty = 1 << 60
+	_era += 1
+	err_ball = Vector3.ZERO
 
 func _emit(e: Dictionary) -> void:
 	if not is_host and e.type in SURE:
@@ -279,7 +334,7 @@ func host_send(line: Dictionary, relay: bool, who: Array) -> PackedByteArray:
 	var stamp := 0
 	for i in 5:
 		stamp += _stamps[i] if i != own else 0
-	var state: bool = line.get("play", -1) != _play()        # a match begins, or someone stands up or sits down
+	var state: bool = line.get("play", -1) != _play() or line.era != _era      # a match begins, someone stands up or sits down, a point is replayed
 	var asks: Dictionary = line.get_or_add("asks", {})
 	for w: Array in who:
 		state = state or asks.get(w[0], -1) != w[3]
@@ -294,6 +349,7 @@ func host_send(line: Dictionary, relay: bool, who: Array) -> PackedByteArray:
 	line.again = fresh and not relay                         # a direct line may lose it, so unless there is more to say soon, say it twice
 	if state:
 		line.play = _play()
+		line.era = _era
 		return host_snap(who)
 	var old := sim.tick - T.MAX_LATE - 1                     # nothing can change that tick any more
 	var now: bool = sim.tick - line.get("check", -99) >= BEAT[int(relay)] and _hist.has(old)
@@ -331,7 +387,7 @@ func client_due(relay: bool) -> bool:
 		return _urgent or _fresh >= 30
 	var v: int = _pend[-1] if _pend else _told
 	if v != _told and (_fresh >= 2 or Inp.btn(v) != Inp.btn(_told)):
-		_again = 0 if relay else 1 + int(Inp.btn(v) != Inp.btn(_told))      # a direct line may lose it, and a shot button must not be late
+		_again = 0 if relay else 2 + int(Inp.btn(v) != Inp.btn(_told))      # a direct line may lose it. With one copy less, people jump about on bad Wi-Fi
 		return true
 	return _fresh >= (20 if relay else 10) or _again > 0 and _fresh >= 3
 
@@ -468,6 +524,8 @@ func client_snap(p: StreamPeerBuffer) -> void:
 				_inp[i][tk] = used[i]
 				_last[i] = used[i]
 		_learn(tk, all)
+	if st[2] < 0.0:                  # on hold: that point does not count
+		_wait.clear()
 	_hear_calls(tk, int(st[1]))
 	var lead := _lead()
 	if first or absi(sim.tick - tk - lead) > T.MAX_LATE:       # just joined, or one side stalled: go straight to where we belong

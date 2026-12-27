@@ -38,13 +38,15 @@
 - **The look-ahead flies only as far as somebody asks** (`MatchSim._ahead`). A correction throws it away, so working it out in full was half the cost of a tick.
 - **Speed must not change the picture.** Pictures from `shot look` with `--fixed-fps 60` repeat to the last pixel, so compare before and after pixel by pixel. Tried on 27 December 2026 and dropped for that reason: the Mobile renderer with baked lamps (3 times faster, but half the pixels moved) and splitting the stands into blocks (no gain). No single part of the picture dominates; the biggest are the sun with its shadows, the lamps, the stands and the smooth edges, about 15 % each.
 - **Point calls wait for the host.** Clients keep "point", "game" and similar calls in `Roll._wait` until the host's match reaches them, because a late save can still undo them.
+- **Two seconds of silence replay the point** (`Net._watch`, `Roll.hold`). The host keeps the state at the last few serves (`_marks`). The point that was on when the silence began is taken back to its serve, one that was over by then stands. The match then waits with `pt` = -1 while its clock runs on, so the network stays in step. After 15 s a bot takes the seat. A freeze of the host's own computer counts too, and so does a break only a guest noticed (`cut`). Leaving on purpose (`quit`) stops nothing. Guests stand still while cut off.
+- **A movement change goes out three times on a direct line, a button four times.** With one copy less other players jumped 8 instead of 2 times a minute on bad Wi-Fi (3 % loss), which averages of the position error did not show. Count visible jumps, not only averages.
 - **A short network break is not a goodbye.** Guests get 12 s to get back into the room, and the Worker keeps a room whose host's socket died without closing. Changing `worker/` needs `npx wrangler deploy`.
 
 ## Measured (RTX 4060, 1080p)
 
 - Exported build, average fps: High 266 (1 % low 236, worst frame 4.9 ms), Medium 347, Low 722. Video memory 522, 403 and 231 MB. The first start on a new PC holds the title page for about 2 s.
 - A tick of the match 0.04 ms, a correction of 8 ticks 0.35 ms (version 25: 0.08 and 0.72).
-- Online with four people, all messages per second: direct 74 and 18 kbit/s for the host (version 25: 175 and 240), relay 30 and 7 kbit/s (44 and 43). `./t.sh traffic` measures it.
+- Online with four people, all messages per second: direct 82 and 18 kbit/s for the host (version 25: 175 and 240), relay 30 and 7 kbit/s (44 and 43). `./t.sh traffic` measures it.
 - 100 bot matches: 2809 points, average rally 17.7, longest 93, none stuck.
 - Host and two clients through the live Worker at 60 ms each way and 2 % loss: same score on all three, direct and relay. Bot rallies are long, so two games take 5 to 15 minutes.
 

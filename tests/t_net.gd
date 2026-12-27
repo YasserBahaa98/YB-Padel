@@ -241,3 +241,61 @@ func test_calls_wait_for_the_host() -> void:
 		for k in 20: host.advance(1.0 / 60, Callable())
 		c.client_snap(Wire.open(host.host_snap([[0, 2, 0]])))
 		h.ok(called.call() != saved, "announced once the host agrees, never if someone dug it out (saved %s)" % saved)
+
+## Someone vanishes for 4 seconds: the point that was on when it began is played again on both sides, and one that was over stands.
+func test_point_is_replayed_after_a_cut() -> void:
+	for sd in 6:
+		LoopLink.clock = 1000.0
+		var r := _pair(2)
+		var host: Roll = r[0]
+		var c: Roll = r[1]
+		host.sim.traj = sd * 100
+		var l := LoopLink.pair(50, 10, 0.02, 40 + sd)
+		var line := {}
+		var echo := 0
+		var ask := 0
+		var got := 0.0
+		var at := 700 + sd * 97              # when the line dies
+		var phase := -1
+		var before := []
+		var began := 0
+		var held := 0
+		var total := func(m: MatchSim) -> Array: return [m.pts.duplicate(), m.games.duplicate(), m.faults]
+		for f in at + 1500:
+			LoopLink.clock += 1000.0 / 60.0
+			var dead: bool = f >= at and f < at + 240
+			for x in l: x.loss = 1.0 if dead else 0.02
+			for b in l[0].take(LoopLink.clock):
+				var got_ := host.host_input(2, Wire.open(b))
+				echo = maxi(echo, got_.time)
+				ask = got_.ask
+				got = LoopLink.clock
+			if f == at:
+				began = host.sim.tick
+				phase = host.sim.ph
+				before = total.call(host.sim)
+			if LoopLink.clock - got > 2000.0 and f > 200:
+				if host.hold(began):
+					held += 1
+			else:
+				host.release()
+			host.advance(1.0 / 60.0, Callable())
+			var b := host.host_send(line, false, [[0, 2, echo, ask]])
+			if b: l[0].send(b)
+			for x in l[1].take(LoopLink.clock):
+				if x[0] == Wire.NEWS: c.client_news(Wire.open(x))
+				else: c.client_snap(Wire.open(x))
+			if c._snap_tick >= 0:
+				c.advance(1.0 / 60.0, func() -> int: return Bot.think(c.sim, 2))
+			if c._snap_tick < 0 or c.client_due(false):
+				l[1].send(c.client_packet())
+			if f == at + 239:
+				h.ok(held > 0 and host.sim.pt < 0 and host.sim.ph == MatchSim.Ph.RESET, "cut in phase %d: the match waits" % phase)
+				if phase in Roll.PLAY or phase == MatchSim.Ph.RESET:
+					h.ok(total.call(host.sim) == before, "and the score is as before the cut: %s, was %s" % [total.call(host.sim), before])
+			if f == at + 330:
+				h.ok(host.sim.pt >= 0 and c.sim.pt >= 0 and total.call(c.sim) == total.call(host.sim), "both play on with the same score")
+		for k in 40:                          # the host waits for the guest's clock, then both are at the same tick
+			var tk := mini(host.sim.tick, c.sim.tick) - 20
+			h.ok(Roll.check(host._hist[tk]) == Roll.check(c._hist[tk]) or c._ask_at >= 0.0, "and they still play the same match")
+			break

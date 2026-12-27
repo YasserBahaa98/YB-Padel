@@ -144,6 +144,7 @@ func _big(size_: int, y: float) -> Label:
 	add_child(l)
 	return l
 
+var _lost := false           # the match waits for someone
 var hush := false            # a menu is open on top
 var lesson := false          # the tutorial has its own panel in the scoreboard's place
 
@@ -228,6 +229,16 @@ func _process(dt: float) -> void:
 	_board.queue_redraw()
 	_arc.queue_redraw()
 	_call_t -= dt
+	var lost: bool = Net.cut_off() or not Net.away.is_empty()
+	if lost:
+		_call.text = "CONNECTION LOST"
+		_call.add_theme_color_override("font_color", UI.CORAL)
+		_sub.text = "Trying to get back to the host" if Net.cut_off() else "Waiting for " + " and ".join(Net.away)
+		_sub.visible = true
+		_call_t = 0.5
+	elif _lost:
+		call_out("BACK ON", "Same score, the point starts again", UI.LEMON)
+	_lost = lost
 	var a := clampf(_call_t * 4.0, 0.0, 1.0)
 	_call.modulate.a = a
 	_sub.modulate.a = a

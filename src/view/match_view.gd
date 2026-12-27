@@ -377,7 +377,7 @@ func _walk(i: int, m: MatchSim, now: float) -> Vector3:
 			_from[j] = _d[j].pos if fruits[j] and fruits[j]._placed else m.spot(j)
 	var a := _from[i]
 	var b := m.spot(i)
-	var u := smoothstep(_from_t, maxf(_from_t + 1.0, float(m.tick - m.pt + T.RESET_T - 4)), now)
+	var u := smoothstep(_from_t, maxf(_from_t + 1.0, minf(m.tick - m.pt + T.RESET_T - 4, _from_t + T.RESET_T)), now)      # on hold the first never comes
 	if absf(a.x) < T.half_w:
 		return a.lerp(b, u)
 	var z := MatchSim.zs(MatchSim.team(i))

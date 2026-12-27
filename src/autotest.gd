@@ -1,7 +1,8 @@
 extends Node
 ## Bot-driven online client for the real Worker:
 ##   -- autotest host file=code.txt humans=3 games=2 [relay] [lag=60] [loss=0.02]
-##   -- autotest join file=code.txt [relay] ...
+##   -- autotest join file=code.txt [relay] [gap=4000] ...
+## gap: every 15 s the program freezes that long, or in turn the direct line goes dead that long, so points have to be replayed.
 ## Prints one RESULT line and quits.
 
 var o := {}
@@ -53,6 +54,21 @@ func _process(d: float) -> void:
 			print("host start, seats ", Net.seats)
 			Net.start_match()
 			Net.roll.sim.replays = false
+	if Net.roll and o.has("gap") and not done:
+		_gap -= d
+		if _gap < 0.0:
+			_gap = 15.0
+			_gaps += 1
+			print(role, " gap ", _gaps, " pts ", Net.roll.sim.pts, " ph ", Net.roll.sim.ph)
+			if _gaps % 2:
+				OS.delay_msec(int(o.gap))
+			elif Net._peers.has(0) and Net._peers[0].rtc:
+				var l: Link = Net._peers[0].rtc
+				l.loss = 1.0
+				get_tree().create_timer(float(o.gap) / 1000.0).timeout.connect(func() -> void: l.loss = Net.loss)
+	if Net.roll and str(Net.away) != _away:
+		_away = str(Net.away)
+		print(role, " away ", _away, " at tick ", Net.roll.sim.tick, " pts ", Net.roll.sim.pts, " games ", Net.roll.sim.games, " pt ", Net.roll.sim.pt)
 	if Net.roll and o.has("swap") and not done:
 		_swaps()
 	if Net.roll and not done:
@@ -94,6 +110,9 @@ func _swaps() -> void:
 	elif _n == 3 and m.pl.reduce(func(a: int, p: Pl) -> int: return a + p.hits, 0) >= _hit0 + 12 and m.ph == MatchSim.Ph.SERVE:
 		_finish("sets seats %s bench %s | mine %d, games %s pts %s rtt %d" % [Net.seats, Net.queue, Net.roll.seat, m.games, m.pts, Net.roll.rtt])
 
+var _gap := 15.0
+var _gaps := 0
+var _away := "[]"
 var _hit0 := -1
 var _n := 0
 var _asked := false

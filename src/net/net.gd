@@ -7,10 +7,12 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 26
+const VERSION := 27
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
+const CUT := 2000.0              # ms of silence from a player on court, after which the point is replayed
+const GIVE_UP := 15000.0         # ... after which a bot takes the seat and the match goes on
 const COME_BACK := 12000.0       # ms spent trying to get back into a room we were already in
 
 var mode := "off"                 # off | solo | host | client
@@ -26,6 +28,7 @@ var cfg := {"duel": false, "narrow": false, "games": 3, "sets": 1}
 var roll: Roll
 var gen := 0
 var status := ""
+var away: Array = []              # names of those on court whose connection is gone: the match waits for them
 
 # test hooks
 var force_relay := false
@@ -49,6 +52,9 @@ var _peers := {}                  # id -> {rtc, relay, path, heard, born, echo, 
 var _frame := 0
 var _t0 := 0.0
 var _over_t := 0
+var _waited := -1e9              # host: when the match was last on hold
+var _was_cut := false
+var _awake := 0.0                # host: when the last frame of the match was
 var _key := ""
 var _url := ""
 
@@ -101,6 +107,8 @@ func join(room: String) -> void:
 	_connect()
 
 func leave(reason := "") -> void:
+	if mode == "client" and _peers.has(0) and _ws_open:
+		_peers[0].relay.send(Wire.json({"t": "quit"}), true)      # so that nobody waits for us
 	for id in _peers:
 		_close_peer(_peers[id])
 	_peers.clear()
@@ -125,6 +133,8 @@ func leave(reason := "") -> void:
 	queue = []
 	hands = []
 	swaps = {}
+	away = []
+	_gone = {}
 	status = ""
 	if was != "off" and reason != "":
 		closed.emit(reason)
@@ -271,7 +281,7 @@ func _signal(d: Dictionary) -> void:
 func _add_peer(id: int, offer: bool) -> void:
 	if _peers.has(id):
 		_close_peer(_peers[id])
-	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "born": Link.now(), "echo": 0, "echo_at": 0.0, "ask": 0, "line": {}, "left": false, "drops": 0, "probe": 0.0}
+	var p := {"rtc": null, "relay": RelayLink.new(_ws, id), "path": "wait", "heard": Link.now(), "got": Link.now(), "born": Link.now(), "echo": 0, "echo_at": 0.0, "ask": 0, "line": {}, "left": false, "drops": 0, "probe": 0.0}
 	if not force_relay and ClassDB.class_exists("WebRTCLibPeerConnection"):
 		var r := RtcLink.new(offer)
 		r.out.connect(func(s: Dictionary) -> void: _sig(id, s))
@@ -287,19 +297,21 @@ func _close_peer(p: Dictionary) -> void:
 	if p.rtc:
 		p.rtc.close()
 
-func _drop(id: int, tell := true) -> void:
+func _drop(id: int, tell := true, quit := false) -> void:
 	if not _peers.has(id):
 		return
 	NetLog.add("lost %s, silent for %d ms. %s" % ["the host" if id == 0 else "guest %d" % id, Link.now() - _peers[id].heard, _road(_peers[id])])
+	var got: float = _peers[id].got
 	_close_peer(_peers[id])
 	_peers.erase(id)
 	if mode == "client":
 		leave("Lost the connection to the host.")
 		return
 	if players.has(id):
-		if tell:
+		var wait := roll != null and seats.has(id) and not quit and Link.now() - got < GIVE_UP
+		if tell and not wait:
 			note.emit("%s went to the juice bar." % players[id].name)
-		_gone[players[id].token] = {"slot": seats.find(id), "gen": gen}
+		_gone[players[id].token] = {"slot": seats.find(id), "gen": gen, "name": players[id].name, "got": got, "wait": wait}
 		players.erase(id)
 	queue.erase(id)
 	_lower(id)
@@ -311,6 +323,42 @@ func _drop(id: int, tell := true) -> void:
 	_share()
 
 var _gone := {}                   # token -> seat to give back on reconnect
+
+## Host: whoever is on court and has gone silent stops the match, until they are back or a bot takes over for good.
+func _watch() -> void:
+	var t := Link.now()
+	var names := []
+	var since := t
+	if t - _awake > CUT and _awake != 0.0:      # this computer stood still, so nobody could play on
+		roll.hold(roll.sim.tick)
+	if roll.sim.pt < 0:
+		_waited = t
+	_awake = t
+	for id: int in _peers:
+		if seats.has(id) and players.has(id) and t - _peers[id].got > CUT:
+			names.append(players[id].name)
+			since = minf(since, _peers[id].got)
+	for g: Dictionary in _gone.values():
+		if g.wait and t - g.got >= GIVE_UP:
+			g.wait = false
+			note.emit("%s went to the juice bar." % g.name)
+		if g.wait and g.gen == gen and g.slot >= 0 and seats[g.slot] == -1 and t - g.got > CUT:
+			names.append(g.name)
+			since = minf(since, g.got)
+	if names:
+		if not roll.hold(roll.sim.tick - (t - since) * T.HZ / 1000.0):
+			return                    # a point that was fair is still being shown
+		_over_t = 0
+	else:
+		roll.release()
+	if names != away:
+		away = names
+		NetLog.add("the match waits for %d" % names.size() if names else "the match goes on")
+		_share()
+
+## Guest: nothing from the host for so long that what we see is only guesswork.
+func cut_off() -> bool:
+	return mode == "client" and roll != null and _peers.has(0) and Link.now() - _peers[0].got > CUT
 
 # ------------------------------------------------------------------ peer traffic
 
@@ -337,6 +385,7 @@ func _poll_peers() -> void:
 				continue
 			for b in l.take():
 				p.heard = t
+				p.got = t
 				if mode == "host":
 					if p.path != l.kind:
 						NetLog.add("guest %d talks to us by %s. %s" % [id, l.kind, _road(p)])
@@ -370,7 +419,7 @@ func _poll_peers() -> void:
 			if p.path == "relay" and t - p.heard > COME_BACK:
 				leave("Lost the connection to the host.")
 				return
-		elif t - p.heard > 20000.0 or (p.left and (not p.rtc.up or t - p.heard > STALE)):
+		elif t - p.heard > GIVE_UP or (p.left and (not p.rtc.up or t - p.heard > STALE)):
 			_drop(id)
 
 ## How a peer is reached, for the connection log.
@@ -420,6 +469,11 @@ func _msg(id: int, d: Dictionary) -> void:
 					_send_json(id, {"t": "bye", "why": "Different game versions. Everyone needs the same zip."})
 					return
 				_hello(id, d)
+			"cut":                       # they heard nothing for a while. We may not have noticed, if only our packets got lost
+				if roll and seats.has(id) and Link.now() - _waited > 3000.0:
+					roll.hold(roll.sim.tick - 150)
+			"quit":
+				_drop(id, true, true)
 			"seat":
 				if players.has(id):
 					take_seat(int(d.get("slot", -1)), id)
@@ -452,6 +506,7 @@ func _msg(id: int, d: Dictionary) -> void:
 				for k in d.swaps:
 					swaps[int(k)] = int(d.swaps[k])
 				cfg = {"duel": bool(d.cfg.duel), "narrow": bool(d.cfg.narrow), "games": int(d.cfg.games), "sets": int(d.cfg.sets)}
+				away = d.away
 				my_id = int(d.get("you", my_id))      # the host's word: a re-made socket may carry another number
 				if roll:
 					roll.me = my_id
@@ -516,7 +571,7 @@ func _share() -> void:
 		for id in players:
 			pub[id] = {"name": players[id].name, "char": players[id].char, "ping": players[id].ping, "kind": players[id].kind}
 		for id in _peers:
-			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "hands": hands, "swaps": swaps, "cfg": cfg})
+			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "hands": hands, "swaps": swaps, "cfg": cfg, "away": away})
 	changed.emit()
 
 func set_me(name_: String, ch: int) -> void:
@@ -674,6 +729,8 @@ func _make_roll() -> void:
 	for id in _peers:
 		_peers[id].line = {}
 	_over_t = 0
+	_awake = 0.0
+	away = []
 	started.emit()
 
 func end_match() -> void:
@@ -709,6 +766,18 @@ func _process(delta: float) -> void:
 			_t0 = Link.now()
 			_share()
 		return
+	if _was_cut and not cut_off():
+		_send_json(0, {"t": "cut"})
+	_was_cut = cut_off()
+	if _was_cut:                       # stand still, and keep knocking
+		if Link.now() - _t0 > 200.0:
+			_t0 = Link.now()
+			var l := _link(_peers[0])
+			if l:
+				l.send(roll.client_packet())
+		return
+	if mode == "host":
+		_watch()
 	var n := roll.advance(delta, local_input)
 	if n == 0 and mode != "host":      # what a guest wrote is passed on at once, also between two ticks
 		return

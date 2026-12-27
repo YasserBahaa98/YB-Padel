@@ -2069,3 +2069,20 @@ func look() -> void:
 		await snap("look_%s_%s_side" % [tag, time])
 		get_child(get_child_count() - 1).free()
 		app.view.set_process(true)
+
+## What a match looks like while it waits for a lost player, and when it goes on.
+func waiting() -> void:
+	_game()
+	_scene({"btn": 0, "to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6), "opp": Vector3(-2, 0, -4), "opp2": Vector3(2, 0, -7), "pace": 12.0})
+	await _frames(40)
+	Net.away = ["Omar"]
+	Net.roll.sim.hold()
+	await _frames(70)
+	_want(Net.roll.sim.pt < 0, "the match waits")
+	await snap("waiting_1")
+	Net.away = []
+	Net.roll.release()
+	await _frames(25)
+	await snap("waiting_2")
+	await _frames(90)
+	_want(Net.roll.sim.ph != MatchSim.Ph.RESET, "and goes on")

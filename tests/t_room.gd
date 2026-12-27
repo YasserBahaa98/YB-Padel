@@ -186,3 +186,62 @@ class Counter extends RelayLink:
 			log_.append(id)
 	func send_all(_b: PackedByteArray) -> void:
 		log_.append("all")
+
+## Two seconds of silence from someone on court stop the match, fifteen give the seat to a bot. Leaving on purpose stops nothing.
+func test_the_match_waits_for_a_lost_player() -> void:
+	var n := _net("host")
+	for id in [1, 2]:
+		_peer(n, id)
+		_hi(n, id, "t%d" % id)
+	n.start_match()
+	var silent := func(id: int, ms: float) -> void:
+		for k in ["got", "heard"]: n._peers[id][k] = Link.now() - ms
+	silent.call(1, 1500.0)
+	n._process(1.0 / 60)
+	h.ok(n.away.is_empty() and n.roll.sim.pt >= 0, "1.5 s is not enough")
+	silent.call(1, 2100.0)
+	n._process(1.0 / 60)
+	h.ok(n.away == ["t1"] and n.roll.sim.pt < 0, "2.1 s is: %s" % [n.away])
+	h.ok(n._peers[2].relay.out[-1].away == ["t1"], "the others are told")
+	n._peers[1].got = Link.now()
+	n._process(1.0 / 60)
+	h.ok(n.away.is_empty() and n.roll.sim.pt >= 0, "back again")
+	silent.call(1, 2100.0)
+	n._signal({"t": "leave", "id": 1})
+	n._process(1.0 / 60)
+	h.ok(not n._peers.has(1) and n.away == ["t1"] and n.roll.sim.pt < 0, "their room line closing does not end the wait")
+	_peer(n, 3)
+	_hi(n, 3, "t1", n.gen)
+	n._process(1.0 / 60)
+	h.ok(n.seats[2] == 3 and n.away.is_empty() and n.roll.sim.pt >= 0, "back on a new line, in the old seat")
+	silent.call(3, n.GIVE_UP + 10.0)
+	n._process(1.0 / 60)
+	h.ok(n.roll._bots[2] and n.away.is_empty() and n.roll.sim.pt >= 0, "a bot plays on after 15 s")
+	n.roll.sim.ph = MatchSim.Ph.RESET
+	n._awake = Link.now() - 2100.0
+	n.roll.sim.pt = 70
+	n._process(1.0 / 60)
+	h.ok(n.roll.sim.pt < 5, "the host's own freeze starts the point again")
+	n._msg(2, {"t": "cut"})
+	h.ok(n.roll.sim.pt >= 0, "a guest reporting the same break does not start it twice")
+	n._waited = -1e9
+	n._msg(2, {"t": "cut"})
+	h.ok(n.roll.sim.pt < 0, "one we did not notice does")
+	n._msg(2, {"t": "quit"})
+	n._process(1.0 / 60)
+	h.ok(n.roll._bots[3] and n.away.is_empty(), "whoever leaves on purpose is not waited for")
+	n.free()
+
+func test_a_guest_without_a_host_stands_still() -> void:
+	var c := _net("client")
+	var p := _peer(c, 0)
+	c.seats = [-1, -1, 0, -1]
+	c._make_roll()
+	p.got = Link.now() - 2100.0
+	var t: int = c.roll.sim.tick
+	for k in 5: c._process(1.0 / 60)
+	h.ok(c.cut_off() and c.roll.sim.tick == t, "no guessing on")
+	p.got = Link.now()
+	for k in 5: c._process(1.0 / 60)
+	h.ok(not c.cut_off() and c.roll.sim.tick > t, "on again with the first word from the host")
+	c.free()

@@ -130,6 +130,9 @@ func load(a: PackedFloat64Array) -> void:
 
 func step(inputs: Array) -> void:
 	tick += 1
+	if pt < 0:                   # on hold: somebody's connection is gone
+		_walk_to_spots()
+		return
 	pt += 1
 	_moved = false
 	for i in 4:
@@ -243,6 +246,11 @@ func _start_reset() -> void:
 			q.st = Pl.IDLE
 			q.t = 0
 		q.b = 0
+
+## Everybody goes back to their places and waits there until pt is 0 again. The clock runs on, so the network stays in step.
+func hold() -> void:
+	_start_reset()
+	pt = -1
 
 func _award(w: int) -> void:
 	pts[w] += 1
