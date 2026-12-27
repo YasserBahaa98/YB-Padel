@@ -7,12 +7,14 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 27
+const VERSION := 28
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
 const CUT := 2000.0              # ms of silence from a player on court, after which the point is replayed
 const GIVE_UP := 15000.0         # ... after which a bot takes the seat and the match goes on
+const MOVE := 10000.0            # ms of silence from the host, after which a guest takes over
+const GHOST := 100               # ids from here on: people a new host still waits for
 const COME_BACK := 12000.0       # ms spent trying to get back into a room we were already in
 
 var mode := "off"                 # off | solo | host | client
@@ -29,6 +31,8 @@ var roll: Roll
 var gen := 0
 var status := ""
 var away: Array = []              # names of those on court whose connection is gone: the match waits for them
+
+var moving := false               # guest: the host is gone, we are on the way to the next room
 
 # test hooks
 var force_relay := false
@@ -48,6 +52,16 @@ var _orphan := false             # the room said the host is gone, while the dir
 var _entered := false            # the room has let us in at least once
 var _lost := 0.0                 # when the room socket last went away
 var _token := ""
+var _next := ""                  # the room everybody goes to when the host is gone
+var _move_at := 0.0
+var _claim := false              # we knock as the new host
+var _rank := 0                   # whose turn it is to become the host
+var _began := 0.0                # tick of the host's last word
+var _ghosts_until := 0.0
+var _pong_at := INF              # the server's first answer since the host went silent, INF = none yet
+var _probe: WebSocketPeer        # host whom nobody talks to: have they moved on without us?
+var _probe_at := 0.0
+var _heard_any := -1.0           # host: the last word from any guest, -1 = we have none
 var _peers := {}                  # id -> {rtc, relay, path, heard, born, echo, sent, left, drops, probe}
 var _frame := 0
 var _t0 := 0.0
@@ -92,12 +106,17 @@ func host() -> void:
 	NetLog.begin("Opening a room")
 	cfg.duel = false
 	cfg.narrow = false
-	code = ""
-	for i in 4:
-		code += LETTERS[randi() % LETTERS.length()]
+	code = _new_code()
+	_next = _new_code()
 	players = {0: _me_entry()}
 	_reset_seats()
 	_connect()
+
+func _new_code() -> String:
+	var c := ""
+	for i in 4:
+		c += LETTERS[randi() % LETTERS.length()]
+	return c
 
 func join(room: String) -> void:
 	leave()
@@ -135,12 +154,21 @@ func leave(reason := "") -> void:
 	swaps = {}
 	away = []
 	_gone = {}
+	moving = false
+	_claim = false
+	_next = ""
+	_probe = null
+	_heard_any = -1.0
 	status = ""
 	if was != "off" and reason != "":
 		closed.emit(reason)
 
 func _me_entry() -> Dictionary:
-	return {"name": me.name, "char": me.char, "ping": 0, "kind": "host"}
+	return {"name": me.name, "char": me.char, "ping": 0, "kind": "host", "token": _tag(_token)}
+
+## What others may know of somebody's token: enough to recognise them, not to pass for them.
+static func _tag(token: String) -> String:
+	return token.sha256_text().left(16)
 
 func _reset_seats() -> void:
 	seats = [0, -1, -1, -1]
@@ -156,7 +184,7 @@ func _connect() -> void:
 	_ws.inbound_buffer_size = 1 << 18
 	_ws.outbound_buffer_size = 1 << 18
 	var hd := PackedStringArray(["x-yb-key: " + _key])
-	if mode == "host":
+	if mode == "host" or _claim:
 		hd.append("x-yb-host: " + _token)
 	_ws.handshake_headers = hd
 	_ws_open = false
@@ -185,8 +213,8 @@ func _poll_ws() -> void:
 			_ws_open = true
 			_ws.set_no_delay(true)
 			NetLog.add("room line: open after %d ms" % (Link.now() - _ws_born))
-		if Link.now() > _ws_ping:
-			_ws_ping = Link.now() + 25000.0
+		if Link.now() > _ws_ping or cut_off() and _ws_ping > Link.now() + 1000.0:
+			_ws_ping = Link.now() + (1000.0 if cut_off() else 25000.0)
 			_ws.send_text("ping")
 	elif not _slow and Link.now() - _ws_born > 5000.0:
 		_slow = true
@@ -195,7 +223,10 @@ func _poll_ws() -> void:
 		var b := _ws.get_packet()
 		if _ws.was_string_packet():
 			var s := b.get_string_from_utf8()
-			if s != "pong":
+			if s == "pong":
+				if _pong_at == INF:
+					_pong_at = Link.now()
+			else:
 				var d: Variant = JSON.parse_string(s)
 				if d is Dictionary:
 					_signal(d)
@@ -213,7 +244,13 @@ func _ws_closed(c: int) -> void:
 		_lost = Link.now()
 	_ws = null
 	_ws_open = false
-	if c == 4009:                  # code collision: pick another
+	if moving:
+		if Link.now() - _move_at > 40000.0:
+			leave("The host left, and nobody could take over.")
+			return
+		_claim = c == 4004 and not _claim and Link.now() - _move_at >= _rank * 4000.0      # nobody there yet, and it is our turn. Taken: then as a guest
+		_retry = Link.now() + (1.0 if c == 4009 or _claim else 700.0)
+	elif c == 4009:                  # code collision: pick another
 		host()
 	elif c == 4008:
 		leave("That room is full.")
@@ -221,11 +258,13 @@ func _ws_closed(c: int) -> void:
 		_orphan = _orphan or c in [4001, 4004]
 		_retry = Link.now() + 3000.0
 	elif c == 4001:
-		leave("The host left.")
+		_host_gone("The host left.")
 	elif _entered and (mode == "host" or Link.now() - _lost < COME_BACK):      # a short break in the network, ours or the host's
 		_retry = Link.now() + 2000.0
+	elif c == 4004 and _entered:
+		_host_gone("The host left.")
 	elif _entered:
-		leave("The host left." if c == 4004 else "Connection to the room was lost.")
+		leave("Connection to the room was lost.")
 	elif c == 4004:
 		leave("No room with code %s. Check the letters, or ask the host to open it." % code)
 	else:
@@ -247,12 +286,17 @@ func _signal(d: Dictionary) -> void:
 		"hi":
 			_orphan = false
 			_entered = true
+			if _claim:
+				_take_over()
+				return
 			NetLog.add("the room let us in as %s" % ("host" if mode == "host" else "guest %d" % int(d.id)))
 			if mode == "client":
 				if _any_direct():
 					return          # only the room socket was re-made
 				my_id = int(d.id)
 				_add_peer(0, true)
+				if moving:
+					roll.restart()
 				status = "Finding a direct line..."
 			else:
 				status = ""
@@ -307,12 +351,18 @@ func _drop(id: int, tell := true, quit := false) -> void:
 	if mode == "client":
 		leave("Lost the connection to the host.")
 		return
+	_out(id, tell, quit, got)
+
+## Host: a player is no longer reachable, or never came along to the new room.
+func _out(id: int, tell: bool, quit: bool, got: float) -> void:
 	if players.has(id):
 		var wait := roll != null and seats.has(id) and not quit and Link.now() - got < GIVE_UP
 		if tell and not wait:
 			note.emit("%s went to the juice bar." % players[id].name)
 		_gone[players[id].token] = {"slot": seats.find(id), "gen": gen, "name": players[id].name, "got": got, "wait": wait}
 		players.erase(id)
+	if players.size() == 1 and quit:
+		_heard_any = -1.0          # they went home, not to another room
 	queue.erase(id)
 	_lower(id)
 	var s := seats.find(id)
@@ -345,6 +395,14 @@ func _watch() -> void:
 		if g.wait and g.gen == gen and g.slot >= 0 and seats[g.slot] == -1 and t - g.got > CUT:
 			names.append(g.name)
 			since = minf(since, g.got)
+	if t < _ghosts_until:
+		for id: int in seats:
+			if id >= GHOST:
+				names.append(players[id].name)
+	else:
+		for id: int in seats.duplicate():
+			if id >= GHOST:
+				_out(id, true, false, t - GIVE_UP)
 	if names:
 		if not roll.hold(roll.sim.tick - (t - since) * T.HZ / 1000.0):
 			return                    # a point that was fair is still being shown
@@ -358,7 +416,110 @@ func _watch() -> void:
 
 ## Guest: nothing from the host for so long that what we see is only guesswork.
 func cut_off() -> bool:
-	return mode == "client" and roll != null and _peers.has(0) and Link.now() - _peers[0].got > CUT
+	return mode == "client" and roll != null and (moving or _peers.has(0) and Link.now() - _peers[0].got > CUT)
+
+# ------------------------------------------------------------------ a new host
+
+## Guest: without its host a match moves on to the room everybody knows about. The first in the row opens it, the server lets nobody
+## else have it. If the first does not come, the next one tries.
+func _host_gone(why: String) -> void:
+	if roll == null or _next == "":
+		leave(why)
+		return
+	var row := seats.filter(func(id: int) -> bool: return id > 0 and id < GHOST) + queue.filter(func(id: int) -> bool: return id > 0)
+	_rank = maxi(0, row.find(my_id))
+	_began = roll.sim.tick - minf(Link.now() - _peers[0].got if _peers.has(0) else CUT, CUT) * T.HZ / 1000.0
+	NetLog.add("the host is gone (%s). Moving on to room %s, number %d in the row" % [why, _next, _rank + 1])
+	for id in _peers:
+		_close_peer(_peers[id])
+	_peers.clear()
+	if _ws:
+		_ws.close()
+	moving = true
+	_move_at = Link.now()
+	_claim = _rank == 0
+	_orphan = false
+	_ws_open = false
+	_retry = 0.0
+	code = _next
+	_connect()
+
+func _take_over() -> void:
+	NetLog.add("we are the host now")
+	var was := players
+	var sat := seats.duplicate()
+	var old := my_id
+	moving = false
+	_claim = false
+	mode = "host"
+	my_id = 0
+	players = {0: _me_entry()}
+	seats = [-1, -1, -1, -1]
+	queue = [] if sat.has(old) else [0]
+	hands = []
+	swaps = {}
+	_gone = {}
+	_heard_any = -1.0
+	for s in 4:
+		var id: int = sat[s]
+		if id == old:
+			seats[s] = 0
+		elif id == 0:                    # the old host: a bot plays until they are back
+			_gone[was[0].token] = {"slot": s, "gen": gen, "name": was[0].name, "got": 0.0, "wait": false}
+		elif was.has(id):
+			players[GHOST + id % GHOST] = was[id]
+			seats[s] = GHOST + id % GHOST
+	_ghosts_until = Link.now() + 20000.0
+	_next = _new_code()
+	_relay_line = {}
+	_awake = 0.0
+	_waited = Link.now()
+	roll.me = 0
+	roll.take_over(seats.find(0), seats.map(func(x: int) -> bool: return x == -1), _began)
+	note.emit("The host left. You run the match now, room " + code)
+	_share()
+
+## Host: no guest has said a word for so long that they may have moved on without us, while we were frozen or offline. Then go after them.
+func _look_for_them() -> void:
+	var t := Link.now()
+	if _probe:
+		_probe.poll()
+		if _probe.get_ready_state() == WebSocketPeer.STATE_CLOSED:      # nobody there, or we are still offline
+			_probe = null
+			_probe_at = t + 3000.0
+		elif _probe.get_available_packet_count() > 0:
+			_follow()
+		return
+	if _heard_any < 0.0 or t - _heard_any < MOVE or t - _heard_any > 300000.0 or t < _probe_at:
+		return
+	_probe = WebSocketPeer.new()
+	_probe.inbound_buffer_size = 1 << 18
+	_probe.outbound_buffer_size = 1 << 18
+	_probe.handshake_headers = PackedStringArray(["x-yb-key: " + _key])
+	if _probe.connect_to_url(_url + "/room/" + _next) != OK:
+		_probe = null
+		_probe_at = t + 3000.0
+
+func _follow() -> void:
+	NetLog.add("the others play on in room %s, going there as a guest" % _next)
+	for id in _peers:
+		_close_peer(_peers[id])
+	_peers.clear()
+	if _ws:
+		_ws.close()
+	_ws = _probe                     # it is our line to the new room now, its greeting is still to be read
+	_probe = null
+	_ws_born = Link.now()
+	_ws_open = true
+	_ws.set_no_delay(true)
+	_retry = 0.0
+	mode = "client"
+	code = _next
+	moving = true
+	_rank = 9
+	_move_at = Link.now()
+	_gone = {}
+	away = []
 
 # ------------------------------------------------------------------ peer traffic
 
@@ -386,6 +547,7 @@ func _poll_peers() -> void:
 			for b in l.take():
 				p.heard = t
 				p.got = t
+				_heard_any = t
 				if mode == "host":
 					if p.path != l.kind:
 						NetLog.add("guest %d talks to us by %s. %s" % [id, l.kind, _road(p)])
@@ -401,13 +563,18 @@ func _poll_peers() -> void:
 		if not _peers.has(id):
 			continue
 		if mode == "client":
+			if t - p.got < CUT:
+				_pong_at = INF
+			elif roll and not moving and t - p.got > MOVE and t - _pong_at > 3000.0:      # we do reach the server, only the host does not
+				_host_gone("Lost the connection to the host.")
+				return
 			if p.path == "wait":
 				if p.rtc and p.rtc.up:
 					_use(p, "direct")
-				elif p.rtc == null or t - p.born > DIRECT_WAIT:
+				elif p.rtc == null or t - p.born > (2000.0 if roll else DIRECT_WAIT):      # nobody waits long during a match, the direct line may still follow
 					_use(p, "relay")
 			elif p.path == "direct" and _orphan and (not p.rtc.up or t - p.heard > 700.0):
-				leave("The host left.")
+				_host_gone("The host left.")
 				return
 			elif p.path == "direct" and (not p.rtc.up or t - p.heard > STALE):
 				p.drops += 1
@@ -496,6 +663,10 @@ func _msg(id: int, d: Dictionary) -> void:
 	else:
 		match t:
 			"room":
+				if moving:
+					moving = false
+					note.emit("%s runs the match now, room %s" % [d.players["0"].name, code])
+				_next = str(d.next)
 				players = {}
 				for k in d.players:
 					players[int(k)] = d.players[k]
@@ -530,7 +701,7 @@ static func _clean(s: Variant) -> String:
 	return r if r != "" else "Mystery Fruit"
 
 func _hello(id: int, d: Dictionary) -> void:
-	var tok := str(d.get("token", ""))
+	var tok := _tag(str(d.get("token", "")))
 	if players.has(id) and players[id].token != tok:       # this number was handed to someone else while its owner was offline
 		_drop(id, false)
 		_add_peer(id, false)
@@ -539,10 +710,19 @@ func _hello(id: int, d: Dictionary) -> void:
 	if fresh:
 		for old in players.keys():     # same person on a new socket
 			if old != 0 and players[old].token == tok:
-				_drop(old, false)
+				if old >= GHOST:
+					_out(old, false, false, Link.now())
+				else:
+					_drop(old, false)
 	players[id] = {"name": _clean(d.get("name", "")), "char": clampi(int(d.get("char", 0)), 0, 63), "ping": 0, "kind": _peers[id].path, "token": tok}
 	if fresh:
 		var slot := -1
+		if not _gone.has(tok):         # after a crash they are only known by name
+			for g: String in _gone.keys():
+				if _gone[g].name == _clean(d.get("name", "")):
+					_gone[tok] = _gone[g]
+					_gone.erase(g)
+					break
 		if _gone.has(tok) and _gone[tok].slot >= 0 and seats[_gone[tok].slot] == -1 and not (cfg.duel and _gone[tok].slot & 1):
 			slot = _gone[tok].slot
 		elif roll == null:
@@ -569,9 +749,9 @@ func _share() -> void:
 	if mode == "host":
 		var pub := {}
 		for id in players:
-			pub[id] = {"name": players[id].name, "char": players[id].char, "ping": players[id].ping, "kind": players[id].kind}
+			pub[id] = {"name": players[id].name, "char": players[id].char, "ping": players[id].ping, "kind": players[id].kind, "token": players[id].get("token", "")}
 		for id in _peers:
-			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "hands": hands, "swaps": swaps, "cfg": cfg, "away": away})
+			_send_json(id, {"t": "room", "you": id, "players": pub, "seats": seats, "queue": queue, "hands": hands, "swaps": swaps, "cfg": cfg, "away": away, "next": _next})
 	changed.emit()
 
 func set_me(name_: String, ch: int) -> void:
@@ -772,11 +952,14 @@ func _process(delta: float) -> void:
 	if _was_cut:                       # stand still, and keep knocking
 		if Link.now() - _t0 > 200.0:
 			_t0 = Link.now()
-			var l := _link(_peers[0])
+			var l := _link(_peers[0]) if _peers.has(0) else null
 			if l:
 				l.send(roll.client_packet())
 		return
 	if mode == "host":
+		_look_for_them()
+		if mode != "host":
+			return
 		_watch()
 	var n := roll.advance(delta, local_input)
 	if n == 0 and mode != "host":      # what a guest wrote is passed on at once, also between two ticks

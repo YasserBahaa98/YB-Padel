@@ -233,7 +233,7 @@ func _process(dt: float) -> void:
 	if lost:
 		_call.text = "CONNECTION LOST"
 		_call.add_theme_color_override("font_color", UI.CORAL)
-		_sub.text = "Trying to get back to the host" if Net.cut_off() else "Waiting for " + " and ".join(Net.away)
+		_sub.text = "The host is gone, moving the match" if Net.moving else "Trying to get back to the host" if Net.cut_off() else "Waiting for " + " and ".join(Net.away)
 		_sub.visible = true
 		_call_t = 0.5
 	elif _lost:

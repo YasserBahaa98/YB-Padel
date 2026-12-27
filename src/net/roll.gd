@@ -52,7 +52,8 @@ var _hand := Inp.none()              # the local player's last input
 var _fresh := 0                      # client: ticks since our last packet
 var _told := 0                       # client: the newest input the host has been sent
 var _news_tick := -1
-var _marks: Array = []               # host: the last points: [tick the serve began, the state then, tick it was over or 0]
+var _marks: Array = []               # the last points: [tick the serve began, the state then, tick it was over or 0]
+var _own := -1                       # host who took over: the match keeps the bots it began with
 var _era := 0                        # host: goes up when the match was changed by hand, then everybody needs the whole state
 var _jumped := false
 var time_fn: Callable = func() -> float: return Time.get_ticks_usec() / 1000.0
@@ -79,15 +80,48 @@ func sit(s: int) -> void:
 	if s == seat:
 		return
 	seat = s
+	restart()
+
+## Guest: forget what we knew and begin again from the host's next whole state.
+func restart() -> void:
+	is_host = false
+	for d in _inp:
+		d.clear()
 	_pend.clear()
+	_wait.clear()
+	_marks.clear()
+	_dirty = 1 << 60
+	_echo = 0
 	_snap_tick = -1
 	_news_tick = -1
 	_ask_at = -1.0
 	_need_state()
 
+## The host is gone and we are the host from now on. What happened after tick `began` was only our guess.
+func take_over(s: int, bots: Array, began: float) -> void:
+	is_host = true
+	seat = s
+	_bots = bots
+	_own = _level
+	_rate = 1.0
+	rtt = 0.0
+	_top = sim.tick
+	for i in 4:
+		_inp[i].clear()
+		_last[i] = Inp.none()
+	_pend.clear()
+	_wait.clear()
+	_margin_acc.clear()
+	_newest.clear()
+	_dirty = 1 << 60
+	hold(began)
+
+func _skill() -> int:
+	return _level if not is_host else _own if _own >= 0 else Opt.bots
+
 func _input_for(slot: int, tick: int) -> int:
 	if _bots[slot]:                  # everybody thinks for the bots, the same thoughts: nothing about them has to be sent
-		return Bot.think(sim, slot, Bot.SKILL[Opt.bots if is_host else _level])
+		return Bot.think(sim, slot, Bot.SKILL[_skill()])
 	var d: Dictionary = _inp[slot]
 	if d.has(tick):
 		_last[slot] = d[tick]
@@ -107,8 +141,7 @@ func _step() -> void:
 	var was := sim.ph
 	var rally := was == MatchSim.Ph.RALLY
 	sim.step(used)
-	if is_host:
-		_mark(t, was)
+	_mark(t, was)
 	if rally and sim.ph != MatchSim.Ph.RALLY:
 		_stamps[4] += 1              # the others hold their call until they hear this
 	for e in sim.events:
@@ -122,6 +155,8 @@ func _mark(t: int, was: MatchSim.Ph) -> void:
 	if _marks and _marks[-1][2] >= t:
 		_marks[-1][2] = 0
 	if was == MatchSim.Ph.RESET and sim.ph == MatchSim.Ph.SERVE:
+		if _marks and _marks[-1][2] == 0:      # that serve is played again, or its end was skipped
+			_marks.pop_back()
 		_marks.append([t, sim.save(), 0])
 		if _marks.size() > 4:
 			_marks.pop_front()
@@ -139,7 +174,7 @@ func hold(began: float) -> bool:
 		if m[2] == 0 or m[2] > began:
 			st = m[1].duplicate()
 			break
-	if st.is_empty() and sim.ph != MatchSim.Ph.RESET:
+	if st.is_empty() and sim.ph != MatchSim.Ph.RESET and not (_marks.is_empty() and sim.ph in PLAY):
 		return false
 	if st:
 		var at := sim.pl.map(func(q: Pl) -> Vector3: return q.p)
@@ -308,7 +343,7 @@ func _margins(who: Array) -> Array:
 
 ## Who is a bot, and how good they are.
 func _play() -> int:
-	var r := Opt.bots << 4
+	var r := _skill() << 4
 	for i in 4:
 		r |= int(_bots[i]) << i
 	return r
@@ -526,11 +561,13 @@ func client_snap(p: StreamPeerBuffer) -> void:
 		_learn(tk, all)
 	if st[2] < 0.0:                  # on hold: that point does not count
 		_wait.clear()
+		_marks.clear()
 	_hear_calls(tk, int(st[1]))
 	var lead := _lead()
 	if first or absi(sim.tick - tk - lead) > T.MAX_LATE:       # just joined, or one side stalled: go straight to where we belong
 		_pend.clear()                # those presses belong to ticks we are skipping
 		_jumped = true
+		_marks.clear()               # we may have skipped the end of a point
 		_resim(tk + 1, st, tk + lead)
 		return
 	_pace(tk)

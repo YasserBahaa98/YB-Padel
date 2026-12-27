@@ -66,6 +66,16 @@ func _process(d: float) -> void:
 				var l: Link = Net._peers[0].rtc
 				l.loss = 1.0
 				get_tree().create_timer(float(o.gap) / 1000.0).timeout.connect(func() -> void: l.loss = Net.loss)
+	if Net.roll and o.has("end") and t > 20.0 and not _ended:      # the host goes away for good or for a while
+		_ended = true
+		print(role, " ends by ", o.end, " pts ", Net.roll.sim.pts, " ph ", Net.roll.sim.ph)
+		match o.end:
+			"quit": Net.leave("bye")
+			"crash": OS.kill(OS.get_process_id())
+			_: OS.delay_msec(int(o.end))
+	if Net.roll and Net.mode + Net.code != _where:
+		_where = Net.mode + Net.code
+		print(role, " ", Net.me.name, " is ", Net.mode, " at %.1f s, pts " % t, Net.roll.sim.pts, " seats ", Net.seats)
 	if Net.roll and str(Net.away) != _away:
 		_away = str(Net.away)
 		print(role, " away ", _away, " at tick ", Net.roll.sim.tick, " pts ", Net.roll.sim.pts, " games ", Net.roll.sim.games, " pt ", Net.roll.sim.pt)
@@ -113,6 +123,8 @@ func _swaps() -> void:
 var _gap := 15.0
 var _gaps := 0
 var _away := "[]"
+var _ended := false
+var _where := ""
 var _hit0 := -1
 var _n := 0
 var _asked := false

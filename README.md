@@ -88,7 +88,8 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 | Problem | Try |
 |---|---|
 | "Could not enter the room" or "This build has no online key" | Check your internet. If that is fine you have an old zip, so ask for a new one |
-| "No room with code ..." | Check the four letters. The room closes when the host leaves |
+| "No room with code ..." | Check the four letters. A room closes when its host leaves. A running match moves to a new room, and the new code is in the corner of the screen |
+| The host leaves or crashes during a match | The match goes on: another player becomes the host by themselves, and the point is replayed with the same score. At once if the host walks off, after about 10 seconds if their computer or internet died. An old host who was only cut off comes back by themselves. After a restart they join with the new code and the same name, and get their seat back |
 | Top right says **Relay** instead of **Direct** | Your two networks refuse a direct line, so packets go through Cloudflare. It works, with more delay. Allow the game in Windows Firewall, turn off any VPN, or let someone else host |
 | Somebody cannot join, or nobody can join them | They press **Join with a code**, then **It does not work**. The host presses **Somebody can't join** in the lobby. The game tests every step, says what is wrong and copies a report: paste it in the group chat. It holds no names, addresses or keys |
 | **Connection lost** in the middle of a point | Somebody was gone for more than 2 seconds. The match waits, and the point is replayed with the same score once they are back. After 15 seconds a bot takes over, and they get their seat back when they return |

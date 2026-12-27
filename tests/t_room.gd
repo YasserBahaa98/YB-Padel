@@ -22,7 +22,7 @@ func _net(mode: String) -> Node:
 	n.mode = mode
 	n._ws = WebSocketPeer.new()
 	n._entered = true
-	n.players = {0: {"name": "Host", "char": 0, "ping": 0, "kind": "host"}} if mode == "host" else {}
+	n.players = {0: {"name": "Host", "char": 0, "ping": 0, "kind": "host", "token": "h"}} if mode == "host" else {}
 	return n
 
 func _peer(n: Node, id: int, path := "relay") -> Dictionary:
@@ -231,6 +231,69 @@ func test_the_match_waits_for_a_lost_player() -> void:
 	n._process(1.0 / 60)
 	h.ok(n.roll._bots[3] and n.away.is_empty(), "whoever leaves on purpose is not waited for")
 	n.free()
+
+## The host leaves. The first guest carries the match on, the second one and later the old host find their seats again.
+func test_another_guest_takes_over() -> void:
+	var a := _net("client")
+	_peer(a, 0)
+	a.my_id = 1
+	a.me.name = "Ann"
+	a.gen = 3
+	a._make_roll()
+	var who := func(n: String) -> Dictionary: return {"name": n, "char": 1.0, "ping": 0.0, "kind": "relay", "token": a._tag(n)}
+	a._msg(0, {"t": "room", "you": 1.0, "players": {"0": who.call("Hal"), "1": who.call("Ann"), "2": who.call("Bob"), "3": who.call("Cid")}, "seats": [0.0, -1.0, 1.0, 2.0], "queue": [3.0], "hands": [], "swaps": {},
+		"cfg": {"duel": false, "narrow": false, "games": 3.0, "sets": 1.0}, "away": [], "next": "NEXT"})
+	for k in 400:                    # until somebody has served
+		a.roll.sim.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
+	a.roll.sim.pts[0] = 2
+	a.roll.sim.pts[1] = 1
+	a._host_gone("test")
+	h.ok(a.moving and a.code == "NEXT" and a._claim and a.mode == "client", "the first in the row opens the next room")
+	a._signal({"t": "hi", "id": 0})
+	h.ok(a.mode == "host" and a.my_id == 0 and a.roll.is_host and a.seats[2] == 0 and a.roll.seat == 2, "and is the host, in the same seat: %s" % [a.seats])
+	a._process(1.0 / 60)
+	h.ok(a.away == ["Bob"] and a.roll.sim.pt < 0 and a.roll.sim.pts == [2, 1], "the match waits for the other guest, with the same score: %s %s" % [a.away, a.roll.sim.pts])
+	h.ok(a._next != "NEXT" and a._next.length() == 4, "and knows where to go next time")
+	_peer(a, 1)
+	_hi(a, 1, "Bob", 3)
+	a._process(1.0 / 60)
+	h.ok(a.seats == [-1, -1, 0, 1] and a.away.is_empty() and a.roll.sim.pt >= 0 and a.roll._bots[0] and not a.roll._bots[3], "on it goes, a bot for the old host: %s" % [a.seats])
+	_peer(a, 2)
+	_hi(a, 2, "Cid", 3)
+	h.ok(a.queue == [2], "whoever watched keeps watching: %s" % [a.queue])
+	_peer(a, 3)
+	_hi(a, 3, "Hal", 3)
+	h.ok(a.seats[0] == 3 and not a.roll._bots[0], "the old host has their seat back")
+	a._drop(1, true, true)
+	_peer(a, 4)
+	a._msg(4, {"t": "hello", "v": a.VERSION, "name": "Bob", "char": 1, "token": "new after a crash", "gen": -1})
+	h.ok(a.seats[3] == 4 and a._peers[4].relay.said("start"), "a restarted game is known by its name")
+	a.free()
+
+func test_the_next_in_the_row_waits_their_turn() -> void:
+	var c := _net("client")
+	var p := _peer(c, 0)
+	c.my_id = 2
+	c.seats = [0, 1, 2, -1]
+	c._next = "NEXT"
+	c._make_roll()
+	p.got = Link.now() - c.MOVE - 100.0
+	c._poll_peers()
+	h.ok(not c.moving, "silence alone may be our own network")
+	c._pong_at = Link.now() - 3100.0
+	c._poll_peers()
+	h.ok(c.moving and not c._claim, "the server answers, so it is the host: %d" % c._rank)
+	c._ws_closed(4004)
+	h.ok(c._retry > 0.0 and not c._claim, "not our turn yet")
+	c._move_at -= 4100.0
+	c._ws_closed(4004)
+	h.ok(c._claim, "the first one did not come")
+	c._ws_closed(4009)
+	h.ok(not c._claim and c.mode == "client", "somebody was faster: we are their guest")
+	c._move_at -= 40000.0
+	c._ws_closed(4004)
+	h.ok(c.mode == "off", "it does not go on for ever")
+	c.free()
 
 func test_a_guest_without_a_host_stands_still() -> void:
 	var c := _net("client")
