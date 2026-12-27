@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 24
+const VERSION := 25
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -198,7 +198,7 @@ func _poll_ws() -> void:
 		_ws_closed(_ws.get_close_code())
 
 func _ws_closed(c: int) -> void:
-	NetLog.add("room line: %s after %d ms, code %d %s" % ["closed" if _ws_open else ("turned away" if c >= 4000 else "NEVER OPENED, gave up"), Link.now() - _ws_born, c, _ws.get_close_reason()])
+	NetLog.add("room line: %s after %d ms, code %d %s" % ["closed" if _ws_open else ("turned away" if c >= 4000 else "NEVER OPENED, gave up"), Link.now() - _ws_born, c, _ws.get_close_reason() if _ws else ""])
 	if _ws_open:
 		_lost = Link.now()
 	_ws = null

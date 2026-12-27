@@ -106,3 +106,27 @@ func test_a_floating_ball_is_a_volley() -> void:
 		var r := S.scenario({"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, to), "pace": 10.5, "clr": 0.45, "btn": Inp.FLAT, "hold": 60})
 		print("    lands at %.1f: %s at %.2f m, feet %.2f, %.0f km/h" % [to, T.K_NAME[r.hit.kind], r.hit.p.y, r.hit.foot, r.hit.power * 3.6])
 		h.ok(r.hit.foot > 0.5, "well met")
+
+## Against a hard attack a perfect drive from the back is slower, the lob is not. Off the glass at the chest it is not either.
+func test_defending() -> void:
+	var out := func(press: float, y: float, z: float, glass: bool, btn := Inp.FLAT) -> float:
+		var m := MatchSim.new()
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.VIBORA; m.bite = 0.9; m.rally = 4
+		m.bounces = 1; m.walled = glass; m.attack = press
+		m.ball.p = Vector3(0.3, y, z); m.ball.v = Vector3(0, -1, -8 if glass else 8)
+		var q := m.pl[0]
+		q.p = Vector3(0.3, 0, z); q.charge = 1.0; q.last_q = 1.0; q.az = 0.8; q.b = btn
+		m._hit(0)
+		return m.events[-1].power * 3.6
+	var row := ""
+	for y: float in [0.2, 0.3, 0.45, 0.7, 1.0, 1.25, 1.5]:
+		row += "%.2f m: %.0f to %.0f  " % [y, out.call(0.0, y, 8.0, true), out.call(1.0, y, 8.0, true)]
+	print("    off the glass, km/h: ", row)
+	for y: float in [0.45, 0.7, 1.0]:
+		h.ok(absf(out.call(1.0, y, 8.0, true) / out.call(0.0, y, 8.0, true) - (1.0 - T.PRESSED)) < 0.01, "15% slower")
+	h.ok(absf(out.call(1.0, 1.5, 8.0, true) - out.call(0.0, 1.5, 8.0, true)) < 0.1, "up at the chest it is not")
+	h.ok(absf(out.call(1.0, 0.7, 4.0, false) - out.call(0.0, 0.7, 4.0, false)) < 0.1, "nor at the net")
+	h.ok(out.call(0.0, 0.2, 8.0, true) < 0.87 * out.call(0.0, 0.4, 8.0, true), "almost on the floor it is only scooped up")
+	for y: float in [0.2, 0.7]:
+		h.ok(absf(out.call(1.0, y, 8.0, true, Inp.LOB) - out.call(0.0, y, 8.0, true, Inp.LOB)) < 0.1, "a lob loses nothing")
+	h.ok(MatchSim.pressing(24.0, 3.0) == 1.0 and MatchSim.pressing(17.0, 3.0) == 0.0 and MatchSim.pressing(28.0, 8.0) == 0.0, "only a hard ball from the net is an attack")

@@ -21,6 +21,7 @@ var gold_side := 0                # receivers' choice on golden point, 0 deuce /
 var last_team := 0
 var last_slot := -1
 var last_kind := -1
+var attack := 0.0              # how hard an attack from the net it is, 0..1
 var bite := 0.0                # how well the ball in the air was hit, 0..1
 var bounces := 0                  # floor bounces since the last hit
 var walled := false               # touched a wall since bouncing
@@ -99,13 +100,13 @@ func ev(type: String, d := {}) -> void:
 
 # ------------------------------------------------------------------ save / load
 
-const SIZE := 48 + Pl.SIZE * 4
+const SIZE := 49 + Pl.SIZE * 4
 
 func save() -> PackedFloat64Array:
 	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
 		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
 		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel) + float(narrow), games_to, sets_to, float(replays),
-		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), bite])
+		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), bite, attack])
 	for q in pl:
 		q.save(a)
 	return a
@@ -118,9 +119,9 @@ func load(a: PackedFloat64Array) -> void:
 	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
 	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
 	traj = int(a[30]); duel = a[31] > 0.5; narrow = a[31] > 1.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
-	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5; bite = a[47]
+	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5; bite = a[47]; attack = a[48]
 	for i in 4:
-		pl[i].load(a, 48 + i * Pl.SIZE)
+		pl[i].load(a, 49 + i * Pl.SIZE)
 	_path_traj = -1
 	T.half_w = T.WIDTHS[int(narrow)]
 
@@ -872,6 +873,16 @@ static func ease_of(y: float, v: Vector3, z: float) -> float:
 		return f * (1.0 + T.WITH)
 	return f * (1.0 - T.ACROSS * smoothstep(0.35, 0.8, absf(v.x) / maxf(sp, 0.1)) * (1.0 - easy))
 
+## How hard an attack a ball is that leaves this fast, this far from the net.
+static func pressing(speed: float, near: float) -> float:
+	return smoothstep(T.PRESS[0], T.PRESS[1], speed) if near < T.SERVICE else 0.0
+
+## What is left of the pace of a drive or volley: defending against a hard attack nobody hammers it straight back, and nobody does with a ball almost on the floor.
+static func saved(hard: float, y: float, near: float, glass: bool) -> float:
+	var back := smoothstep(T.SERVICE - 2.0, T.SERVICE, near)
+	var up := smoothstep(T.PRESS_UP[0], T.PRESS_UP[1], y) if glass else 0.0
+	return (1.0 - T.PRESSED * hard * back * (1.0 - up)) * (1.0 - T.SCOOP[2] * (1.0 - smoothstep(T.SCOOP[0], T.SCOOP[1], y)))
+
 ## Ticks to a full preparation against a ball just struck at b with speed v: less in a quick exchange at the net, but not against a smash or a vibora.
 static func prep_time(kind: int, b: Vector3, v: Vector3, p: Vector3) -> int:
 	if kind in T.DANGER or kind == T.K.LOB or absf(p.x) > T.half_w:
@@ -1063,6 +1074,8 @@ func _hit(i: int) -> void:
 	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
 	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.VOLLEY, T.K.BAJADA]:
 		pace *= ease_of(ball.p.y, ball.v, z)
+		if k != T.K.SLICE:
+			pace *= saved(attack, ball.p.y, from, off_wall)
 	var top: float = d[2]
 	if lob:
 		pace = maxf(4.0, flat.length() / (lerpf(T.tune.lob_t0, T.tune.lob_t1, clean)))
@@ -1233,6 +1246,7 @@ func _hit(i: int) -> void:
 	last_slot = i
 	last_kind = k
 	bite = grade if k == T.K.KICK else c
+	attack = pressing(ball.v.length(), from) if not serving else 0.0
 	bounces = 0
 	walled = false
 	crossed = ball.p.z * z < 0.0 and not serving      # struck from outside their half: it is over there already

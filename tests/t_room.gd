@@ -11,6 +11,8 @@ class Line extends RelayLink:
 	func send(b: PackedByteArray, _reliable := false) -> void:
 		if b[0] == Wire.JSON_MSG:
 			out.append(JSON.parse_string(b.slice(1).get_string_from_utf8()))
+	func summary() -> String:
+		return "a fake"
 	func said(t: String) -> bool:
 		return out.any(func(d: Dictionary) -> bool: return d.t == t)
 

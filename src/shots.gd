@@ -1594,6 +1594,8 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		return Inp.pack(Vector2.ZERO, Vector2(-0.5, 0.55), btn if m.ph == MatchSim.Ph.SERVE and m.pt > 20 or m.ph == MatchSim.Ph.TOSS and m.pt + 1 < T.SERVE_AT else 0)
 	var mv := Vector2.ZERO
 	var hold := 3 if l.kind[0] == T.K.BLOCK else 60
+	if l.has("net") and not t.hit.is_empty() and t.phase == "live":
+		return Inp.pack(Vector2(0, -1), aim, 0)
 	if T.K.SAVE in l.kind:
 		var go: Vector3 = Vector3(6.4, 0, 0.5) if l.has("want") and st.run.size() == 1 else st.run[0]      # stay on their half: only from there is there a net drive
 		if st.run.size() == 1 and m.exited > 0:
@@ -1805,7 +1807,7 @@ func drill_quality() -> void:
 	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "THE LOB", "VOLLEY"])
 
 func drill_defend() -> void:
-	await drill(["BAJADA", "BLOCK A SMASH", "PUNISH A POOR SMASH"])
+	await drill(["BAJADA", "BLOCK A SMASH", "LOB YOUR WAY OUT", "PUNISH A POOR SMASH"])
 
 func drill_fence() -> void:
 	await drill(["READ THE FENCE"])
