@@ -11,6 +11,7 @@ func _ready() -> void:
 	get_window().size = Vector2i(1920, 1080)
 	Opt.path = "user://settings_test.cfg"
 	TimingLog.path = "user://timing_test.csv"
+	NetLog.path = "user://connection_test.log"
 	for n in a.slice(1):
 		for c in get_children():
 			c.free()
@@ -457,7 +458,7 @@ func _want(ok: bool, what: String) -> void:
 
 ## A bot decides, but only keys / buttons are pressed; the game reads them through Controls like anyone's.
 func _hands(pad: bool, secs: float) -> Dictionary:
-	var keys := {Inp.FLAT: KEY_NONE, Inp.TOP: KEY_E, Inp.SLICE: KEY_NONE, Inp.LOB: KEY_SPACE, Inp.TOUCH: KEY_Q, Inp.DASH: KEY_SHIFT}
+	var keys := {Inp.FLAT: KEY_NONE, Inp.TOP: KEY_E, Inp.SLICE: KEY_NONE, Inp.LOB: KEY_SPACE, Inp.TOUCH: KEY_CTRL, Inp.DASH: KEY_SHIFT}
 	var pads := {Inp.FLAT: JOY_BUTTON_X, Inp.TOP: JOY_BUTTON_A, Inp.SLICE: JOY_BUTTON_B, Inp.LOB: JOY_BUTTON_Y, Inp.TOUCH: JOY_BUTTON_LEFT_SHOULDER, Inp.DASH: JOY_BUTTON_RIGHT_SHOULDER}
 	var was := 0
 	var off := 0.0
@@ -490,7 +491,7 @@ func _hands(pad: bool, secs: float) -> Dictionary:
 		if mv.length() > 0.5:
 			off += got.distance_to(mv)
 			n += 1
-	for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_E, KEY_SPACE, KEY_Q, KEY_SHIFT]:
+	for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_E, KEY_SPACE, KEY_CTRL, KEY_SHIFT]:
 		_press(k, false)
 	for b: JoyButton in pads.values():
 		_pad(b, false)
@@ -1200,8 +1201,8 @@ func clip() -> void:
 			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
 			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
 			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
-			["CHIQUITA", "Q + E: a soft ball at their feet", ground, {"btn": Inp.TOP | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
-			["DROP SHOT", "Q + right mouse", ground, {"btn": Inp.SLICE | Inp.TOUCH}, K.DROP],
+			["CHIQUITA", "Ctrl + E: a soft ball at their feet", ground, {"btn": Inp.TOP | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
+			["DROP SHOT", "Ctrl + right mouse", ground, {"btn": Inp.SLICE | Inp.TOUCH}, K.DROP],
 			["BLOCK", "A quick tap", ground, {"btn": Inp.FLAT, "hold": 3}, K.BLOCK],
 			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.FLAT],
 			["BAJADA", "Attack a high ball coming off the glass", ground, {"wait": "wall", "btn": Inp.FLAT, "to": Vector3(0.6, 0, 7.6), "at": Vector3(0, 0, 7.6), "pace": 15.0, "top": 6.0, "hold": 20}, K.BAJADA],
@@ -1929,6 +1930,27 @@ func netkill() -> void:
 	await _till(func() -> bool: return m.ph != MatchSim.Ph.RALLY, 300)
 	_want(m.winner == 0, "and the point is won")
 	await snap("netkill_done")
+
+## How to play page by page, and what comes when joining fails.
+func pages() -> void:
+	_game()
+	for t: String in Menu.HOW:
+		app.menu._tab = t
+		app.menu.show_page("how")
+		await _frames(30)
+		await snap("how_" + t.to_lower())
+	app.menu._tab = "Basics"
+	Net.closed.emit("Could not enter the room. Check your internet, or ask for the latest zip.")
+	await _frames(30)
+	_want(app.menu.page == "trouble", "a failed join offers the report")
+	await snap("trouble")
+	var was := DisplayServer.clipboard_get()
+	app.menu.show_page("report")
+	await _till(func() -> bool: return FileAccess.file_exists(Menu.REPORT) and DisplayServer.clipboard_get().contains("END OF REPORT"), 1500)
+	await _frames(20)
+	await snap("report")
+	print("WALK report ", DisplayServer.clipboard_get().length(), " letters")
+	DisplayServer.clipboard_set(was)
 
 ## The controls window and the counters.
 func keys() -> void:

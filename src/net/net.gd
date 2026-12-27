@@ -7,7 +7,7 @@ signal ended                      # back to the lobby
 signal closed(reason: String)
 signal note(text: String)
 
-const VERSION := 23
+const VERSION := 24
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const DIRECT_WAIT := 7000.0       # ms before giving up on P2P
 const STALE := 2500.0
@@ -37,6 +37,9 @@ var local_input: Callable = func() -> int: return Inp.none()
 var _ws: WebSocketPeer
 var _ws_open := false
 var _ws_ping := 0.0
+var _ws_born := 0.0
+var _slow := false               # it takes long, and that is written down
+var _log_at := 0.0
 var _retry := 0.0
 var _orphan := false             # the room said the host is gone, while the direct line may still be alive
 var _entered := false            # the room has let us in at least once
@@ -80,6 +83,7 @@ func solo(duel := false, narrow := false) -> void:
 func host() -> void:
 	leave()
 	mode = "host"
+	NetLog.begin("Opening a room")
 	cfg.duel = false
 	cfg.narrow = false
 	code = ""
@@ -93,6 +97,7 @@ func join(room: String) -> void:
 	leave()
 	mode = "client"
 	code = room.strip_edges().to_upper()
+	NetLog.begin("Joining room " + code)
 	_connect()
 
 func leave(reason := "") -> void:
@@ -111,6 +116,8 @@ func leave(reason := "") -> void:
 	_orphan = false
 	_entered = false
 	var was := mode
+	if was in ["host", "client"]:
+		NetLog.add("left the room" + (": " + reason if reason != "" else ""))
 	mode = "off"
 	my_id = 0
 	roll = null
@@ -144,6 +151,9 @@ func _connect() -> void:
 	_ws.handshake_headers = hd
 	_ws_open = false
 	_t0 = Link.now()
+	_ws_born = _t0
+	_slow = false
+	NetLog.add("room line: calling the server" + (" again" if _entered else ""))
 	if not _entered:                 # getting the socket back is not the player's business
 		status = "Opening the club..." if mode == "host" else "Knocking on the door..."
 	if _ws.connect_to_url(_url + "/room/" + code) != OK:
@@ -164,9 +174,13 @@ func _poll_ws() -> void:
 		if not _ws_open:
 			_ws_open = true
 			_ws.set_no_delay(true)
+			NetLog.add("room line: open after %d ms" % (Link.now() - _ws_born))
 		if Link.now() > _ws_ping:
 			_ws_ping = Link.now() + 25000.0
 			_ws.send_text("ping")
+	elif not _slow and Link.now() - _ws_born > 5000.0:
+		_slow = true
+		NetLog.add("room line: no answer for 5 s")
 	while _ws and _ws.get_available_packet_count() > 0:
 		var b := _ws.get_packet()
 		if _ws.was_string_packet():
@@ -184,6 +198,7 @@ func _poll_ws() -> void:
 		_ws_closed(_ws.get_close_code())
 
 func _ws_closed(c: int) -> void:
+	NetLog.add("room line: %s after %d ms, code %d %s" % ["closed" if _ws_open else ("turned away" if c >= 4000 else "NEVER OPENED, gave up"), Link.now() - _ws_born, c, _ws.get_close_reason()])
 	if _ws_open:
 		_lost = Link.now()
 	_ws = null
@@ -222,6 +237,7 @@ func _signal(d: Dictionary) -> void:
 		"hi":
 			_orphan = false
 			_entered = true
+			NetLog.add("the room let us in as %s" % ("host" if mode == "host" else "guest %d" % int(d.id)))
 			if mode == "client":
 				if _any_direct():
 					return          # only the room socket was re-made
@@ -234,6 +250,7 @@ func _signal(d: Dictionary) -> void:
 		"join":
 			if mode == "host":
 				var id := int(d.id)
+				NetLog.add("guest %d came to the door" % id)
 				if _is_direct(id):       # a player on a live direct line re-made their room socket
 					_peers[id].left = false
 				else:
@@ -241,6 +258,7 @@ func _signal(d: Dictionary) -> void:
 					_add_peer(id, false)
 		"leave":
 			var id := int(d.id)
+			NetLog.add("guest %d: their room line closed" % id)
 			if _is_direct(id):           # only their room socket, or are they gone? the direct line will tell
 				_peers[id].left = true
 			else:
@@ -261,6 +279,8 @@ func _add_peer(id: int, offer: bool) -> void:
 	for l: Link in [p.rtc, p.relay]:
 		if l:
 			l.lag_ms = lag_ms; l.jitter_ms = jitter_ms; l.loss = loss
+	if p.rtc == null:
+		NetLog.add("no direct lines: " + ("switched off" if force_relay else "THE LIBRARY IS MISSING"))
 	_peers[id] = p
 
 func _close_peer(p: Dictionary) -> void:
@@ -270,6 +290,7 @@ func _close_peer(p: Dictionary) -> void:
 func _drop(id: int, tell := true) -> void:
 	if not _peers.has(id):
 		return
+	NetLog.add("lost %s, silent for %d ms. %s" % ["the host" if id == 0 else "guest %d" % id, Link.now() - _peers[id].heard, _road(_peers[id])])
 	_close_peer(_peers[id])
 	_peers.erase(id)
 	if mode == "client":
@@ -317,6 +338,8 @@ func _poll_peers() -> void:
 			for b in l.take():
 				p.heard = t
 				if mode == "host":
+					if p.path != l.kind:
+						NetLog.add("guest %d talks to us by %s. %s" % [id, l.kind, _road(p)])
 					p.path = l.kind          # answer on whatever path the client uses
 				elif p.path == "relay" and l == p.rtc and p.drops < 3:      # the direct line works after all
 					p.path = "direct"
@@ -350,7 +373,12 @@ func _poll_peers() -> void:
 		elif t - p.heard > 20000.0 or (p.left and (not p.rtc.up or t - p.heard > STALE)):
 			_drop(id)
 
+## How a peer is reached, for the connection log.
+func _road(p: Dictionary) -> String:
+	return "By %s. Direct line: %s" % [p.path, p.rtc.summary() if p.rtc else "none"]
+
 func _use(p: Dictionary, path: String) -> void:
+	NetLog.add("using %s after %d ms. %s" % [path, Link.now() - p.born, _road(p)])
 	p.path = path
 	p.heard = Link.now()
 	status = ""
@@ -385,6 +413,8 @@ func _msg(id: int, d: Dictionary) -> void:
 	if mode == "host":
 		match t:
 			"hello":
+				if not players.has(id):
+					NetLog.add("guest %d says hello, version %d" % [id, int(d.get("v", 0))])
 				if int(d.get("v", 0)) != VERSION:
 					_send_json(id, {"t": "bye", "why": "Different game versions. Everyone needs the same zip."})
 					return
@@ -659,6 +689,11 @@ func _process(delta: float) -> void:
 	if mode != "solo":
 		_poll_ws()
 		_poll_peers()
+		if Link.now() > _log_at:
+			_log_at = Link.now() + 20000.0
+			for id: int in _peers:
+				var p: Dictionary = _peers[id]
+				NetLog.add("%s: %s, ping %d ms, last heard %d ms ago%s" % ["host" if id == 0 else "guest %d" % id, p.path, int(players[id].ping) if mode == "host" and players.has(id) else int(roll.rtt if roll else lobby_ping), Link.now() - p.heard, "" if p.path == "direct" else ". " + _road(p)])
 	if mode == "off":
 		return
 	_frame += 1

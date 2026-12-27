@@ -804,7 +804,7 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 			return T.K.BAJADA
 		if q.b & Inp.TOP:
 			return T.K.RULO if machine < 0.0 and rulo_depth(ball.p, zs(tm), Vector2(q.ax, q.az)) > 0.0 else T.K.KICK
-		return T.K.SMASH
+		return T.K.KICK if machine < 0.0 and flat_x4(absf(ball.p.z), q.az * T.HALF_L) else T.K.SMASH
 	if q.b & Inp.LOB:
 		return T.K.LOB
 	if touch:
@@ -885,6 +885,10 @@ static func kick_best(dist: float, dep := 9.0) -> float:
 	if dist <= T.X4_FROM and dep <= T.X4_DEEP:
 		return T.X4_AIM
 	return remap(clampf(dist, T.KICK_AIM[0], T.KICK_AIM[2]), T.KICK_AIM[0], T.KICK_AIM[2], T.KICK_AIM[1], T.KICK_AIM[3])
+
+## Right at the net and aimed straight down, the flat button taps it out over the back just like the kick smash button.
+static func flat_x4(dist: float, dep: float) -> bool:
+	return dist <= T.X4_FROM and dep <= T.X4_DEEP
 
 ## Quality an x4 loses when it is struck this far from the net: none right at it, then a little more with every step.
 static func x4_loss(dist: float) -> float:

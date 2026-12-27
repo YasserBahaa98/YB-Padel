@@ -26,7 +26,7 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Kick smash (high balls) | E or a mouse side button | A |
 | Slice, bandeja, vibora | Right mouse | B |
 | Lob | Space | Y |
-| Touch: with kick smash or slice button | Q or Ctrl | LB or LT |
+| Touch: with kick smash or slice button | Ctrl | LB or LT |
 | Dash | Shift | RB or RT |
 | Camera: Club, TV, Balcony, Courtside, Fixed (still unless someone has to leave the cage) | C | Right stick click |
 | Emotes | 1 to 7 | D-pad (four of them) |
@@ -74,7 +74,7 @@ Nothing is random. The same preparation, feet and aim always give the same shot.
 | Vibora | The same, held longer: side spin that bites on the glass, and it stays low |
 | Smash | Flat on a high ball: the fastest shot, jumps off the glass but stays on their side |
 | Kick smash | The kick smash button on a high ball: slower, jumps much higher. Its quality is shown in percent, made of preparation, feet and aim, and the text says what cost the most. It jumps highest from one depth on their side, and only the tutorial marks it with a ring: just short of the service line when you are at the net, closer to their back glass the further back you stand. Quality: from 65% it comes back over the net, a gift just above that and only reachable right at the net near 85%. From 86% it leaves over the side (aimed wide, x3) or flies home over everybody. Into the side glass it always stays in and stays low |
-| x4 | A kick smash from as close to the net as you can get, tapped down right under you, 1 to 2.5 m behind the net. Right at the net there is no loss, further back every step costs quality, and from about 2 m even a perfect one stays in. From 86% it goes up into the sky and out over the back wall. Less, and it jumps high but stays in for them |
+| x4 | A kick smash, or a flat one aimed right under you (both buttons do it), from as close to the net as you can get, tapped down right under you, 1 to 2.5 m behind the net. Right at the net there is no loss, further back every step costs quality, and from about 2 m even a perfect one stays in. From 86% it goes up into the sky and out over the back wall. Less, and it jumps high but stays in for them |
 | Jump smash | When their kick smash is about to fly home over the net, wait right at the net, in its way. A ring closes on the ball: let go when it is shut and green. You leap up to 2 m sideways by yourself and hit it down, forehand or backhand. Perfect timing from no further than 1.2 m sends it out over their back wall (x4) at no more than 75 km/h, a little off only touches it back into their court, too far off misses. The higher the ball, the shorter the perfect moment. Nobody reaches higher than 3.6 m, so a kick smash of 86% and more is safe: a faint dashed line then shows what is under it. After a jump it takes over half a second to be ready again |
 | Door tap | The same jump with slice: a tap sideways that bounces once on their side and leaves through a side door. Aim left or right to pick the door, or leave it to the nearer one. Only an absolutely perfect one gets there, 0.05 s, anything else is a soft touch back |
 | Rulo | A kick smash aimed wide and short, so that its line meets the side fence. If it meets the side glass it is a normal kick smash. The wire takes most of the pace, so the ball never leaves the court off it, but it goes where nobody expects, the harder the wilder, and about once in twelve it just drops. Needs 75%: less ends in the net or the wire |
@@ -89,6 +89,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 | "Could not enter the room" or "This build has no online key" | Check your internet. If that is fine you have an old zip, so ask for a new one |
 | "No room with code ..." | Check the four letters. The room closes when the host leaves |
 | Top right says **Relay** instead of **Direct** | Your two networks refuse a direct line, so packets go through Cloudflare. It works, with more delay. Allow the game in Windows Firewall, turn off any VPN, or let someone else host |
+| Somebody cannot join, or nobody can join them | They press **Join with a code**, then **It does not work**. The host presses **Somebody can't join** in the lobby. The game tests every step, says what is wrong and copies a report: paste it in the group chat. It holds no names, addresses or keys |
 | It feels laggy | Use a cable or 5 GHz Wi-Fi and stop downloads. The ping is shown top right |
 | Low frame rate | Settings, then Medium or Low. On laptops make Windows use the dedicated graphics card for the game |
 | It does not start | Unzip everything first and update the graphics driver. It needs Vulkan |

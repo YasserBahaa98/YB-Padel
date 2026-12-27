@@ -552,16 +552,16 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			tgt.y = T.tune.lob_d1      # where a clean one lands
 		elif q.b & Inp.TOUCH and q.st == Pl.CHARGE:
 			tgt.y = clampf(a.y * T.HALF_L, 1.2, 2.8) if q.b & Inp.SLICE else clampf(a.y * T.HALF_L, 2.2, 4.8)
-		elif q.b == Inp.TOP and q.st == Pl.CHARGE and _smash:
+		elif q.st == Pl.CHARGE and _smash and (q.b == Inp.TOP or q.b == Inp.FLAT and absf(m.path_at(m.smash_spot(s)[0]).z) <= T.X4_FROM):
 			var c0 := m.path_at(m.smash_spot(s)[0])
 			var far := absf(c0.z)
 			controls.to_net = far <= T.X4_FROM                                     # the stick has to reach right under you for an x4
 			tgt.y = clampf(a.y * T.HALF_L, MatchSim.kick_min(far), 9.3)
-			var rd := MatchSim.rulo_depth(c0, side, a) if teach else 0.0
+			var rd := MatchSim.rulo_depth(c0, side, a) if teach and q.b == Inp.TOP else 0.0
 			if rd > 0.0:                                                           # wide enough for a rulo: the marker jumps to the fence
 				kill = true
 				tgt = Vector2(signf(a.x) * (T.half_w - T.RULO_IN), rd)
-			elif teach:                                                            # where it has to land to jump highest; green when aimed there. In a match there is no help, for the rulo neither
+			elif teach and (q.b == Inp.TOP or tgt.y <= T.X4_DEEP):                                        # where it has to land to jump highest; green when aimed there. In a match there is no help, for the rulo neither
 				var best := MatchSim.kick_best(far, tgt.y)
 				on_spot = MatchSim.aim_loss(tgt.y - best) <= 0.0
 				fx.land.visible = true

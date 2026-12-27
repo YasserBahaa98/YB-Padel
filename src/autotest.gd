@@ -18,6 +18,7 @@ func _ready() -> void:
 	for x in a.slice(2):
 		var kv := x.split("=")
 		o[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	NetLog.path = "user://connection_%s.log" % o.get("name", role)
 	Net.force_relay = o.has("relay")
 	Net.lag_ms = float(o.get("lag", "0"))
 	Net.jitter_ms = Net.lag_ms * 0.15

@@ -31,7 +31,7 @@ var _hint: Label
 var _ask: Label                  # who wants a seat
 var _net: Label
 var _keys: PanelContainer
-var _keys_l: Array[Label] = []   # the buttons
+var _keys_pad := -1               # shown for: 0 keyboard, 1 gamepad
 var _toast: Label
 var _toast_t := 0.0
 var _board: Control
@@ -94,21 +94,11 @@ func _ready() -> void:
 	_net.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_shade(_net)
 	add_child(_net)
-	_keys = UI.panel(0.72, 14)
+	_keys = UI.panel(0.90, 18)
 	_keys.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_keys.grow_horizontal = GROW_DIRECTION_BEGIN
 	_keys.mouse_filter = MOUSE_FILTER_IGNORE
 	_keys.visible = false
-	var kb := GridContainer.new()
-	kb.columns = 2
-	kb.add_theme_constant_override("h_separation", 18)
-	kb.add_theme_constant_override("v_separation", 0)
-	_keys.add_child(kb)
-	for x: Array in SHOTS:
-		var l := UI.label(x[0], 21, UI.LEMON, 600, 88)
-		kb.add_child(l)
-		_keys_l.append(l)
-		kb.add_child(UI.label(x[2], 21, MatchView.TRAIL.get(x[3], UI.DIM), 600, 88))
 	add_child(_keys)
 	_rally = UI.label("", 24, UI.CREAM, 700, 85)
 	_rally.position = Vector2(36, 164)
@@ -280,8 +270,9 @@ func _process(dt: float) -> void:
 	_net.text = "\n".join(parts)
 	_keys.visible = Opt.show_keys and r.seat >= 0 and _rep < 0.01
 	if _keys.visible:
-		for i in SHOTS.size():
-			_keys_l[i].text = SHOTS[i][int(view.controls.pad)]
+		if _keys_pad != int(view.controls.pad):
+			_keys_pad = int(view.controls.pad)
+			_fill_keys()
 		_keys.offset_right = -24
 		_keys.offset_top = 22.0 + (_net.get_minimum_size().y + 12.0 if _net.text != "" else 0.0)
 	_rally.text = "Rally %d" % m.rally if m.rally >= 6 and m.ph == MatchSim.Ph.RALLY else ""
@@ -327,13 +318,66 @@ func _hint_text(m: MatchSim, s: int) -> String:
 		return "It's outside! Run through the side door and hit it back"
 	if _hint_t > 0.0 and not Opt.show_keys and m.games[0] + m.games[1] == 0 and m.sets[0] + m.sets[1] == 0:
 		return ("X flat   B slice   A kick smash   Y lob   LB touch   RB dash   R3 camera     let go when " if pad \
-			else "WASD move   mouse aim   LMB flat   RMB slice   E kick smash   Space lob   Q touch   Shift dash   C camera     let go when ") + Opt.cue()
+			else "WASD move   mouse aim   LMB flat   RMB slice   E kick smash   Space lob   Ctrl touch   Shift dash   C camera     let go when ") + Opt.cue()
 	return ""
 
-## Keyboard, gamepad, what it does, and the trail it leaves (MatchView.TRAIL), so this window is the colour key too.
-const SHOTS := [["Left click", "X", "Flat", "plain"], ["   high ball", "   high ball", "Smash", "power"], ["Right click", "B", "Slice, drops off the glass", "soft"], ["   high ball", "   high ball", "Bandeja, drops too", "soft"],
-	["   held long", "   held long", "Vibora, skids off sideways", "power"], ["E, high ball", "A, high ball", "Kick smash", "kick"], ["   aimed wide", "   aimed wide", "Rulo, into the fence", "power"], ["Space", "Y", "Lob", "plain"], ["Q + E", "LB + A", "Chiquita, to their feet", "soft"],
-	["Q + right click", "LB + B", "Drop shot", "soft"], ["Tap at the net", "Tap at the net", "Block", "plain"], ["Shift", "RB", "Dash", ""], ["C", "R3", "Camera", ""]]
+## Keyboard, gamepad, then what it does with a low and with a high ball: [shot, its trail (MatchView.TRAIL), a variation of it, its trail].
+const SHOTS := [
+	[["Left click"], ["X"], ["Flat", "plain"], ["Smash", "power"]],
+	[["Right click"], ["B"], ["Slice", "soft"], ["Bandeja", "soft", "hold long: Vibora", "power"]],
+	[["E"], ["A"], ["Flat", "plain"], ["Kick smash", "kick", "aim wide: Rulo", "power"]],
+	[["Space"], ["Y"], ["Lob", "plain"], ["Lob", "plain"]],
+	[["Ctrl", "E"], ["LB", "A"], ["Chiquita", "soft"], ["Drop shot", "soft"]],
+	[["Ctrl", "Right click"], ["LB", "B"], ["Drop shot", "soft"], ["Drop shot", "soft"]]]
+
+func _chips(keys: Array) -> HBoxContainer:
+	var h := UI.hbox(5)
+	h.size_flags_vertical = SIZE_SHRINK_BEGIN
+	for i in keys.size():
+		if i > 0:
+			h.add_child(UI.label("+", 18, UI.DIM, 600, 90))
+		var c := PanelContainer.new()
+		var b := UI.box(Color(UI.CREAM, 0.94), 0.0, 6, 3)
+		b.content_margin_top = 1.0
+		b.content_margin_bottom = 1.0
+		c.add_theme_stylebox_override("panel", b)
+		c.add_child(UI.label(keys[i], 18, UI.INK, 700, 90))
+		h.add_child(c)
+	return h
+
+func _shot(s: Array) -> VBoxContainer:
+	var v := UI.vbox(-2)
+	for i in range(0, s.size(), 2):
+		var h := UI.hbox(8)
+		v.add_child(h)
+		var dot := UI.label("●", 13, MatchView.TRAIL[s[i + 1]], 600, 100)
+		dot.size_flags_vertical = SIZE_SHRINK_CENTER
+		h.add_child(dot)
+		h.add_child(UI.label(s[i], 21 if i == 0 else 17, UI.CREAM if i == 0 else Color(UI.CREAM, 0.72), 600 if i == 0 else 500, 92))
+	return v
+
+func _fill_keys() -> void:
+	for c in _keys.get_children():
+		c.free()
+	var v := UI.vbox(12)
+	_keys.add_child(v)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 22)
+	g.add_theme_constant_override("v_separation", 9)
+	v.add_child(g)
+	for t in ["", "LOW BALL", "HIGH BALL"]:
+		g.add_child(UI.label(t, 16, UI.DIM, 700, 95))
+	for x: Array in SHOTS:
+		g.add_child(_chips(x[_keys_pad]))
+		g.add_child(_shot(x[2]))
+		g.add_child(_shot(x[3]))
+	v.add_child(HSeparator.new())
+	var foot := UI.hbox(9)
+	v.add_child(foot)
+	for x: Array in [[["Tap", "Tap"], "Block"], [["Shift", "RB"], "Dash"], [["C", "R3"], "Camera"]]:
+		foot.add_child(_chips([x[0][_keys_pad]]))
+		foot.add_child(UI.label(x[1] + "   ", 19, UI.CREAM, 600, 92))
 
 const PT := ["0", "15", "30", "40"]
 

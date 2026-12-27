@@ -130,7 +130,8 @@ func _ended() -> void:
 	_cam.make_current()
 	Sfx.scene(true)
 	arena.set_time("night" if Opt.time == 2 else "sunset")
-	menu.show_page("lobby" if Net.mode in ["host", "client"] else "main")
+	if menu.page != "trouble":       # that one says why it closed
+		menu.show_page("lobby" if Net.mode in ["host", "client"] else "main")
 
 ## On alt-tab the engine lets go of the keys but not of the mouse buttons: a held shot would stay charged until the next click.
 func _notification(what: int) -> void:

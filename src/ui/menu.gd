@@ -8,25 +8,39 @@ signal tutorial(lesson: int)      # -1: all of them in order
 var teaching := false             # a tutorial is running behind the menu
 var lesson := -1                  # the one being practised, for "keep going" and "next"
 
-const HOW := [
-	["Swing", "Hold a shot button to prepare, let go to swing. When the ball turns white in a disc of green light, let go. Any moment while it is lit gives the same shot. Press once: mashing spoils it."],
-	["Prepare", "How long you hold before you hit is what makes a shot good: harder and where you aim it. The arc beside you fills, all green is your best. It counts from the moment they hit the ball. In a quick exchange at the net it fills faster. Dashing while you hold empties a fifth of it."],
-	["Feet", "Stand one step beside the ball: from a bad spot the ball never lights up and the shot is softer. It takes time to get going and to turn, so move early, and hold only when you are there."],
-	["Serve", "Hold and a line climbs the arc beside you: let go in the green. Early is weak and short, late is long or a fault. Flat is fast, E or A bends away sideways, slice is slow, dips, lands short and barely hops: run in early."],
-	["Glass", "Let it bounce, let it come off the glass, then play it. High off the glass and well prepared it is a bajada. A slow ball at head height can be hit hard, one at your feet cannot."],
-	["Attack", "Anything high is an overhead: stand on the footprints, green means you are right (they also show where to save a ball that leaves the court). Flat is the hardest and jumps off the glass. E or A is the kick smash: done well it comes back to you or jumps out over the side (x3). Right at the net, tap it down under you and it flies out over the back (x4). Wide and short is a rulo into the fence. Slice is a bandeja or, held longer, a vibora. When their kick smash flies home over the net, wait for it right there and let go as the ring closes on the ball: perfect hammers it out over the back, or with slice taps it out through a side door."],
-	["Hold the line", "A tap blocks any normal ball. Only a well hit smash or vibora wants the exact moment: a ring closes on the ball, tap when it is shut. At the net hardly anybody stops a great smash, behind the service line it gets easier. Only a really poor smash, slow and high, can be volleyed back."],
-	["Defend", "Lob to win the net back: a well prepared one catches them flat-footed and dives in deep behind them, a hasty one hangs there to be smashed. Touch + kick is a chiquita: hit well, they have to lift it, touch + slice is a drop shot."],
-	["Exit save", "When their smash leaves the cage, run out of the side door and play it back before it bounces twice. On their half any button plays it where you aim."],
-	["Golden point", "At 40-40 the next point takes the game. Receivers may switch the side with the lob button."],
-]
-const TRAILS := [["Blue", "soft", "Slow: slice, bandeja, drop shot, chiquita"], ["White", "plain", "Normal: flat, volley, block, serve, lob"], ["Red", "power", "Power: smash, jump smash, vibora, rulo"], ["Green", "kick", "Kick smash: jumps high"]]
-const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Q or Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
+## The pages of "How to play": short enough to read at a glance, the tutorial has the rest.
+const HOW := {
+	"Basics": [
+		["Swing", "Hold a shot button, let go when the ball turns white in green light. Press once: mashing spoils it."],
+		["Prepare", "Hold early. The arc beside you fills, all green is your best shot. Dashing while you hold empties a fifth of it."],
+		["Feet", "Stand one step beside the ball. A small step off costs a fifth of the shot. Get there first, then hold."],
+		["Serve", "Let go when the line is in the green. Flat is fast, E or A bends away, slice is slow and barely hops."],
+	],
+	"Attack": [
+		["High balls", "Stand on the footprints until they are green. Flat is hardest, slice keeps you at the net."],
+		["Kick smash", "E or A. Done well it comes back to your side, or leaves over the side (x3). Wide and short is a rulo into the fence."],
+		["x4", "Right at the net, tap a high ball down under you with flat, E or A: out over the back."],
+		["Jump", "Their kick smash flies home over the net? Wait there, let go as the ring closes. Flat hammers it, slice taps it out of the side door."],
+	],
+	"Defend": [
+		["Glass", "Let it bounce, let it come off the glass, then play it."],
+		["Smashes", "At the net tap exactly when the ring closes, or let it go by and play it off the glass. Only a poor one can be hit back hard."],
+		["Lob", "Wins the net back. Well prepared it dives in deep, a hasty one floats up high to be smashed."],
+		["Touch", "Ctrl or LB with the kick smash button is a chiquita to their feet, with slice a drop shot."],
+		["Exit save", "The ball left the cage? Run out of the side door and play it before it bounces twice."],
+		["Golden point", "At 40-40 the next point takes the game."],
+	],
+	"Controls": [],
+}
+var _tab := "Basics"
+const TRAILS := [["Blue", "soft", "Blue: slow"], ["White", "plain", "White: normal"], ["Red", "power", "Red: power"], ["Green", "kick", "Green: kick smash"]]
+const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
 
 var page := ""
 var _root: Control
 var _prev := ""
 var _note: Label
+const REPORT := "user://YB Padel connection report.txt"
 var _note_t := 0.0
 var results := {}                # filled when a match ends
 
@@ -48,7 +62,8 @@ func _ready() -> void:
 			show_page("pause"))
 	Net.closed.connect(func(why: String) -> void:
 		note(why)
-		show_page("main"))
+		_why = why
+		show_page("main" if why in ["The host left.", "That room is full."] else "trouble"))
 	Net.note.connect(note)
 
 func note(s: String) -> void:
@@ -96,7 +111,7 @@ func _tag(c: Control) -> String:
 
 func show_page(p: String) -> void:
 	var had := page
-	if p in ["settings", "how", "lessons"] and had not in ["settings", "how", "lessons"]:
+	if p in ["settings", "how", "lessons", "report"] and had not in ["settings", "how", "lessons", "report"]:
 		_prev = had
 	page = p
 	_live.clear()
@@ -126,7 +141,8 @@ func back() -> void:
 		"lessons" when _prev == "":      # out of a picked lesson
 			Net.leave()
 			show_page("main")
-		"settings", "how", "lessons": show_page(_prev if _prev != "" else "main")
+		"trouble": show_page("main")
+		"settings", "how", "lessons", "report": show_page(_prev if _prev != "" else "main")
 		"join", "wait":
 			Net.leave()
 			show_page("main")
@@ -292,6 +308,7 @@ func _join() -> void:
 	e.text_submitted.connect(func(_s: String) -> void: go.call())
 	v.add_child(e)
 	v.add_child(UI.btn("Walk in", go, UI.MINT))
+	v.add_child(UI.btn("It does not work", show_page.bind("report"), UI.LEMON))
 	v.add_child(UI.btn("Back", back, UI.CORAL))
 	_focus(e)
 
@@ -304,6 +321,61 @@ func _wait() -> void:
 	var b := UI.btn("Cancel", back, UI.CORAL)
 	v.add_child(b)
 	_focus(b)
+
+var _why := ""
+
+func _trouble() -> void:
+	_shade()
+	var v := _column(720)
+	_title(v, "THAT DIDN'T WORK")
+	_text(v, _why, UI.CREAM)
+	_gap(v)
+	var b := UI.btn("Find out why", show_page.bind("report"), UI.MINT)
+	v.add_child(b)
+	v.add_child(UI.btn("Back", back, UI.CORAL))
+	_focus(b)
+
+func _text(v: VBoxContainer, s: String, c: Color) -> Label:
+	var l := UI.label(s, 28, c, 500, 90)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 700
+	v.add_child(l)
+	return l
+
+## Tests the connection, and puts everything on the clipboard to paste into the chat.
+func _report() -> void:
+	_shade()
+	var v := _column(720)
+	_title(v, "CONNECTION REPORT")
+	var said := _text(v, "Trying every step, up to ten seconds...", UI.CREAM)
+	var how := _text(v, "", UI.LEMON)
+	_gap(v)
+	var root := _root
+	var full := [""]
+	var copy := UI.btn("Copy it again", func() -> void:
+		DisplayServer.clipboard_set(full[0])
+		note("Copied. Paste it in the group chat."), UI.MINT)
+	var file := UI.btn("Show it as a file", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(REPORT)), UI.LEMON)
+	for b: Button in [copy, file]:
+		b.disabled = true
+		v.add_child(b)
+	var out := UI.btn("Back", back, UI.CORAL)
+	v.add_child(out)
+	_focus(out)
+	var check := NetCheck.new()
+	root.add_child(check)
+	var got: Array = await check.run()
+	full[0] = got[1]
+	var f := FileAccess.open(REPORT, FileAccess.WRITE)
+	if f:
+		f.store_string(got[1])
+		f.close()
+	DisplayServer.clipboard_set(got[1])
+	said.text = got[0]
+	how.text = "The report is copied. Paste it in the group chat with Ctrl + V. There is no name, address or password in it."
+	copy.disabled = false
+	file.disabled = f == null
+	_focus(copy)
 
 # ------------------------------------------------------------------ lobby
 
@@ -351,8 +423,10 @@ func _lobby() -> void:
 	var copy := UI.btn("Copy code", func() -> void:
 		DisplayServer.clipboard_set(Net.code)
 		note("Copied. Send it to the group chat."), UI.LEMON, 24)
-	copy.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_child(copy)
+	var code_row := UI.hbox(12)
+	v.add_child(code_row)
+	code_row.add_child(copy)
+	code_row.add_child(UI.btn("Somebody can't join", show_page.bind("report"), UI.LEMON, 24))
 	var teams := UI.hbox(16)
 	v.add_child(teams)
 	for t in 2:
@@ -585,46 +659,59 @@ func _how() -> void:
 	p.grow_horizontal = GROW_DIRECTION_BOTH
 	p.grow_vertical = GROW_DIRECTION_BOTH
 	_root.add_child(p)
-	var v := UI.vbox(14)
+	var v := UI.vbox(18)
+	v.custom_minimum_size = Vector2(980, 660)      # the same for every page, so nothing jumps
 	p.add_child(v)
-	_title(v, "HOW TO PLAY", 58)
-	var h := UI.hbox(56)
-	v.add_child(h)
-	var l := UI.vbox(9)
-	l.custom_minimum_size.x = 860
-	h.add_child(l)
-	for e: Array in HOW:
-		l.add_child(UI.label(e[0], 25, UI.LEMON, 700, 85))
-		var t := UI.label(e[1], 22, UI.CREAM, 450, 95)
+	_title(v, "HOW TO PLAY", 50)
+	var tabs := UI.hbox(12)
+	v.add_child(tabs)
+	var on: Button
+	for t: String in HOW:
+		var tb := UI.btn(t, func() -> void:
+			_tab = t
+			show_page("how"), UI.MINT if t == _tab else UI.LEMON, 28)
+		if t == _tab:
+			tb.add_theme_color_override("font_color", UI.MINT)
+			on = tb
+		tabs.add_child(tb)
+	var body := UI.vbox(12)
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(body)
+	if _tab == "Controls":
+		_how_keys(body)
+	for e: Array in HOW[_tab]:
+		var row := UI.hbox(24)
+		body.add_child(row)
+		var n := UI.label(e[0], 26, UI.LEMON, 700, 85)
+		n.custom_minimum_size.x = 170
+		n.size_flags_vertical = SIZE_SHRINK_BEGIN
+		row.add_child(n)
+		var t := UI.label(e[1], 25, UI.CREAM, 450, 95)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_child(t)
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 26)
-	g.add_theme_constant_override("v_separation", 13)
-	var r_ := UI.vbox(26)
-	h.add_child(r_)
-	r_.add_child(g)
-	var c := GridContainer.new()
-	c.columns = 2
-	c.add_theme_constant_override("h_separation", 26)
-	c.add_theme_constant_override("v_separation", 11)
-	c.add_child(UI.label("Ball trail", 25, UI.LEMON, 700, 85))
-	c.add_child(Control.new())
-	for x: Array in TRAILS:
-		c.add_child(UI.label(x[0], 22, MatchView.TRAIL[x[1]], 700, 90))
-		c.add_child(UI.label(x[2], 22, UI.CREAM, 450, 95))
-	r_.add_child(c)
-	for s: String in ["", "Keyboard + mouse", "Gamepad"]:
-		g.add_child(UI.label(s, 22, UI.MINT, 700, 85))
-	for r: Array in KEYS:
-		g.add_child(UI.label(r[0], 22, UI.DIM, 500, 90))
-		g.add_child(UI.label(r[1], 22, UI.CREAM, 600, 90))
-		g.add_child(UI.label(r[2], 22, UI.CREAM, 600, 90))
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(t)
 	var b := UI.btn("Got it", back, UI.MINT)
 	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(b)
-	_focus(b)
+	_focus(on)
+
+func _how_keys(v: VBoxContainer) -> void:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 40)
+	g.add_theme_constant_override("v_separation", 3)
+	v.add_child(g)
+	for s: String in ["", "Keyboard + mouse", "Gamepad"]:
+		g.add_child(UI.label(s, 21, UI.MINT, 700, 85))
+	for r: Array in KEYS:
+		g.add_child(UI.label(r[0], 21, UI.DIM, 500, 90))
+		g.add_child(UI.label(r[1], 21, UI.CREAM, 600, 90))
+		g.add_child(UI.label(r[2], 21, UI.CREAM, 600, 90))
+	var c := UI.hbox(26)
+	v.add_child(c)
+	c.add_child(UI.label("Ball trail", 21, UI.LEMON, 700, 85))
+	for x: Array in TRAILS:
+		c.add_child(UI.label(x[2], 21, MatchView.TRAIL[x[1]], 700, 90))
 
 # ------------------------------------------------------------------ results card, shown over the end of a match
 

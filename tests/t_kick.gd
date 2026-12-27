@@ -255,6 +255,16 @@ func test_x4_is_tapped_down_at_the_net() -> void:
 				h.ok(z > T.X4_FROM or d > T.X4_DEEP or b.v.length() <= T.X4_TOP + 0.01, "slow enough to be seen: %.1f" % b.v.length())
 	h.ok(strike(Vector3(0.3, 2.7, 1.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
 
+func test_x4_with_the_flat_button_too() -> void:
+	for z in [0.8, 1.6, 2.6, 4.0]:
+		for d in [1.6, 2.4, 3.2, 6.0]:
+			var out := []
+			for btn in [Inp.FLAT, Inp.TOP]:
+				var m := strike(Vector3(0.3, 2.7, z), btn, 1.0, 0, Vector2(0.0, d / 10.0))
+				out.append([m.last_kind == T.K.KICK, Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) == Shots.OUT and Shots.over_back])
+			var x4: bool = z <= T.X4_FROM and d <= T.X4_DEEP
+			h.ok(out[0][0] == x4 and (not x4 or out[0] == out[1]), "from %.1f aimed %.1f: %s" % [z, d, out])
+
 ## An x4 is at its best right at the net and gets worse with every step away from it.
 func test_x4_wants_the_net() -> void:
 	var g := []
