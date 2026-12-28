@@ -1586,7 +1586,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		elif d.length() > 2.0 and q.dash_cd == 0:
 			btn |= Inp.DASH
 	if m.last_kind == T.K.SERVE and l.has("feed") and t.hit.is_empty() and t.phase == "live" and m.pt > 12:      # a slice: in, and with a dash
-		var c := m.path_at(maxi(1, 52 - m.pt))
+		var c := m.path_at(maxi(1, 80 - m.pt))
 		var d := Vector3(c.x - T.LAT, 0, c.z + T.FWD) - q.p
 		mv = Vector2(d.x, d.z) * 4.0 if d.length() > 0.1 else Vector2.ZERO
 		if d.length() > 2.0 and q.dash_cd == 0:
@@ -1755,14 +1755,14 @@ func drill_x4() -> void:
 	app.menu.tutorial.emit(i)
 	await _frames(5)
 	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
-	var o := {"aim": Vector2(0, 0.16), "hold": 46}
+	var o := {"aim": Vector2(0, 0.16), "hold": 56}
 	Net.local_input = func() -> int:
 		if t.phase == "home":
 			return t._input_now()
 		var p := _pupil(t, t.m, {"run": []})
 		var best := t.m.best_contact(0, 90)
 		return Inp.pack(Vector2.ZERO, o.aim, Inp.btn(p) if best <= T.LEAD + o.hold else 0)
-	for c: Array in [[Vector2(0, 0.6), 46, "deep"], [Vector2(0, 0.44), 46, "deep"], [Vector2(0, 0.16), 10, "prepared"], [Vector2(0, 0.16), 46, ""], [Vector2(0.1, 0.24), 46, ""]]:
+	for c: Array in [[Vector2(0, 0.6), 56, "deep"], [Vector2(0, 0.44), 56, "deep"], [Vector2(0, 0.16), 10, "prepared"], [Vector2(0, 0.16), 56, ""], [Vector2(0.1, 0.24), 56, ""]]:
 		o.aim = c[0]
 		o.hold = c[1]
 		var had := t.n

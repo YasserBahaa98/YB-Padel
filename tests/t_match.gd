@@ -96,3 +96,21 @@ func levels(lv: Array) -> void:
 		if log.get("why%d" % k, 0): ends += "%s %d  " % [MatchSim.WHY_TXT[k], log["why%d" % k]]
 	print("    %s v %s: %d of 4 matches, winners %s, avg rally %.1f, longest %d | %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]], won, pts, float(log.shots) / log.points, log.max, ends])
 	h.ok(lv[0] == lv[1] or won >= 3, "%s beats %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]]])
+
+## A pair never fights over a ball: exactly one of them has it, and each stays on the side they began the point on.
+func test_bots_keep_to_their_side() -> void:
+	var m := MatchSim.new(false, 3, 1)
+	m.replays = false
+	var wrong := 0
+	var n := 0
+	var both := 0
+	for t in 9000:
+		if m.ph == MatchSim.Ph.RALLY and m.rally > 2:
+			for i in 4:
+				n += 1
+				wrong += int(m.pl[i].p.x * signf(m.spot(i).x) < -0.8)
+			var tm := 1 - m.last_team
+			both += int(Bot._mine(m, tm * 2) == Bot._mine(m, tm * 2 + 1))
+		play(m, 1, [0.87, 0.87, 0.87, 0.87])
+	h.ok(both == 0 and n > 1000, "one of the two, always")
+	h.ok(float(wrong) / n < 0.05, "on the wrong side %.1f%% of the time" % (100.0 * wrong / n))

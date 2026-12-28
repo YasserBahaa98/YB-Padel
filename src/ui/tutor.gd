@@ -61,9 +61,9 @@ const LESSONS := [
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "want": ["net", "over"], "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat}: the ball drops and a white line climbs the arc beside you. Let go while it is in the green. Early is weak and short, late is long, and soon a fault. It must land in the box diagonally across. {flat} is the flat one, the fastest.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.FLAT, "key": "flat", "good": true, "n": 2},
 	{"t": "SPIN SERVE", "s": "Same arc, but hold {top}: it bends away sideways like a vibora and jumps off their side glass. Aim wide to pull them off the court.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.TOP, "key": "top", "good": true, "n": 1},
-	{"t": "SLICE SERVE", "s": "Now hold {slice}: it dips, lands short and dies there. Aim it left or right only. It is slow, but hit in the green it barely hops, so they have to start at once. Off the green it hops up nicely for them.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.SLICE, "key": "slice", "good": true, "n": 1},
-	{"t": "RETURN A SLICE SERVE", "s": "The coach serves you one of those. It is slow, but it lands short and barely hops: run in as soon as you see it dip, and tap {dash} if you are late. Then any shot will do.",
-		"feed": {"at": Vector3(2.9, 0, 8.2), "from": Vector3(-1.95, 0.74, -7.05), "to": Vector3(2.7, 0, 3.0), "pace": 13.65, "clr": 0.12, "top": 30.0, "kick": T.SLICE_BOUNCE - 1.0, "k": T.K.SERVE}, "mirror": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.CHIQUITA, T.K.DROP], "key": "flat", "n": 2},
+	{"t": "SLICE SERVE", "s": "Now hold {slice}: it dips, lands short and dies there. Aim it left or right only. It is very slow, so they have time to get there, but hit in the green it barely hops and nobody can attack it. Off the green it hops up nicely for them.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.SLICE, "key": "slice", "good": true, "n": 1},
+	{"t": "RETURN A SLICE SERVE", "s": "The coach serves you one of those. It is slow, but it lands short and barely hops: run in as soon as you see it, and you have time to be there and get ready. Then any shot will do.",
+		"feed": {"at": Vector3(2.9, 0, 8.2), "from": Vector3(-1.95, 0.74, -7.05), "to": Vector3(2.7, 0, 3.0), "pace": 9.55, "clr": 0.12, "top": 6.0, "kick": T.SLICE_BOUNCE - 1.0, "k": T.K.SERVE}, "mirror": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.CHIQUITA, T.K.DROP], "key": "flat", "n": 2},
 ]
 
 const TOSS := 66                 # ticks the coach's ball is up in the air before it is hit: time to get ready
@@ -506,6 +506,8 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if l.get("good", false) and e.err + T.LEAD < T.LEAD_MIN:
 		return "Too late, it was past you. Let go while it is lit."
 	if l.get("perfect", false) and not e.perfect and e.foot > T.FOOT_OK:
+		if e.load > 0.97:
+			return "Good, but not perfect: fully prepared, but a step off the spot."
 		return "Good, but not perfect: only %d%% prepared. Hold earlier." % roundi(e.load * 100.0)
 	if (l.has("foot") or l.get("good", false)) and e.foot <= T.FOOT_OK:
 		return "From the wrong spot. Stand one step beside the ball before you swing."

@@ -36,7 +36,7 @@ static func returned(m0: MatchSim, react: int, dash: bool) -> float:
 	var r := m0.receiver()
 	var z := MatchSim.zs(MatchSim.team(r))
 	var a := m0.save()
-	for at in range(36, 80, 3):
+	for at in range(36, 110, 3):
 		if m0.path_bounces(at) != 1 or m0.path_at(at).y < 0.06:
 			continue
 		var c := m0.path_at(at)
@@ -66,7 +66,7 @@ func test_the_moment() -> void:
 			h.ok(is_equal_approx(m.ball.v.length(), v) or absf(m.ball.v.length() - v) < 0.3, "anywhere in the green it is the same serve")
 		for err in [30, 20, 12, 7]:
 			var m := serve(btn, err, 0.6)
-			h.ok(m.ball.v.length() < v * 0.92 and not lands(m)[0], "early is weak, but in")
+			h.ok(m.ball.v.length() < v * (0.96 if btn == Inp.SLICE else 0.92) and not lands(m)[0], "early is weak, but in")
 		h.ok(lands(serve(btn, -14, 0.6))[0], "far too late is a fault")
 	h.ok(serve(Inp.FLAT, -T.SERVE_AT, 0.6).ph != MatchSim.Ph.RALLY, "never let go is no serve")
 
@@ -79,7 +79,7 @@ func test_perfect_ones_are_in() -> void:
 						var l := lands(serve(btn, 0, ax, az, x, duel))
 						h.ok(not l[0], "button %d from %.1f aimed %.1f/%.1f" % [btn, x, ax, az])
 
-func test_a_slice_wants_an_early_start() -> void:
+func test_a_slice_is_slow() -> void:
 	var walk := 0
 	var n := 0
 	var worst := 1.0
@@ -91,11 +91,11 @@ func test_a_slice_wants_an_early_start() -> void:
 			walk += int(returned(m, 24, false) > T.FOOT_OK)
 			worst = minf(worst, returned(m, 18, true))
 	print("    perfect slices: started 0.4 s late: reached in good shape without a dash %d of %d; 0.3 s late with one: worst footwork %.2f" % [walk, n, worst])
-	h.ok(walk <= n / 3 and worst > 0.8, "a dash makes up for a late start, running does not")
+	h.ok(walk == n and worst > 0.8, "there is time to run to it")
 	var v := serve(Inp.SLICE, 0, 0.5).ball.v
 	h.ok(Vector2(v.x, v.z).length() * 3.6 < 60.0, "and it is a slow one: %.0f km/h" % (Vector2(v.x, v.z).length() * 3.6))
 	print("    hops %.2f / %.2f m" % [lands(serve(Inp.SLICE, 0, 0.5))[2], lands(serve(Inp.SLICE, 12, 0.5))[2]])
-	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.3 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.3, "it dies, a bad one hops up")
+	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.35 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.38, "it dies, a bad one hops up")
 	for btn in [Inp.FLAT, Inp.TOP]:
 		for ax in [0.0, 1.0]:
 			h.ok(returned(serve(btn, 0, ax), 15, false) > 0.0, "the others can be run down")

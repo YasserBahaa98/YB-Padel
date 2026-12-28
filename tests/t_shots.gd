@@ -100,7 +100,7 @@ func test_overheads() -> void:
 	_is({"btn": Inp.SLICE, "hold": 40}, OVERH, T.K.VIBORA)
 	_is({"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, OVERH, T.K.SMASH)
 
-const X4 := {"btn": Inp.TOP, "aim": Vector2(0, 0.16), "to": Vector3(0.35, 0, 3.6), "at": Vector3(0, 0, 2.3), "pace": 6.0, "clr": 3.0, "hold": 52}
+const X4 := {"btn": Inp.TOP, "aim": Vector2(0, 0.16), "to": Vector3(0.35, 0, 3.6), "at": Vector3(0, 0, 2.3), "pace": 6.0, "clr": 3.0, "hold": 58}
 
 func test_x4_over_the_back() -> void:
 	var r := _is(X4, OVERH, T.K.KICK)

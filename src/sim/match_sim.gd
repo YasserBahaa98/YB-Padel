@@ -1062,7 +1062,7 @@ func _hit(i: int) -> void:
 		else:
 			dep = lerpf(dep, float(d[5]), 1.0 - c) if q.err > 0 else dep + late_by * T.SERVE_LATE
 		if kind.size() > 0:
-			d = [d[0], kind[0], kind[1], kind[2], kind[3], d[5], d[6], 0.0, d[8]]
+			d = [minf(d[0], kind[0]), kind[0], kind[1], kind[2], kind[3], d[5], d[6], 0.0, d[8]]
 	var tgt := Vector3(tx, T.R, -z * dep)
 	var flat := tgt - ball.p
 	flat.y = 0

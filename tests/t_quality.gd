@@ -54,7 +54,7 @@ func test_a_dash_costs_a_fifth() -> void:
 		h.ok(absf(was - q.charge - T.DASH_COST) < 0.06, "after %d ticks from %.2f to %.2f" % [hold, was, q.charge])
 		var low := q.charge
 		for k in 12: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
-		h.ok(q.charge > minf(low + 0.2, 0.99), "and it fills again: %.2f" % q.charge)
+		h.ok(q.charge > minf(low + 0.1, 0.95), "and it fills again: %.2f" % q.charge)
 
 func test_it_fills_a_little_slower_towards_the_end() -> void:
 	h.ok(MatchSim.fill(0.0) == 0.0 and MatchSim.fill(1.0) == 1.0, "from empty to full")

@@ -22,7 +22,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var aim := Vector2(r * 1.7 - 0.85, 0.35 + 0.6 * r2)
 	var smart := _h(m.traj * 5 + i, m.rally + 53) < clampf((skill - 0.5) * 2.1, 0.0, 1.0)      # does it think about this ball, or just hit it?
 	var able := clampf((skill - SKILL[0]) / (SKILL[2] - SKILL[0]), 0.0, 1.0)      # 0 on Normal, about a half on Hard, 1 on Insane
-	var home := Vector3((2.4 if i & 1 == 0 else -2.4) * z, 0, z * 7.0)
+	var home := Vector3(2.4 * signf(m.spot(i).x), 0, z * 7.0)      # they stay on the side they began the point on
 	if m.duel:
 		home.x = 0.0
 	if m.last_team == tm and m.ph == MatchSim.Ph.RALLY:
@@ -31,6 +31,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			home.x += clampf(m.path_at(40).x * 0.3, -1.2, 1.2)      # the pair slides with the ball
 		if smart and _foes(m, tm, 4.6) > 0 and q.p.z * z > 6.0 and m.last_kind != T.K.LOB:
 			home.z = z * 7.6                    # they hold the net: no running into their volley
+		if _h(m.traj + 21, i + 11) < lerpf(0.7, 1.0, able) and _smash_coming(m, tm):
+			home.z = z * 8.4                    # a smash is better met off the glass than at the net
 	if m.ph == MatchSim.Ph.SERVE or m.ph == MatchSim.Ph.TOSS:
 		if i != m.server():
 			return Inp.pack(Vector2.ZERO, aim, 0)
@@ -65,6 +67,9 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 				b |= Inp.DASH
 			return Inp.pack(_to(q.p, to), aim, b)
 
+	if q.st == Pl.IDLE and not m.must_bounce and not _mine(m, i):      # the partner has it, now or off the glass
+		return Inp.pack(_to(q.p, home), aim, 0)
+
 	# find the first ball we can reach
 	var pick := -1
 	var stand := home
@@ -98,9 +103,12 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if dist < T.SPEED * 0.92 * k * T.DT - 0.2 + (0.9 if q.dash_cd == 0 else 0.0):
 			# the clever ones wait for the comfortable ball, off the glass if need be; at the net it is taken early
 			var cost := absf(b.y - (T.Y_OVER if over else 1.0)) + (k * 0.03 if up else (0.8 if bn == 0 and not over else 0.0) + k * 0.004)
-			# a hard smash at the net is a coin toss: let it go by and take it off the floor or the glass, if there is any way to
-			var risky := bn == 0 and MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) <= RISKY
-			if risky and _h(m.traj + 13, i + 83) < lerpf(0.8, 1.0, able):
+			# a hard smash at the net mostly ends in the net: let it go by and take it off the floor or the glass
+			var ok := MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) if bn == 0 else T.FREE
+			var risky := ok <= RISKY
+			if risky and ok <= lerpf(RISKY, 1.0, able) and _h(m.traj + 13, i + 83) < 0.95:
+				continue
+			if risky:
 				cost += 20.0
 			if cost < ease:
 				ease = cost
@@ -119,12 +127,6 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if s.z * z <= 9.5 and MatchSim.in_reach(s, b):
 			pick = q.meet - m.tick
 			stand = s
-	var mate := m.pl[i ^ 1]
-	if mate.on and q.st == Pl.IDLE and not m.must_bounce:                 # leave it to whoever is closer
-		var dm := (m.path_at(pick) - mate.p).length()
-		var dq := (m.path_at(pick) - q.p).length()
-		if dm < dq - 0.05 or (absf(dm - dq) <= 0.05 and i & 1):
-			return Inp.pack(_to(q.p, home), aim, 0)
 	var go := stand
 	if absf(stand.x) > w and absf(q.p.x) < w + 0.3 and absf(q.p.z) > T.DOOR - 0.3:
 		go = Vector3(signf(stand.x) * (w - 0.5), 0, z)
@@ -169,6 +171,44 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if q.dash_cd == 0 and q.st == Pl.IDLE and (go - q.p).length() > 2.5:
 		btn |= Inp.DASH
 	return Inp.pack(_to(q.p, go), aim, btn)
+
+## Whose ball is it? Both of a pair get the same answer, so that one of them goes and the other one stays away.
+static func _mine(m: MatchSim, i: int) -> bool:
+	if not m.pl[i ^ 1].on:
+		return true
+	var a := _claim(m, i)
+	var b := _claim(m, i ^ 1)
+	return a < b or a == b and i & 1 == 0
+
+## How far this player is from the ball where it comes closest, off the glass too: someone waiting for it there has it.
+## A ball on the partner's side is the partner's, unless they are far from it.
+static func _claim(m: MatchSim, j: int) -> float:
+	var q := m.pl[j]
+	var z := MatchSim.zs(MatchSim.team(j))
+	var side := signf(m.spot(j).x)
+	var best := 99.0
+	for k in range(4, 150, 3):
+		var bn := m.path_bounces(k)
+		if bn > 1:
+			break
+		var b := m.path_at(k)
+		if b.z * z < 0.5 or b.y > 2.9 or b.y < 0.25:
+			continue
+		if bn == 0 and m.last_kind in T.DANGER and MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) <= RISKY:
+			continue
+		var d := Vector2(b.x - q.p.x, b.z - q.p.z).length()
+		var late := d - 0.9 - T.SPEED * 0.92 * k * T.DT
+		best = minf(best, d + (1.5 if b.x * side < -0.3 else 0.0) + (6.0 + late if late > 0.0 else 0.0))
+	return best - (0.5 if q.st == Pl.CHARGE else 0.0)
+
+## Is one of the others about to smash from close enough to hurt?
+static func _smash_coming(m: MatchSim, tm: int) -> bool:
+	for j in 4:
+		if MatchSim.team(j) != tm and m.pl[j].on:
+			var s := m.smash_spot(j)
+			if s[0] > 0 and absf(s[1].z) < 6.5 and (s[1] - m.pl[j].p).length() < T.SPEED * s[0] * T.DT + 0.5:
+				return true
+	return false
 
 ## Opponents closer to the net than d.
 static func _foes(m: MatchSim, tm: int, d: float) -> int:
