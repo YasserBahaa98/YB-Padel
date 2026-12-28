@@ -67,7 +67,7 @@ func test_the_worse_the_higher() -> void:
 		while b.step(T.DT / T.SUB) != Ball.FLOOR: top = maxf(top, b.p.y)
 		tops.append(snappedf(top, 0.1))
 	print("    top of a lob prepared 100 / 70 / 40 / 0 %%: %s m" % [tops])
-	h.ok(tops[0] < tops[1] and tops[1] < tops[2] and tops[2] < tops[3] and tops[3] > tops[0] + 2.0, "%s" % [tops])
+	h.ok(tops[0] < tops[1] and tops[1] < tops[2] and tops[2] < tops[3] and tops[3] > tops[0] + 1.2, "%s" % [tops])
 
 func test_lob_bounces_up() -> void:
 	for c in [1.0, 0.6, 0.3, 0.0]:

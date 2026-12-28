@@ -135,7 +135,7 @@ const TUNE := {
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
-	"lob_t0": ["Flight of a bad one, s", 2.75, 1.0, 3.0],
+	"lob_t0": ["Flight of a bad one, s", 2.55, 1.0, 3.0],
 	"lob_t1": ["Flight of a clean one, s", 1.5, 0.9, 2.5],
 	"lob_top": ["Dive (topspin)", 40.0, 0.0, 60.0],
 	"lob_d0": ["Depth of a bad one, m", 6.4, 3.0, 9.0],
@@ -164,7 +164,7 @@ const SLICE_IN := 1.4              # that one stays this far from the side fence
 const SLICE_AT := 3.0              # ... lands this short ...
 const SLICE_BOUNCE := -3.0         # ... and dies: Ball.kick is this minus how well it was hit ...
 const SLICE_ON := [0.6, 0.24]       # ... it keeps this share of its way forward, badly hit and perfect ...
-const SLICE_HOP := [3.35, 2.25]     # ... and hops up this fast (m/s)
+const SLICE_HOP := [3.65, 2.6]     # ... and hops up this fast (m/s)
 
 const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down to keep it from coming back over the net
 const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence

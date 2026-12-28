@@ -95,7 +95,7 @@ func test_a_slice_is_slow() -> void:
 	var v := serve(Inp.SLICE, 0, 0.5).ball.v
 	h.ok(Vector2(v.x, v.z).length() * 3.6 < 60.0, "and it is a slow one: %.0f km/h" % (Vector2(v.x, v.z).length() * 3.6))
 	print("    hops %.2f / %.2f m" % [lands(serve(Inp.SLICE, 0, 0.5))[2], lands(serve(Inp.SLICE, 12, 0.5))[2]])
-	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.35 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.38, "it dies, a bad one hops up")
+	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.42 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.5, "it dies, a bad one hops up")
 	for btn in [Inp.FLAT, Inp.TOP]:
 		for ax in [0.0, 1.0]:
 			h.ok(returned(serve(btn, 0, ax), 15, false) > 0.0, "the others can be run down")

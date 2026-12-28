@@ -7,7 +7,7 @@ enum { INPUT = 1, SNAP = 2, JSON_MSG = 3, NEWS = 4 }
 ## from the state in a snapshot a guest has to play on exactly like the host.
 static func put_floats(p: StreamPeerBuffer, a: PackedFloat64Array) -> void:
 	for f in a:
-		if f == int(f) and f >= -120.0 and f <= 120.0:
+		if f == int(f) and f >= -120.0 and f <= 120.0 and (f != 0.0 or atan2(f, -1.0) > 0.0):      # -0.0 has to go as a float, or it arrives as 0.0
 			p.put_8(int(f))
 		elif PackedFloat32Array([f])[0] == f:
 			p.put_8(127)

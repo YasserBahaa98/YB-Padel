@@ -745,9 +745,22 @@ func _plan(i: int) -> void:
 			q.err = due - T.LEAD
 			if lit(i, 0.1):
 				q.last_q = 1.0
+	var why := ""
 	if q.hit_at == 0:
 		q.hx = q.p.x + 0.7 * z; q.hy = 1.0; q.hz = q.p.z - 0.4 * z
-	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": q.over})
+		why = _why_missed(i)
+	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": q.over, "why": why})
+
+## Why a swing finds nothing: a ball still on its way, one already going away from them, or one they cannot get to.
+func _why_missed(i: int) -> String:
+	if ph != Ph.RALLY or team(i) == last_team:
+		return "OUT OF REACH"
+	if best_contact(i, 90) > T.EARLY:
+		return "TOO EARLY"
+	var to := pl[i].p - ball.p
+	if Vector2(to.x, to.z).length() < 3.0 and ball.v.x * to.x + ball.v.z * to.z < 0.0:
+		return "TOO LATE"
+	return "OUT OF REACH"
 
 ## The serve goes by the clock since the press. Let go far too early the racket waits for the ball to come up from its bounce.
 func _plan_serve(q: Pl) -> void:
@@ -781,7 +794,7 @@ func _plan_jump(i: int) -> bool:
 	q.last_q = 1.0 if off < T.JUMP_NEAR else 0.9 * (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR)
 	if absi(q.err) <= jump_ok(b.y):
 		q.hit_at = tick + js[0]
-	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true})
+	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true, "why": "" if q.hit_at > 0 else ("TOO EARLY" if q.err > 0 else "TOO LATE")})
 	return true
 
 static func _off_spot(q: Pl, s: Vector3) -> float:

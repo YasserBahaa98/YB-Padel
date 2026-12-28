@@ -513,7 +513,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	# one that can be jumped at right at the net needs no footprints: the ring around the ball says when
 	var js: Array = m.jump_spot(s) if mine and not _smash else [-1]
 	fx.drop.visible = false
-	if m.last_kind == T.K.KICK and m.bounces == 1 and m.exited == 0 and _way_up(m):      # up there nobody can tell where it is
+	if m.ph == MatchSim.Ph.RALLY and m.last_kind == T.K.KICK and m.bounces == 1 and m.exited == 0 and _way_up(m):      # up there nobody can tell where it is
 		fx.dots(fx.drop, Vector3(b.x, 0.03, b.z), b, 0.06, UI.CREAM, 0.0, 0.16)
 	fx.reticle.visible = false
 	power = -1.0
@@ -708,7 +708,7 @@ func _event(e: Dictionary) -> void:
 		"point": _on_point(e)
 		"swing":
 			if e.slot == roll.seat and not e.ok and m.playable(e.slot):
-				popped.emit("OUT OF REACH", roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
+				popped.emit(e.get("why", "OUT OF REACH"), roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
 		"fault": called.emit("FAULT", "Second serve", UI.DIM)
 		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
 		"dash":

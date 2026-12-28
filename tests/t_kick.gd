@@ -305,7 +305,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -
 	o.p = Vector3(0.4, 0, -3.3); o.charge = 1.0; o.last_q = 1.0; o.ax = 0.05; o.az = MatchSim.kick_best(3.0) / T.HALF_L; o.b = Inp.TOP; o.over = true
 	m._hit(2)
 	m.machine = -1.0
-	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0}
+	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": ""}
 	for k in 500:
 		var js := m.jump_spot(0)
 		var btn := 0
@@ -316,6 +316,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -
 			btn = with if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
 		m.step([Inp.pack(Vector2.ZERO, Vector2(aim, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
 		for e in m.events:
+			if e.type == "swing" and e.slot == 0 and not e.ok and out.why == "": out.why = e.why
 			if e.type == "hit" and e.slot == 0 and e.kind == T.K.JUMP:
 				out.hit = true
 				out.side = e.side
@@ -352,6 +353,11 @@ func test_jump_smash() -> void:
 			h.ok(r.hit and r["in"] and not r.gone, "a leap from %.1f m saves the point and no more: %s" % [off, r])
 	h.ok(not jump(0.78, 0, 2.4).hit, "nobody leaps further")
 	h.ok(jump(0.78, 0, 0.35).side == -1 and jump(0.78, 0, -0.35).side == 1, "backhand and forehand")
+
+## A mistimed swing from the right place says so: "out of reach" is only for a ball they cannot get to.
+func test_a_mistimed_jump_says_why() -> void:
+	var said := [jump(0.78, 10).why, jump(0.78, -5).why, jump(0.78, 0, 2.4).why]
+	h.ok(said == ["TOO EARLY", "TOO LATE", "OUT OF REACH"], str(said))
 
 ## Tapped sideways it leaves through the side door it is aimed at, or the nearer one. Only a perfect one does, anything else is a touch back.
 func test_door_tap() -> void:
