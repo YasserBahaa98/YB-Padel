@@ -112,6 +112,25 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 		h.ok(not hit(p, Inp.FLAT, 0.0, err, aim, FAST, 1.0, 0, true, T.K.SMASH)["in"], "an off-beat tap loses it (%d)" % err)
 	var v := hit(p, Inp.FLAT, 1.0, 0, aim, FAST, 1.0, 0, true, T.K.SMASH)
 	h.ok(v["in"] and v.apex > 2.0, "and a loaded one is no more than a block either: %s" % v)
+	for touch: int in [Inp.TOP, Inp.SLICE]:
+		for c: float in [0.0, 1.0]:
+			var s := hit(p, touch | Inp.TOUCH, c, 0, Vector2(0.2, 0.3), FAST, 1.0, 0, true, T.K.SMASH)
+			h.ok(s["in"] and s.apex > 1.4, "nor does a chiquita or drop shot: %s" % s)
+		var v2 := [23.0, 19.0].map(func(sp: float) -> float: return hit(p, touch | Inp.TOUCH, 0.4, 0, Vector2(0.2, 0.3), sp, 1.0, 0, true, T.K.VIBORA).apex)
+		h.ok(v2[0] > v2[1] + 0.3, "nor a hard vibora, a slow one stays easy: %s" % [v2])
+
+## Only a good vibora is a fast one: a barely prepared one must not make them float for no reason.
+func test_only_a_good_vibora_is_fast() -> void:
+	var sp := []
+	for c: float in [0.55, 0.75, 1.0]:
+		var m := MatchSim.new()
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5
+		m.ball.p = Vector3(0.3, 2.65, 3.0); m.ball.v = Vector3(0, -2, 6)
+		var q := m.pl[0]
+		q.p = Vector3(0, 0, 3.3); q.charge = c; q.last_q = 1.0; q.b = Inp.SLICE; q.over = true; q.az = 0.8
+		m._hit(0)
+		sp.append(m.ball.v.length() * 3.6)
+	h.ok(sp[0] < 82.0 and sp[1] < 95.0 and sp[2] > 103.0, "%s km/h" % [sp])
 
 func test_bandeja_can_be_dug_off_the_glass() -> void:
 	for az: float in [0.6, 0.8, 0.9]:

@@ -1091,7 +1091,8 @@ func _hit(i: int) -> void:
 	if k in [T.K.DROP, T.K.CHIQUITA]:
 		clr += 0.5 * (1.0 - c)
 
-	var pace := lerpf(d[0], d[1], c) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
+	var more: float = T.VIBORA_TOP[1] * clampf((c - T.VIBORA_TOP[0]) / (1.0 - T.VIBORA_TOP[0]), 0.0, 1.0) if k == T.K.VIBORA else 0.0
+	var pace := (lerpf(d[0], d[1], c) + more) * lerpf(0.72, 1.0, good) * (1.05 if perfect else 1.0)
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
 	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
@@ -1142,7 +1143,7 @@ func _hit(i: int) -> void:
 	# a real smash or vibora wants the right moment; stopped without much preparation it goes back slowly, at a height nobody can foresee
 	var ok := T.FREE if serving or k in [T.K.SAVE, T.K.JUMP] else block_ok(last_kind, bite, ball.v, from, z)
 	var beaten := ok < T.FREE and (absi(q.err) + q.mash > ok or ok == 0 and q.last_q <= T.FOOT_OK)
-	var hard := beaten or last_kind in T.DANGER and in_speed > T.HARD and (q.charge < 0.5 or ok < T.FREE and last_kind != T.K.VIBORA) and k in [T.K.BLOCK, T.K.VOLLEY, T.K.FLAT, T.K.SLICE]
+	var hard := beaten or last_kind in T.DANGER and in_speed > T.HARD and (q.charge < 0.5 or ok < T.FREE and last_kind != T.K.VIBORA) and k in [T.K.BLOCK, T.K.VOLLEY, T.K.FLAT, T.K.SLICE, T.K.DROP, T.K.CHIQUITA]
 	if beaten:                       # late it drops into the net, early it flies into their fence
 		tgt = Vector3(tx, 1.6, -z * (T.HALF_L + 0.5)) if sgn > 0.0 else ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.4, z * 0.1)
 		clr = -9.0
@@ -1277,7 +1278,7 @@ func _hit(i: int) -> void:
 	walled = false
 	crossed = ball.p.z * z < 0.0 and not serving      # struck from outside their half: it is over there already
 	cord = false
-	dip = k in [T.K.CHIQUITA, T.K.DROP] and c >= 0.7
+	dip = k in [T.K.CHIQUITA, T.K.DROP] and c >= 0.7 and not hard
 	exited = 0
 	is_serve = serving
 	must_bounce = serving

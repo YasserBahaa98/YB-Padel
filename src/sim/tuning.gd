@@ -83,7 +83,7 @@ const REACH_OVER := 1.1            # the same for a high ball: a full arm and a 
 const SET := [0.06, -0.02]         # leftover distance that still counts as standing right, and the same under a high ball
 const LIT := 0.36                  # this close to the footprints they light up, and the footwork is perfect
 const FOOT_OK := 0.65              # footwork needed for a perfect hit or a finisher
-const OVER_BACK := [0.7, 0.42]     # standing too far behind a high ball: how much of the gap counts against the quality, and against reaching it at all
+const OVER_BACK := [0.7, 0.52]     # standing too far behind a high ball: how much of the gap counts against the quality, and against reaching it at all
 const FWD := 0.42                  # ideal contact: this far in front ...
 const LAT := 0.72                  # ... and this far to the side
 const Y_GROUND := 0.9
@@ -176,6 +176,7 @@ const FENCE_TOP := 2.6             # m: no ball climbs higher than this off the 
 const FENCE_WILD := [5.0, 17.0]    # m/s straight into the fence: from here it is lively, from there all it can be
 const DIG := [1.05, 0.6]           # a good chiquita or drop shot taken in the air below this height has to be lifted, at the second one fully
 const PUSH := [11.0, 14.0, 6.5, 0.12]      # slice against a chiquita or drop shot from inside the service line pushes it back without lifting it: average m/s without and with full preparation, no deeper than the third, this close over the net
+const VIBORA_TOP := [0.75, 3.0]    # only a vibora better than this gets faster still, a perfect one by this much (m/s)
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
 
 const SAVE_MIN := 0.8              # an exit save from their half lands where it is aimed, down to this close to the net
