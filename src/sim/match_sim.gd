@@ -466,10 +466,6 @@ func _player(i: int, inp: int) -> void:
 				q.b = _pick(btn)
 				if serving and ph == Ph.SERVE:
 					_toss()
-				elif press & Inp.SHOT and _jump_due(i):      # a click as the ring shuts is the swing: waiting for the button to come up again would be too late
-					q.ax = aim.x
-					q.az = aim.y
-					_plan(i)
 		Pl.CHARGE:
 			var held := q.t
 			if ph == Ph.RALLY:                   # waiting with the racket up is fine, but it counts from their hit on
@@ -802,15 +798,6 @@ func _plan_jump(i: int) -> bool:
 		q.hit_at = tick + maxi(js[0], 1)
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true, "why": "" if q.hit_at > 0 else ("TOO EARLY" if q.err > 0 else "TOO LATE")})
 	return true
-
-## Would a swing right now get a racket on a jump?
-func _jump_due(i: int) -> bool:
-	if ph != Ph.RALLY or team(i) == last_team or bounces != 1:
-		return false
-	var js := jump_spot(i)
-	if js[0] < 0:
-		js = _jump_passed(i)
-	return js[0] >= 0 and _off_spot(pl[i], js[1]) <= T.JUMP_REACH and js[0] - T.LEAD <= jump_ok(js[2].y) and js[0] - T.LEAD >= -T.JUMP_LATE
 
 ## A release at the last moment: the ball is past the jumping place, but by no more than a tick.
 func _jump_passed(i: int) -> Array:
