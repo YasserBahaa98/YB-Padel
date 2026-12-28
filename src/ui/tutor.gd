@@ -42,7 +42,7 @@ const LESSONS := [
 	{"t": "RULO", "s": "Hold {top} and aim wide and short, at their side fence.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "The coach hits your side fence. Wait for the ball to come off it, then return it.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
-	{"t": "JUMP AT THE NET", "s": "Wait at the net. Hold {flat} and let go when the ring is shut and green. You jump by yourself.",
+	{"t": "JUMP AT THE NET", "s": "Wait near the net. Hold {flat}, let go when the ring shuts green, as the ball comes over you. You jump by yourself.",
 		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "n": 2},
 	{"t": "THE JUMP CHALLENGE", "s": "Same ball: let go exactly when the ring closes, to send it out over their back wall.",
 		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "btn": Inp.FLAT, "key": "flat", "out": true, "n": 2},
@@ -536,13 +536,13 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if l.get("perfect", false) and not e.perfect and e.foot > T.FOOT_OK:
 		if e.load > 0.97:
 			return "Good, but not perfect: fully prepared, but a step off the spot."
-		return "Good, but not perfect: only %d%% prepared. Hold earlier." % roundi(e.load * 100.0)
+		return "Good, but not perfect. Hold earlier."
 	if e.foot < 1.0 if l.has("foot") else l.get("good", false) and e.foot <= T.FOOT_OK:
 		return "From the wrong spot. Stand one step beside the ball before you swing."
 	if e.load < float(l.get("charge", 0.0)) and m.pl[0].lost > 0:
 		return "You dashed while holding, that cost a fifth of the arc. Dash first, then hold."
 	if e.load < float(l.get("charge", 0.0)):
-		return "Only %d%% prepared. Press earlier and keep holding." % roundi(e.load * 100.0)
+		return "Not prepared enough. Press earlier and keep holding."
 	return ""
 
 func _why_out() -> String:

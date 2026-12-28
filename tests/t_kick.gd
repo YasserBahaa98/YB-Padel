@@ -314,7 +314,7 @@ func test_x4_wants_the_net() -> void:
 
 ## Their kick smash of quality g flies home; slot 0 stands under it at the net and lets go `err` ticks off.
 ## `after`: it holds on this many ticks longer still.
-static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, after := 0) -> Dictionary:
+static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, after := 0, back := 0.0) -> Dictionary:
 	var m := MatchSim.new()
 	m.replays = false
 	m.ph = MatchSim.Ph.RALLY
@@ -325,7 +325,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 	o.p = Vector3(0.4, 0, -3.3); o.charge = 1.0; o.last_q = 1.0; o.ax = 0.05; o.az = MatchSim.kick_best(3.0) / T.HALF_L; o.b = Inp.TOP; o.over = true
 	m._hit(2)
 	m.machine = -1.0
-	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": ""}
+	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": "", "at": 0.0, "other": ""}
 	var held := false
 	for k in 500:
 		var js := m.jump_spot(0)
@@ -333,8 +333,8 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 		if js[0] >= 0:
 			out.spot = true
 			out.y = js[2].y
-			if m.pl[0].st == Pl.IDLE and not out.hit: m.pl[0].p = js[1] + Vector3(side, 0, 0)
-			btn = with if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
+			if m.pl[0].st == Pl.IDLE and not out.hit: m.pl[0].p = js[3] + Vector3(side, 0, back * signf(js[3].z))
+			btn = with if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 40 else 0
 		if after > 0 and btn == 0 and held:
 			after -= 1
 			btn = with
@@ -346,6 +346,9 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 				out.hit = true
 				out.side = e.side
 				out.v = m.ball.v.length()
+				out.at = absf(e.p.z)
+			elif e.type == "hit" and e.slot == 0:
+				out.other = T.K_NAME[e.kind]
 			elif e.type == "exit" and out.hit:
 				out.gone = e.kind == 2
 				out.door = e.kind == 1
@@ -360,14 +363,15 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 func test_jump_smash() -> void:
 	for g in [0.7, 0.74, 0.78, 0.82, 0.85, 0.9, 0.93, 1.0]:
 		var row := []
-		for err in [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6]:
+		for err in [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6, 10, 14]:
 			var r := jump(g, err)
 			row.append("%d:%s" % [err, "x4" if r.gone else ("in" if r["in"] else ("out!" if r.hit else "-"))])
 			h.ok(not r.hit or r["in"], "a touch lands in")
 			if g >= T.tune.kick_high: h.ok(not r.hit, "the best ones are out of reach")
 			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
-			if err >= 6: h.ok(not r.hit, "far too early is a miss")
-			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")
+			if err >= 14: h.ok(not r.hit, "far too early is a miss")
+			if err in [6, 10] and r.spot and g < T.tune.kick_high: h.ok(r.hit and r["in"], "0.2 s early and less is still a touch: %d" % err)
+			if absi(err) in [3, 4, 6, 10]: h.ok(not r.gone, "only perfect leaves")
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
 	for err in [-6, -5, -4]:              # 0.1 s late and less: only just, and only a touch
 		var late := jump(0.78, err)
@@ -384,8 +388,18 @@ func test_jump_smash() -> void:
 
 ## A mistimed swing from the right place says so: "out of reach" is only for a ball they cannot get to.
 func test_a_mistimed_jump_says_why() -> void:
-	var said := [jump(0.78, 10).why, jump(0.78, -6, 0.0, Inp.LOB, 0.2, 6).why, jump(0.78, 0, 2.4).why]
+	var said := [jump(0.78, 16).why, jump(0.78, -6, 0.0, Inp.LOB, 0.2, 6).why, jump(0.78, 0, 2.4).why]
 	h.ok(said == ["TOO EARLY", "TOO LATE", "OUT OF REACH"], str(said))
+
+## Further back it is met over their head, and under one on its way home there is no other shot to get lucky with.
+func test_jump_where_you_stand() -> void:
+	for back: float in [0.0, 1.0, 1.8]:
+		var r := jump(0.78, 0, 0.0, Inp.LOB, 0.2, 0, back)
+		h.ok(r.gone and absf(r.at - (T.JUMP_Z + back)) < 0.5, "from %.1f m back it is struck %.1f m from the net: %s" % [back, r.at, r])
+	for err in [18, 24, 30]:
+		for back: float in [0.0, 1.5]:
+			var early := jump(0.78, err, 0.0, Inp.FLAT, 0.2, 0, back)
+			h.ok(not early.hit and early.other == "" and early.why == "TOO EARLY", "%d ticks early, %.1f m back: %s" % [err, back, early])
 
 ## Tapped sideways it leaves through the side door it is aimed at, or the nearer one. Only a perfect one does, anything else is a touch back.
 func test_door_tap() -> void:
@@ -412,3 +426,11 @@ func test_door_tap() -> void:
 				Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
 				var to := signf(aim) if aim != 0.0 else signf(x + 0.001)
 				h.ok(Shots.door and m.ball.v.x * to > 0.0, "from %.1f at %.1f m, aimed %.1f" % [x, y, aim])
+
+## Right at the net a drop shot goes up higher and hangs longer; from 5 m back it is as it always was.
+func test_a_drop_shot_from_the_net_hangs_longer() -> void:
+	for c: Array in [[1.0, 0.82, 0.90], [7.0, 1.12, 1.18]]:
+		var m := strike(Vector3(0.3, 1.0, c[0]), Inp.SLICE | Inp.TOUCH, 1.0, 0, Vector2(0, 0.2))
+		var t := 0.0
+		while m.ball.step(T.DT / T.SUB) != Ball.FLOOR: t += T.DT / T.SUB
+		h.ok(m.last_kind == T.K.DROP and t > c[1] and t < c[2] and m.ball.p.z < -1.5 and m.ball.p.z > -2.6, "from %.0f m: %.2f s in the air, lands %.1f" % [c[0], t, -m.ball.p.z])

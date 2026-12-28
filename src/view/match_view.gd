@@ -721,8 +721,6 @@ func _event(e: Dictionary) -> void:
 	match e.type:
 		"hit": _on_hit(e, false)
 		"ball": _on_ball(e, false)
-		"flat":
-			popped.emit("FLAT-FOOTED", roll.pl_pos(e.slot) + Vector3(0, 2.2, 0), UI.CORAL, 26)
 		"exit":
 			arena.cheer(0.9)
 			Sfx.crowd("ooh", -3.0)
@@ -739,8 +737,8 @@ func _event(e: Dictionary) -> void:
 			if high:
 				_leap[e.slot] = LEAP_UP + LEAP_DOWN
 				_leap_to[e.slot] = m.pl[e.slot].p + Vector3(0, T.JUMP_TOP - 0.2, -0.2 * MatchSim.zs(MatchSim.team(e.slot)))
-			if e.slot == roll.seat and not e.ok and m.playable(e.slot):
-				popped.emit("TOO HIGH" if high else e.get("why", "OUT OF REACH"), roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
+			if e.slot == roll.seat and not e.ok and e.get("why", "") in ["TOO EARLY", "TOO LATE"] and m.playable(e.slot):      # a miss says only that it was the timing
+				popped.emit(e.why, roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
 		"fault": called.emit("FAULT", "Second serve", UI.DIM)
 		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
 		"dash":
@@ -836,61 +834,23 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		arena.cheer(0.55)
 		if e.perfect and e.charge > 0.6:
 			Sfx.crowd("ooh", -8.0)
-	if mine:
-		var c := UI.MINT
-		var tx := "PERFECT"
-		if e.exact:                                    # a serve, a jump, a real smash or a vibora: the moment counts
-			if k == T.K.SERVE and not e.perfect:
-				tx = "%s  %d ms" % ["EARLY" if e.err > 0 else "LATE", roundi((absi(e.err) - T.SERVE_OK) * 16.67)]
-				c = UI.LEMON if absi(e.err) <= T.SERVE_GOOD else UI.CORAL
-			elif not e.perfect:
-				tx = "GOOD" if absi(e.err) <= T.PERFECT else ("EARLY" if e.err > 0 else "LATE")
-				c = UI.LEMON if absi(e.err) <= T.GOOD else UI.CORAL
-				if absi(e.err) > 1:
-					tx += "  %d ms" % roundi(absi(e.err) * 16.67)
-		elif k == T.K.BLOCK and e.foot > T.FOOT_OK:    # a tap is not meant to be more than that
-			tx = "BLOCKED"
-			c = UI.CREAM
-		elif not e.perfect:
-			tx = "GOOD" if e.q >= 0.72 else ("SO-SO" if e.q >= 0.5 else "POOR")
-			c = UI.LEMON if e.q >= 0.72 else (UI.CREAM if e.q >= 0.5 else UI.CORAL)
-		if e.get("pop", false):
+	if mine:                               # the timing, if there is something to say about it, and how good the shot was
+		var soon: bool = e.err > 0
+		var late: bool = e.err < 0
+		if k == T.K.JUMP:                  # as the winner is judged: up high it takes nothing late
+			soon = e.err > T.PERFECT
+			late = e.err < (-T.PERFECT if e.p.y <= T.JUMP_HARD else 0)
+		elif k != T.K.SERVE and not e.beaten:
+			soon = e.err > T.PERFECT if e.exact else e.err + T.LEAD > T.OPEN + 1
+			late = e.err < -T.PERFECT if e.exact else e.err + T.LEAD < T.LEAD_MIN
+		var word := "PERFECT" if e.perfect else ("EARLY" if soon else ("LATE" if late else ""))
+		var c := UI.LEMON if e.pct >= 0.72 else (UI.CREAM if e.pct >= 0.5 or k == T.K.BLOCK else UI.CORAL)      # a tap is never a high number
+		if e.perfect:
+			c = UI.MINT
+		elif soon or late or e.pop or e.beaten:
 			c = UI.CORAL
-			tx = "POPPED UP  · it was still going up"
-		elif e.get("beaten", false):
-			c = UI.CORAL
-			tx += "  · that one wants it dead on time" if e.err != 0 else "  · that one wants you in the right spot"
-		elif e.get("mash", 0) > 0:
-			tx += "  · one press only"
-		elif not e.perfect and k != T.K.SERVE:         # and what it lost most by
-			var by_feet: float = 1.0 - MatchSim.placed(e.foot)
-			var by_prep: float = 0.0 if k in [T.K.JUMP, T.K.BLOCK] else (1.0 - T.PREP_0) * (1.0 - e.load)
-			if k == T.K.JUMP and e.foot <= T.FOOT_OK:
-				tx += "  · just reached it"
-			elif not e.exact and e.err + T.LEAD > T.OPEN + 1 and by_prep < 0.3:
-				tx += "  · let go too soon"
-			elif not e.exact and e.err + T.LEAD < T.LEAD_MIN:
-				tx += "  · let go too late"
-			elif by_feet > maxf(by_prep, 0.05):
-				tx += "  · badly placed" if e.foot >= 0.35 else "  · way off the ball"
-			elif by_prep > 0.05:
-				tx += "  · %d%% prepared" % roundi(e.load * 100.0)
-		if e.get("dig", 0.0) > 0.4:
-			tx += "  · at your feet"
 		var beside := roll.pl_pos(i) + Vector3(1.5 * z, 1.75, 0)        # next to me, clear of the far court
-		popped.emit(tx, beside, c, 40 if e.perfect else 32)
-		var pct := ""
-		if k in [T.K.KICK, T.K.RULO]:                 # and what it lost most by, beyond timing and feet
-			var by_load: float = (1.0 - T.PREP_0) * (1.0 - e.load)
-			var by_aim := MatchSim.aim_loss(e.aim_off)
-			pct = "  %d%%" % roundi(e.grade * 100.0)
-			if e.far_net > maxf(0.04, maxf(by_load, by_aim)):
-				pct += "  · closer to the net"
-			elif maxf(by_load, by_aim) > 0.04:
-				pct += ("  · aim deeper" if e.aim_off < 0.0 else "  · aim shorter") if by_aim > by_load else "  · only %d%% prepared" % roundi(e.load * 100.0)
-			if e.corner:
-				pct += "  · into the side glass"
-		popped.emit(shot_name(k, e.btn) + pct + ("  OFF THE GLASS" if e.wall and k != T.K.JUMP else ""), beside - Vector3(0, 0.4, 0), UI.CREAM, 24)
+		popped.emit(("%s  %d%%" % [word, roundi(e.pct * 100.0)]).strip_edges(), beside, c, 40 if e.perfect else 32)
 		if controls.pad:
 			for j in Input.get_connected_joypads():
 				Input.start_joy_vibration(j, 0.3 + 0.5 * pw, 0.2 + 0.8 * pw * pw, 0.08 + 0.14 * pw)

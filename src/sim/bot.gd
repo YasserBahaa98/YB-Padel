@@ -49,13 +49,17 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if m.pt < 11 + int(28.0 * (1.0 - skill)) and q.st == Pl.IDLE:      # it takes a moment to read a shot, as it does for people
 		return Inp.pack(_to(q.p, home), aim, 0)
 
-	# a kick smash flying home: now and then one of them goes up for it, and not even the best ones time it every time
+	# a kick smash flying home: one right under it goes up, nothing else is left to them; from further off only now and then.
+	# Not even the best ones time it every time.
 	var js := m.jump_spot(i)
-	if js[0] >= 0 and _h(m.traj * 3 + i / 2, m.rally + 29) < 0.6 * skill:
-		var to: Vector3 = js[1]
+	if js[0] >= 0:
+		var to: Vector3 = js[3]
 		var far := (to - q.p).length()
 		var pal := m.pl[i ^ 1]
-		if far < T.SPEED * 0.9 * js[0] * T.DT + 0.3 and not (pal.on and (to - pal.p).length() < far):
+		var goes: bool = (_h(m.traj * 3 + i / 2, m.rally + 29) < 0.6 * skill or far <= T.JUMP_REACH) and far < T.SPEED * 0.9 * js[0] * T.DT + 0.3 and not (pal.on and (to - pal.p).length() < far)
+		if not goes and (js[3] - q.p).length() <= T.JUMP_REACH and m.bounces == 1 and m.ball.v.z * z < 0.0:      # from here any swing is a jump: not going up, leave it
+			return Inp.pack(Vector2.ZERO, aim, q.b if q.st == Pl.CHARGE else 0)
+		if goes:
 			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (2.4 + 9.0 * (1.0 - skill)))
 			var b := 0
 			var how := Inp.SLICE if _h(m.traj + 9, i + 61) < 0.4 else Inp.FLAT      # through the door, or over the back wall
