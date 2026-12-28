@@ -1016,12 +1016,15 @@ func _hit(i: int) -> void:
 	var z := zs(tm)
 	var serving := ph == Ph.TOSS
 	var k := shot_kind(q, tm, serving)
+	var pop := not serving and k != T.K.JUMP and k != T.K.SAVE and great_kick() and bounces > 0 and ball.v.y > 0.0      # met while still going up: only a high slow ball
+	if pop:
+		k = T.K.LOB
 	var d: Array = T.SHOT[k]
 	var push := k == T.K.SLICE and _pushes(q)
 	var aim := Vector2(q.ax, q.az)
 	var over_there := k == T.K.SAVE and q.p.z * z < 0.0      # round on their half: it goes where it is aimed, a bad hit only strays from there
 	var kill := over_there and net_kill(q.p, z, aim)
-	var lob := q.b & Inp.LOB != 0 and k in [T.K.LOB, T.K.SAVE]
+	var lob := pop or q.b & Inp.LOB != 0 and k in [T.K.LOB, T.K.SAVE]
 	if over_there:
 		lob = not kill and over_fence(ball.p, z, aim)
 	if k == T.K.SAVE and not lob and not over_there and q.b & Inp.SLICE:      # the soft way back in
@@ -1054,6 +1057,8 @@ func _hit(i: int) -> void:
 		c = quality(q.charge, q.last_q, edge(q.err + T.LEAD)) * maxf(0.4, 1.0 - T.MASH * q.mash)
 		good = lerpf(0.4, 1.0, c)
 		perfect = c >= T.FINE
+	if pop:
+		perfect = false
 	var from := ball.p.z * z
 	var dep := clampf(q.az * T.HALF_L, kick_min(from) if k == T.K.KICK else float(d[5]), d[6])
 	if over_there:
@@ -1082,6 +1087,8 @@ func _hit(i: int) -> void:
 	if lob:
 		if machine >= 0.0:
 			clean = machine
+		if pop:
+			clean = 0.0                    # as poor a lob as there is, however well it was struck
 		grade = clean
 		if not over_there:
 			dep = lerpf(T.tune.lob_d0, T.tune.lob_d1, clean)     # its depth is earned, not aimed
@@ -1329,7 +1336,7 @@ func _hit(i: int) -> void:
 			pl[j].dash = 0
 			ev("flat", {"slot": j})
 	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": q.charge, "q": c, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "corner": corner, "dig": dig, "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash})
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "corner": corner, "dig": dig, "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash, "pop": pop})
 
 ## Does this serve meet the fence right after its bounce?
 func _wires(p: Vector3, v: Vector3, s: Vector3) -> bool:
@@ -1534,6 +1541,26 @@ func chase_spot(s: int) -> Array:
 			out = [k, st]
 	return out
 
+## Their kick smash was good enough to fly home: while it is still going up it can only be popped up.
+func great_kick() -> bool:
+	return last_kind == T.K.KICK and bite >= T.tune.kick_cross
+
+## Will such a ball come within reach on its way down? Then that is the moment to wait for.
+func _comes_down(q: Pl, z: float, horizon: int) -> bool:
+	var o := _ahead(0)
+	var was := _path[maxi(o - 1, 0)]
+	for k in horizon:
+		var i := mini(o + k, PATH_N - 1)
+		if i >= _path.size():
+			_fly(i)
+		var b := _path[i]
+		if _path_ev[i] > 1:
+			break
+		if _path_ev[i] == 1 and b.y <= was.y and k >= T.LEAD_MIN and b.y <= T.Y_MAX and absf(b.x - q.p.x) <= 2.2 and _my_side(b, z) and in_reach(q.p, b) and swing_cost(b, q.p, z, b.y > T.OVER_MIN, false) < 1.3:
+			return true
+		was = b
+	return false
+
 ## Is this player on the footprints? Then they light up, and whatever is hit from there has perfect footwork.
 func lit(s: int, more := 0.0) -> bool:
 	if ph != Ph.RALLY or team(s) == last_team:
@@ -1596,6 +1623,7 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 	var c2 := 99.0
 	var o := _ahead(0)
 	var was := _path[maxi(o - 1, 0)]
+	var wait := great_kick() and _comes_down(q, z, horizon)
 	for k in horizon + 1:
 		var i := mini(o + k, PATH_N - 1)
 		if i >= _path.size():
@@ -1603,7 +1631,7 @@ func best_contact(slot: int, horizon := 80, second := false) -> int:
 		var b := _path[i]
 		var bn := _path_ev[i]
 		var c := 99.0
-		if absf(b.x - q.p.x) <= 2.2 and b.y <= T.Y_MAX and bn <= 1 and k < horizon and not (must_bounce and bn == 0) and _my_side(b, z):
+		if absf(b.x - q.p.x) <= 2.2 and b.y <= T.Y_MAX and bn <= 1 and k < horizon and not (must_bounce and bn == 0) and not (wait and bn == 1 and b.y > was.y) and _my_side(b, z):
 			var on := q.p + q.v * (clampf(k - T.LEAD, 0, 10) * T.DT)      # where the feet will be when it is time to let go
 			c = swing_cost(b, on, z, b.y > T.OVER_MIN, bn == 0) if in_reach(q.p, b) else 99.0
 			if bn == 0 and b.y > T.OVER_MIN:

@@ -238,6 +238,25 @@ func test_rulo_only_into_the_fence() -> void:
 				h.ok(d > 2.5 or rulo, "aimed short and wide it is a rulo, from %s" % [[x, z]])
 			print("    from x %.1f z %.1f: %s" % [x, z, row])
 
+## A great kick smash met on its way up only pops up, high and slow; on its way down, or off a lesser one, it is a shot.
+func test_a_rising_great_kick_only_pops_up() -> void:
+	for c: Array in [[0.8, 3.0, true], [0.8, -3.0, false], [0.5, 3.0, false]]:
+		var m := MatchSim.new()
+		m.replays = false
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.KICK; m.bite = c[0]; m.bounces = 1
+		m.ball.p = Vector3(0.3, 1.4, 7.0); m.ball.v = Vector3(0, c[1], 6.0)
+		var q := m.pl[0]
+		q.p = Vector3(-0.4, 0, 7.4); q.charge = 1.0; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.75; q.side = 1
+		m._hit(0)
+		var up := m.ball.v
+		var apex := 0.0
+		for k in 600:
+			apex = maxf(apex, m.ball.p.y)
+			if m.ball.step(T.DT / T.SUB) == Ball.FLOOR: break
+		h.ok((q.last_k == T.K.LOB) == c[2], "bite %.1f vy %.0f: %s" % [c[0], c[1], T.K_NAME[q.last_k]])
+		if c[2]:
+			h.ok(apex > 4.0 and up.length() < 16.0 and m.ball.p.z < -3.0, "high %.1f m, slow %.0f km/h, lands at %.1f" % [apex, up.length() * 3.6, m.ball.p.z])
+
 ## Two walls take the jump out of it: into the side glass no kick smash comes home, leaves or climbs.
 func test_side_glass_keeps_it_in() -> void:
 	var n := 0

@@ -11,6 +11,7 @@ const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Ve
 const HIGH := {"at": Vector3(0, 0, 2.9), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 4.7), "pace": 6.0, "clr": 3.0, "k": T.K.LOB, "kick": T.LOB_BOUNCE}      # a poor lob
 
 const SMASHED := {"at": Vector3(0, 0, 3.6), "from": Vector3(0.4, 2.7, -4.6), "to": Vector3(0.75, 0, 8.6), "pace": 29.0, "clr": 0.2, "k": T.K.SMASH, "bite": 0.72}
+const KICKED := {"at": Vector3(0, 0, 8.2), "from": Vector3(0, 2.7, -3.0), "to": Vector3(0.75, 0, 6.6), "pace": 20.0, "clr": 0.2, "top": 11.0, "kick": 0.45, "k": T.K.KICK, "bite": 0.75}      # a great kick smash
 const POOR := {"at": Vector3(0, 0, 3.6), "from": Vector3(0.4, 2.7, -4.6), "to": Vector3(0.75, 0, 6.2), "pace": 13.0, "clr": 1.0, "k": T.K.SMASH, "bite": 0.2}
 
 ## A short lob: only right at the net can a kick smash leave over the back wall.
@@ -72,6 +73,8 @@ const LESSONS := [
 	{"t": "PUNISH A POOR SMASH", "tac": true, "s": "Under 35% a smash is slow, sits up and has no ring: be ready with {flat} and volley it back. It only goes back hard if the arc had time to fill. With a ring on it, only block.", "feed": POOR, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "charge": 0.25, "n": 2},
 	{"t": "PUSH IT BACK", "tac": true, "s": "At your feet near the net, anything hard goes up into their hands. {slice} takes the pace out and pushes it back low, so the net stays yours. It works on drop shots too.",
 		"feed": {"at": Vector3(0, 0, 2.7), "from": Vector3(0.2, 0.9, -8), "to": Vector3(0.75, 0, 3.6), "pace": 11.0, "clr": 0.12, "top": 5.0, "k": T.K.CHIQUITA, "dip": true}, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 2},
+	{"t": "POP IT UP", "tac": true, "s": "A great kick smash still going up can only be popped up: high, slow, theirs to smash again. It keeps you in the point: hold {flat} and let go when the ball lights up. If it will come down within your reach, the light waits for that.",
+		"feed": KICKED, "kind": [T.K.LOB], "key": "flat", "n": 2},
 ]
 
 const TOSS := 66                 # ticks the coach's ball is up in the air before it is hit: time to get ready

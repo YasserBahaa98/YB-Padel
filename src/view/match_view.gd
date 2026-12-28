@@ -854,7 +854,10 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 		elif not e.perfect:
 			tx = "GOOD" if e.q >= 0.72 else ("SO-SO" if e.q >= 0.5 else "POOR")
 			c = UI.LEMON if e.q >= 0.72 else (UI.CREAM if e.q >= 0.5 else UI.CORAL)
-		if e.get("beaten", false):
+		if e.get("pop", false):
+			c = UI.CORAL
+			tx = "POPPED UP  · it was still going up"
+		elif e.get("beaten", false):
 			c = UI.CORAL
 			tx += "  · that one wants it dead on time" if e.err != 0 else "  · that one wants you in the right spot"
 		elif e.get("mash", 0) > 0:

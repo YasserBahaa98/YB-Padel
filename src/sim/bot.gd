@@ -110,6 +110,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 				continue
 			if risky:
 				cost += 20.0
+			if bn == 1 and m.great_kick() and b.y > m.path_at(k - 1).y:      # still going up: only good for a pop-up
+				cost += 10.0
 			if cost < ease:
 				ease = cost
 				pick = k
