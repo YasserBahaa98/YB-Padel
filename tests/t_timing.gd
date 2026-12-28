@@ -54,7 +54,8 @@ func test_who_wants_the_exact_moment() -> void:
 	var ok := func(k: int, q: float, z: float) -> int: return MatchSim.block_ok(k, q, fly, z, 1.0)
 	print("    ticks of room for a smash hit 50 / 65 / 80 / 100 %%: at the net %s, behind the service line %s" % [[0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 3.0)), [0.5, 0.65, 0.8, 1.0].map(func(q: float) -> int: return ok.call(T.K.SMASH, q, 7.6))])
 	h.ok(ok.call(T.K.SMASH, 1.0, 3.0) == 0 and ok.call(T.K.SMASH, 1.0, 7.6) == 1, "a good smash")
-	h.ok(ok.call(T.K.VIBORA, 1.0, 3.0) == 4 and ok.call(T.K.VIBORA, 1.0, 7.6) == T.FREE, "a good vibora")
+	h.ok(ok.call(T.K.VIBORA, 0.85, 3.0) == 4 and ok.call(T.K.VIBORA, 1.0, 7.6) == T.FREE, "a good vibora")
+	h.ok(ok.call(T.K.VIBORA, 0.95, 3.0) == 2 and ok.call(T.K.VIBORA, 1.0, 3.0) == 2, "a great one at the net asks for more")
 	h.ok(ok.call(T.K.SMASH, 0.35, 3.0) == T.FREE and ok.call(T.K.SMASH, 0.45, 3.0) < T.FREE and ok.call(T.K.VIBORA, 0.6, 3.0) == T.FREE, "a poor one is anybody's")
 	for k in [T.K.FLAT, T.K.VOLLEY, T.K.BAJADA, T.K.LOB]:
 		h.ok(ok.call(k, 1.0, 3.0) == T.FREE, "no other shot")

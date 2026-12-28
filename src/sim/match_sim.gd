@@ -466,6 +466,10 @@ func _player(i: int, inp: int) -> void:
 				q.b = _pick(btn)
 				if serving and ph == Ph.SERVE:
 					_toss()
+				elif press & Inp.SHOT and _jump_due(i):      # a click as the ring shuts is the swing: waiting for the button to come up again would be too late
+					q.ax = aim.x
+					q.az = aim.y
+					_plan(i)
 		Pl.CHARGE:
 			var held := q.t
 			if ph == Ph.RALLY:                   # waiting with the racket up is fine, but it counts from their hit on
@@ -779,6 +783,8 @@ func _plan_serve(q: Pl) -> void:
 ## A swing right at the net, under a kick smash that is about to fly home over it: up in the air. False if this is none.
 func _plan_jump(i: int) -> bool:
 	var js := jump_spot(i) if bounces == 1 else [-1]
+	if js[0] < 0:
+		js = _jump_passed(i)
 	if js[0] < 0 or js[0] > T.EARLY:
 		return false
 	var q := pl[i]
@@ -792,10 +798,29 @@ func _plan_jump(i: int) -> bool:
 	q.hx = b.x; q.hy = b.y; q.hz = b.z
 	q.err = js[0] - T.LEAD
 	q.last_q = 1.0 if off < T.JUMP_NEAR else 0.9 * (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR)
-	if absi(q.err) <= jump_ok(b.y):
-		q.hit_at = tick + js[0]
+	if q.err <= jump_ok(b.y) and q.err >= -T.JUMP_LATE:
+		q.hit_at = tick + maxi(js[0], 1)
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true, "why": "" if q.hit_at > 0 else ("TOO EARLY" if q.err > 0 else "TOO LATE")})
 	return true
+
+## Would a swing right now get a racket on a jump?
+func _jump_due(i: int) -> bool:
+	if ph != Ph.RALLY or team(i) == last_team or bounces != 1:
+		return false
+	var js := jump_spot(i)
+	if js[0] < 0:
+		js = _jump_passed(i)
+	return js[0] >= 0 and _off_spot(pl[i], js[1]) <= T.JUMP_REACH and js[0] - T.LEAD <= jump_ok(js[2].y) and js[0] - T.LEAD >= -T.JUMP_LATE
+
+## A release at the last moment: the ball is past the jumping place, but by no more than a tick.
+func _jump_passed(i: int) -> Array:
+	var z := zs(team(i))
+	var b := path_at(0)                         # in the middle of a tick this is already where the ball goes next, which jump_spot counts from
+	var at := b.z * z
+	var per := -ball.v.z * z * T.DT             # m a tick towards the net
+	if bounces != 1 or exited > 0 or is_serve or per <= 0.0 or at > T.JUMP_Z or at <= maxf(0.05, T.JUMP_Z - per - 0.01) or b.y < T.JUMP_LOW or b.y > T.JUMP_TOP or absf(b.x) >= T.half_w - 0.3:
+		return [-1]
+	return [0, Vector3(b.x, 0, b.z + 0.3 * z), b]
 
 static func _off_spot(q: Pl, s: Vector3) -> float:
 	return Vector2(s.x - q.p.x, s.z - q.p.z).length()
@@ -951,7 +976,10 @@ static func block_ok(kind: int, hit_q: float, v: Vector3, dist: float, z: float)
 	if kind not in T.DANGER or v.length() < T.TAME or v.z * z <= 0.0:      # not one of those, spent, or off the glass already
 		return T.FREE
 	var d: Array = T.DANGER[kind]
-	var full: float = lerpf(lerpf(d[2], d[3], smoothstep(T.SERVICE - 0.4, T.SERVICE + 0.4, dist)), d[4], smoothstep(T.HARD_BACK - 1.5, T.HARD_BACK, dist))
+	var near: float = d[2]
+	if kind == T.K.VIBORA:
+		near *= lerpf(1.0, T.VIBORA_TIGHT[2], clampf((hit_q - T.VIBORA_TIGHT[0]) / (T.VIBORA_TIGHT[1] - T.VIBORA_TIGHT[0]), 0.0, 1.0))
+	var full: float = lerpf(lerpf(near, d[3], smoothstep(T.SERVICE - 0.4, T.SERVICE + 0.4, dist)), d[4], smoothstep(T.HARD_BACK - 1.5, T.HARD_BACK, dist))
 	var ok := roundi(lerpf(10.0, full, clampf((hit_q - d[0]) / (d[1] - d[0]), 0.0, 1.0)))
 	return ok if ok < 10 else T.FREE
 

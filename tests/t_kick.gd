@@ -294,7 +294,8 @@ func test_x4_wants_the_net() -> void:
 	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2] and g[4] < g[3], "%s" % [g])
 
 ## Their kick smash of quality g flies home; slot 0 stands under it at the net and lets go `err` ticks off.
-static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -> Dictionary:
+## `down`: instead of holding, it clicks on the moment and the button stays down that many ticks. `after`: it lets go this much later still.
+static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, down := 0, after := 0) -> Dictionary:
 	var m := MatchSim.new()
 	m.replays = false
 	m.ph = MatchSim.Ph.RALLY
@@ -306,6 +307,8 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -
 	m._hit(2)
 	m.machine = -1.0
 	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": ""}
+	var pressed := -1
+	var held := false
 	for k in 500:
 		var js := m.jump_spot(0)
 		var btn := 0
@@ -314,6 +317,13 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2) -
 			out.y = js[2].y
 			if m.pl[0].st == Pl.IDLE and not out.hit: m.pl[0].p = js[1] + Vector3(side, 0, 0)
 			btn = with if m.bounces == 1 and js[0] > T.LEAD + 1 + err and js[0] < T.LEAD + 25 else 0
+		if down > 0:
+			if pressed < 0 and m.bounces == 1 and js[0] >= 0 and js[0] <= T.LEAD + 1: pressed = k
+			btn = with if pressed >= 0 and k < pressed + down else 0
+		if after > 0 and btn == 0 and held:
+			after -= 1
+			btn = with
+		held = btn != 0
 		m.step([Inp.pack(Vector2.ZERO, Vector2(aim, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
 		for e in m.events:
 			if e.type == "swing" and e.slot == 0 and not e.ok and out.why == "": out.why = e.why
@@ -341,9 +351,12 @@ func test_jump_smash() -> void:
 			h.ok(not r.hit or r["in"], "a touch lands in")
 			if g >= T.tune.kick_finish: h.ok(not r.hit, "the best ones are out of reach")
 			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
-			if absi(err) >= 6: h.ok(not r.hit, "far off is a miss")
+			if err >= 6: h.ok(not r.hit, "far too early is a miss")
 			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
+	for err in [-6, -5, -4]:              # 0.1 s late and less: only just, and only a touch
+		var late := jump(0.78, err)
+		h.ok(late.hit and late["in"] and not late.gone, "%d late is still a touch: %s" % [-err, late])
 	h.ok(jump(0.78, 0).v <= T.X4_TOP + 0.01, "no faster than 75 km/h")
 	for off in [-1.1, -0.7, 0.7, 1.1]:
 		h.ok(jump(0.78, 0, off).gone, "near it is good enough")
@@ -356,8 +369,14 @@ func test_jump_smash() -> void:
 
 ## A mistimed swing from the right place says so: "out of reach" is only for a ball they cannot get to.
 func test_a_mistimed_jump_says_why() -> void:
-	var said := [jump(0.78, 10).why, jump(0.78, -5).why, jump(0.78, 0, 2.4).why]
+	var said := [jump(0.78, 10).why, jump(0.78, -6, 0.0, Inp.LOB, 0.2, 0, 6).why, jump(0.78, 0, 2.4).why]
 	h.ok(said == ["TOO EARLY", "TOO LATE", "OUT OF REACH"], str(said))
+
+## Pressing as the ring shuts is the swing, however long the button then stays down.
+func test_a_click_on_the_moment_jumps() -> void:
+	for down: int in [2, 7, 30]:
+		var r := jump(0.78, 0, 0.0, Inp.FLAT, 0.05, down)
+		h.ok(r.hit and r.gone, "pressed on the moment, held %d ticks: %s" % [down, r])
 
 ## Tapped sideways it leaves through the side door it is aimed at, or the nearer one. Only a perfect one does, anything else is a touch back.
 func test_door_tap() -> void:

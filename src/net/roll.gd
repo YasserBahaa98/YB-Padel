@@ -284,10 +284,10 @@ func advance(delta: float, local: Callable) -> int:
 	alpha = clampf(_acc / T.DT, 0.0, 1.0)
 	return n
 
-## The game reads the aim only on the tick the shot button is let go. The rest of the time the mouse is nobody's business:
+## The game reads the aim only on the tick the shot button goes down or is let go. The rest of the time the mouse is nobody's business:
 ## without it a player's input stands still for long stretches, and what stands still needs no messages and is guessed right.
 static func steady(was: int, v: int) -> int:
-	if Inp.btn(was) & Inp.SHOT and not Inp.btn(v) & Inp.SHOT:
+	if (Inp.btn(was) & Inp.SHOT == 0) != (Inp.btn(v) & Inp.SHOT == 0):
 		return v
 	return v & ~0xFFFF0000 | was & 0xFFFF0000
 
