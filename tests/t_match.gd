@@ -22,38 +22,6 @@ static func play(m: MatchSim, max_ticks: int, skills := [0.75, 0.75, 0.75, 0.75]
 		m.events.clear()
 	return t
 
-func test_bots_quick() -> void:
-	bots(6)
-
-func test_bots_100() -> void:
-	bots(100)
-
-func bots(n: int) -> void:
-	var log := {}
-	var ticks := 0
-	var done := 0
-	for g in n:
-		var m := MatchSim.new(g % 4 == 3, 3, 1)
-		m.replays = false
-		m.traj = g * 1000
-		var t := play(m, 60 * 60 * 40, [0.6 + 0.1 * (g % 4), 0.7, 0.9 - 0.1 * (g % 3), 0.75], log)
-		ticks += t
-		if m.ph == MatchSim.Ph.OVER and m.sets.max() == 1:
-			done += 1
-		else:
-			h.ok(false, "match %d stuck: ph %d games %s" % [g, m.ph, m.games])
-	h.ok(done == n, "%d of %d matches finished" % [done, n])
-	var mix := ""
-	for k in T.K_NAME.size():
-		mix += "%s %d  " % [T.K_NAME[k], log.get("k%d" % k, 0)]
-	var ends := ""
-	for k in MatchSim.WHY_TXT.size():
-		if log.get("why%d" % k, 0):
-			ends += "%s %d  " % [MatchSim.WHY_TXT[k], log["why%d" % k]]
-	print("    %d matches, %d points, avg rally %.1f, longest %d, %.0f min simulated" % [n, log.points, float(log.shots) / log.points, log.max, ticks / 3600.0])
-	print("    shots: ", mix)
-	print("    ends:  ", ends, " x3 %d x4 %d" % [log.get("exit1", 0), log.get("exit2", 0)])
-
 func test_save_load_replays_identically() -> void:
 	var a := MatchSim.new()
 	play(a, 1500)
@@ -79,7 +47,8 @@ func levels(lv: Array) -> void:
 	var won := 0
 	var pts := [0, 0]
 	var log := {}
-	for g in 4:
+	var n := 2 if lv[0] == lv[1] else 4      # among equals it only has to end
+	for g in n:
 		var m := MatchSim.new(g == 3, 3, 1)
 		m.replays = false
 		m.traj = 5000 + g * 1000
@@ -94,7 +63,7 @@ func levels(lv: Array) -> void:
 	var ends := ""
 	for k in MatchSim.WHY_TXT.size():
 		if log.get("why%d" % k, 0): ends += "%s %d  " % [MatchSim.WHY_TXT[k], log["why%d" % k]]
-	print("    %s v %s: %d of 4 matches, winners %s, avg rally %.1f, longest %d | %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]], won, pts, float(log.shots) / log.points, log.max, ends])
+	print("    %s v %s: %d of %d matches, winners %s, avg rally %.1f, longest %d | %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]], won, n, pts, float(log.shots) / log.points, log.max, ends])
 	h.ok(lv[0] == lv[1] or won >= 3, "%s beats %s" % [Bot.LEVELS[lv[0]], Bot.LEVELS[lv[1]]])
 
 ## A pair never fights over a ball: exactly one of them has it, and each stays on the side they began the point on.

@@ -1,79 +1,6 @@
 extends RefCounted
-## Host + 2 clients in one process over a fake link with lag, jitter and loss, on a virtual clock.
+## A host and a guest in one process over a fake link, on a virtual clock: freezes, cuts, broken packets. Whole matches: t_traffic.gd.
 var h
-
-func _run(lag: float, jitter: float, loss: float, games: int, send_every := 1) -> Dictionary:
-	LoopLink.clock = 0.0
-	var clock := func() -> float: return LoopLink.clock
-	var host := Roll.new(MatchSim.new(false, games), true, 0, [true, true, false, false])
-	host.sim.replays = false
-	host.seat = -1
-	var cl: Array[Roll] = []
-	var links := []
-	for i in 2:
-		var c := Roll.new(MatchSim.new(false, games), false, 2 + i)
-		c.time_fn = clock
-		cl.append(c)
-		links.append(LoopLink.pair(lag, jitter, loss, 77 + i))
-	var echo := [0, 0]
-	var f := 0
-	var seen_early := 0
-	var seen_total := 0
-	while host.sim.ph != MatchSim.Ph.OVER and f < 60 * 60 * 20:
-		f += 1
-		LoopLink.clock += 1000.0 / 60.0
-		host.advance(1.0 / 60.0, Callable())
-		for i in 2:
-			var c := cl[i]
-			for b in links[i][0].take(LoopLink.clock):
-				echo[i] = host.host_input(2 + i, Wire.open(b)).time
-			if f % (2 * send_every) == 0:
-				links[i][0].send(host.host_snap([[0, 2 + i, echo[i]]]))
-			for b in links[i][1].take(LoopLink.clock):
-				c.client_snap(Wire.open(b))
-			if c._snap_tick >= 0:
-				c.advance(1.0 / 60.0, func() -> int: return Bot.think(c.sim, c.seat))
-				if f % send_every == 0:
-					links[i][1].send(c.client_packet())
-		host.events.clear()
-		for e in cl[0].events:          # did the client show the host team's contact at the true tick, ahead of time?
-			if e.type == "hit" and e.slot < 2 and e.err >= -1:      # a late release meets the ball at once: nothing left to hide the lag in
-				seen_total += 1
-				if e.tick >= host.sim.tick:
-					seen_early += 1
-
-		cl[0].events.clear()
-		cl[1].events.clear()
-	for k in 240:                        # let the final state arrive
-		LoopLink.clock += 1000.0 / 60.0
-		host.advance(1.0 / 60.0, Callable())
-		for i in 2:
-			for b in links[i][0].take(LoopLink.clock):
-				host.host_input(2 + i, Wire.open(b))
-			links[i][0].send(host.host_snap([[0, 2 + i, 0]]))
-			for b in links[i][1].take(LoopLink.clock):
-				cl[i].client_snap(Wire.open(b))
-			cl[i].advance(1.0 / 60.0, func() -> int: return Inp.none())
-	var s := func(m: MatchSim) -> String: return "%s %s %s ph%d" % [m.sets, m.games, m.pts, m.ph]
-	h.ok(host.sim.ph == MatchSim.Ph.OVER, "match finished")
-	for c in cl:
-		h.ok(s.call(c.sim) == s.call(host.sim), "scores agree: host %s client %s" % [s.call(host.sim), s.call(c.sim)])
-	var hits: int = host.sim.pl[2].hits + host.sim.pl[3].hits
-	print("    lag %d+%d ms loss %.0f%%: %.1f min, client hits %d, rtt %.0f ms, margin %d, corrections/s %.1f, host rewinds %d, contacts shown in sync %d/%d, up %.0f down %.0f kbit/s" % [lag, jitter, loss * 100,
-		f / 3600.0, hits, cl[0].rtt, cl[0].margin, cl[0].corrections * 60.0 / f, host.rewinds, seen_early, seen_total,
-		links[0][1].tx * 8.0 / (f / 60.0) / 1000.0, links[0][0].tx * 8.0 / (f / 60.0) / 1000.0])
-	return {"hits": hits, "early": seen_early, "total": seen_total}
-
-func test_clean() -> void:
-	_run(5, 1, 0.0, 1)
-
-func test_lag120_loss2() -> void:
-	var r := _run(60, 8, 0.02, 2)
-	h.ok(r.hits > 20, "lagged clients still hit the ball (%d)" % r.hits)
-	h.ok(r.total > 20 and r.early > r.total * 0.85, "swing wind-up hides latency: %d of %d contacts in sync" % [r.early, r.total])
-
-func test_relay_rate() -> void:
-	_run(70, 15, 0.0, 1, 2)
 
 func test_wire_roundtrip() -> void:
 	var m := MatchSim.new()
@@ -191,34 +118,6 @@ func test_spectator_ping() -> void:
 		r[1].advance(1.0 / 60, Callable())
 		if f % 30 == 0: l[1].send(r[1].client_packet())
 	h.ok(r[1].rtt < 150, "a 60 ms line is not shown as %.0f ms" % r[1].rtt)
-
-## A client must not call a point that a late save undoes, nor miss one.
-func test_calls_match_the_host() -> void:
-	for sd in [4, 11]:
-		LoopLink.clock = 0.0
-		var host: Roll = _pair(2)[0]
-		host.set_bot(3, false)
-		host.sim.traj = sd * 1000
-		var cl: Array[Roll] = [_pair(2)[1], _pair(3)[1]]
-		var l := [LoopLink.pair(70, 15, 0.0, sd * 10), LoopLink.pair(70, 15, 0.0, sd * 10 + 1)]
-		var echo := [0, 0]
-		var calls := [[], []]
-		for f in 60 * 90:
-			LoopLink.clock += 1000.0 / 60
-			host.advance(1.0 / 60, Callable())
-			for i in 2:
-				for b in l[i][0].take(LoopLink.clock): echo[i] = host.host_input(2 + i, Wire.open(b)).time
-				if f % 2 == 0: l[i][0].send(host.host_snap([[0, 2 + i, echo[i]]]))
-				for b in l[i][1].take(LoopLink.clock): cl[i].client_snap(Wire.open(b))
-				cl[i].advance(1.0 / 60, func() -> int: return Bot.think(cl[i].sim, cl[i].seat))
-				l[i][1].send(cl[i].client_packet())
-			for k in 2:
-				var r: Roll = [host, cl[0]][k]
-				for e in r.events:
-					if e.type in Roll.SURE and (k == 1 or f < 60 * 89): calls[k].append([e.type, e.get("team", -1)])
-				r.events.clear()
-			cl[1].events.clear()
-		h.ok(calls[0].size() > 2 and calls[1].slice(0, calls[0].size()) == calls[0], "seed %d: host %s client %s" % [sd, calls[0], calls[1]])
 
 func test_calls_wait_for_the_host() -> void:
 	for saved: bool in [true, false]:

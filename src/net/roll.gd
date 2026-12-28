@@ -204,7 +204,11 @@ func _changed_by_hand() -> void:
 func _emit(e: Dictionary) -> void:
 	if not is_host and e.type in SURE:
 		_wait.append(e)
-		return
+	else:
+		_announce(e)
+
+## Once only: a tick that is played again after a late input has the same things happen again.
+func _announce(e: Dictionary) -> void:
 	var key := "%s|%s|%s|%s" % [e.type, e.get("slot", ""), e.get("hit", ""), e.get("kind", "")]
 	var last: int = _seen.get(key, -99)
 	if e.tick > last + (4 if e.type == "ball" else 12):
@@ -498,7 +502,7 @@ func _hear_calls(tk: int, ph: int) -> void:
 	while not _wait.is_empty() and _wait[0].tick <= tk:
 		var e: Dictionary = _wait.pop_front()
 		if ph != MatchSim.Ph.RALLY:
-			events.append(e)
+			_announce(e)
 
 ## Clock: keep our inputs arriving a little early, or as a spectator stay a little ahead of the host.
 func _pace(tk: int) -> void:

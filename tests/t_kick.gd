@@ -90,11 +90,29 @@ func test_good_chiquita_is_lifted() -> void:
 			out.append(m.ball.v.length())
 		h.ok(out[0] < out[1] - 1.0 if y < 1.0 else out[0] > out[1] * 0.93, "taken at %.1f m: %s m/s" % [y, out])
 
+## Slice does not have to lift a chiquita or a drop shot: at a normal height, slowly, where flat sends it up.
+func test_slice_pushes_a_chiquita_back() -> void:
+	for touch: int in [Inp.TOP, Inp.SLICE]:
+		for y: float in [0.4, 0.6, 0.8]:
+			var up := []
+			for btn: int in [Inp.FLAT, Inp.SLICE]:
+				var m := strike(Vector3(0.3, 0.8, 7.5), touch | Inp.TOUCH, 1.0, 0, Vector2(0, 0.3))
+				m.bounces = 0; m.crossed = true
+				m.ball.p = Vector3(0, y, -2.0)
+				var q := m.pl[2]
+				q.charge = 0.6; q.err = 0; q.last_q = 1.0; q.ax = 0.0; q.az = 0.7; q.b = btn; q.over = false
+				m._hit(2)
+				var top := 0.0
+				while m.ball.step(T.DT / T.SUB) != Ball.FLOOR: top = maxf(top, m.ball.p.y)
+				up.append(top)
+				h.ok(m.ball.p.z > 3.0 and m.ball.p.z < 8.0, "it lands in: %.1f" % m.ball.p.z)
+			h.ok(up[1] < 1.6 and up[0] > up[1] + 0.4, "met at %.1f m: flat %.2f m high, slice %.2f" % [y, up[0], up[1]])
+
 ## Green spot, a full preparation near the net: that has to be a finisher. A shorter one is worth less, and the event says how much it was.
 func test_perfect_from_the_spot_is_a_great_one() -> void:
 	for x in [[14, 0.45, 0.65], [28, 0.65, 0.86], [58, 0.98, 1.0]]:
-		for clr in [2.0, 3.0, 4.0]:
-			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": x[0], "aim": Vector2(0.1, 0.68)}
+		for pace in [5.0, 6.0, 7.0]:
+			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": pace, "clr": 2.0, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": x[0], "aim": Vector2(0.1, 0.68)}
 			var m := MatchSim.new()
 			S.setup(m, o.duplicate())
 			o.at = m.smash_spot(0)[1] + Vector3(0.2, 0, 0.3)

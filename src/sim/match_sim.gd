@@ -30,7 +30,7 @@ var exited := 0                   # 0 no, 1 over the side, 2 over the back
 var is_serve := false
 var must_bounce := false          # serve return may not be volleyed
 var cord := false
-var dip := false                  # a well-struck chiquita: volleyed low, it has to be lifted
+var dip := false                  # a well-struck chiquita or drop shot: volleyed low, it has to be lifted
 var rally := 0
 var winner := -1                  # of the last point / match
 var why := Why.NONE
@@ -667,7 +667,8 @@ static func feet_at(p: Vector3, b: Vector3, k: int, z: float, over: bool) -> flo
 	var step_ := T.GLIDE * clampi(k, 0, T.STEP_T) * T.DT
 	if stretch.length() - step_ >= (T.REACH_OVER if over else T.REACH):
 		return -1.0
-	var set_ := T.SET * (0.4 if over else 1.0)                       # an overhead forgives less
+	var set_: float = T.SET[int(over)]                               # an overhead forgives less
+	step_ = T.GLIDE * T.STEP_T * T.DT                                # the perfect spot stays the same size until the ball is there, so the light never goes out under them
 	return clampf(1.0 - (gap.length() - step_ - set_) / ((T.REACH - set_) * (0.7 if over else 1.0)), 0.0, 1.0)
 
 ## The button was released: look ahead along the ball's real path and commit to a contact tick.
@@ -821,6 +822,8 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 		return T.K.LOB
 	if touch:
 		return T.K.DROP if q.b & Inp.SLICE else T.K.CHIQUITA
+	if _pushes(q):
+		return T.K.SLICE
 	if c <= 0.0:
 		return T.K.BLOCK
 	if bounces == 0:
@@ -828,6 +831,10 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 	if walled and ball.p.y > T.BAJADA_Y and not q.b & Inp.SLICE:
 		return T.K.BAJADA
 	return T.K.SLICE if q.b & Inp.SLICE else T.K.FLAT
+
+## The answer to a chiquita or a drop shot: slice takes the pace out and pushes it back at a normal height, anything else has to lift it.
+func _pushes(q: Pl) -> bool:
+	return q.b & Inp.SHOT == Inp.SLICE and last_kind in [T.K.CHIQUITA, T.K.DROP] and not q.over and not walled and absf(ball.p.z) < T.SERVICE
 
 ## From outside, is the straight way from a to b through the open doorway?
 static func door_open(a: Vector3, b: Vector3) -> bool:
@@ -863,9 +870,11 @@ static func filled(c: float) -> float:
 	var a := 1.0 + T.CHARGE_EASE
 	return clampf((a - sqrt(a * a - 4.0 * T.CHARGE_EASE * clampf(c, 0.0, 1.0))) / (2.0 * T.CHARGE_EASE), 0.0, 1.0)
 
-## What the footwork leaves of a shot: it drops quickly to 80% at 0.8, then slowly, 70% at 0.3.
+## What the footwork leaves of a shot: 80% a small step off (0.8), 60% where a bad spot begins (T.FOOT_OK), and from there on slowly less.
 static func placed(foot: float) -> float:
-	return foot if foot > T.FEET_OFF else lerpf(T.FEET_0, T.FEET_OFF, foot / T.FEET_OFF)
+	if foot > T.FEET_OFF:
+		return foot
+	return remap(foot, T.FOOT_OK, T.FEET_OFF, T.FEET_BAD, T.FEET_OFF) if foot > T.FOOT_OK else lerpf(T.FEET_0, T.FEET_BAD, foot / T.FOOT_OK)
 
 ## How good a shot is, 0..1: how long it was prepared counts most, then where the feet were. `edge` is what a very early or late release leaves of it.
 static func quality(prep: float, foot: float, edge := 1.0) -> float:
@@ -940,7 +949,7 @@ func room(i: int, k: int) -> int:
 	var v := (path_at(k) - path_at(k - 1)) * T.HZ
 	return block_ok(last_kind, bite, v, path_at(k).z * zs(team(i)), zs(team(i)))
 
-## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now, and it will be a proper one, ticks until then for a ball that wants the exact one, else T.FREE].
+## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now, only ever from the perfect spot, ticks until then for a ball that wants the exact one, else T.FREE].
 ## Most balls take any moment in the last quarter of a second. Only a jump, a real smash and a vibora ask for the right one, and that one builds up.
 func cue(i: int, ahead := 0.0) -> Vector3:
 	var q := pl[i]
@@ -961,8 +970,8 @@ func cue(i: int, ahead := 0.0) -> Vector3:
 			foot = 1.0 if lit(i, 0.1) else feet_at(q.p, b, k, zs(team(i)), b.y > T.OVER_MIN)
 			ok = room(i, k)
 			if ok >= T.FREE:
-				return Vector3(foot, float(foot > T.FOOT_OK and k - ahead <= T.OPEN), T.FREE)
-	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if ok > 0 or foot > T.FOOT_OK else 0.8), k - ahead - T.LEAD - ok - 0.5)
+				return Vector3(foot, float(foot >= 1.0 and k - ahead <= T.OPEN), T.FREE)
+	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if foot >= 1.0 else 0.8), k - ahead - T.LEAD - ok - 0.5)
 
 ## Ticks off the beat that still get a racket on a ball jumped at, at this height.
 static func jump_ok(y: float) -> int:
@@ -980,6 +989,7 @@ func _hit(i: int) -> void:
 	var serving := ph == Ph.TOSS
 	var k := shot_kind(q, tm, serving)
 	var d: Array = T.SHOT[k]
+	var push := k == T.K.SLICE and _pushes(q)
 	var aim := Vector2(q.ax, q.az)
 	var over_there := k == T.K.SAVE and q.p.z * z < 0.0      # round on their half: it goes where it is aimed, a bad hit only strays from there
 	var kill := over_there and net_kill(q.p, z, aim)
@@ -1049,6 +1059,8 @@ func _hit(i: int) -> void:
 			dep = lerpf(T.tune.lob_d0, T.tune.lob_d1, clean)     # its depth is earned, not aimed
 	elif not over_there:
 		dep = maxf(dep * (1.0 - 0.35 * short), minf(dep, 3.2))
+		if push:
+			dep = clampf(dep, 4.0, T.PUSH[2])
 	if k in [T.K.DROP, T.K.CHIQUITA] and not over_there:      # these go wrong the other way: too deep
 		dep = minf(aimed + 1.6 * (1.0 - c), 5.5)
 	if serving:
@@ -1095,10 +1107,13 @@ func _hit(i: int) -> void:
 		pace = lerpf(T.tune.kick_p0, T.tune.kick_p1, grade) * (1.05 if full else 1.0)
 	elif k == T.K.RULO:
 		pace = lerpf(d[0], d[1], grade)
-	# a good chiquita is at their feet: whoever takes it in the air has to get under it
-	var dig := smoothstep(T.DIG[0], T.DIG[1], ball.p.y) if dip and bounces == 0 and not lob and not q.over else 0.0
+	# a good chiquita or drop shot is at their feet: whoever takes it in the air has to get under it, or push it back with slice
+	var dig := smoothstep(T.DIG[0], T.DIG[1], ball.p.y) if dip and bounces == 0 and not lob and not q.over and not push else 0.0
 	clr += 1.3 * dig
 	pace = lerpf(pace, minf(pace, 9.0), dig)
+	if push:
+		pace = lerpf(T.PUSH[0], T.PUSH[1], c)
+		clr += T.PUSH[3] - d[4]
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
 	if k == T.K.SMASH or k == T.K.KICK:      # a really bad one is a present: slow, and it sits up
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], c if k == T.K.SMASH else grade)
@@ -1262,7 +1277,7 @@ func _hit(i: int) -> void:
 	walled = false
 	crossed = ball.p.z * z < 0.0 and not serving      # struck from outside their half: it is over there already
 	cord = false
-	dip = k == T.K.CHIQUITA and c >= 0.7
+	dip = k in [T.K.CHIQUITA, T.K.DROP] and c >= 0.7
 	exited = 0
 	is_serve = serving
 	must_bounce = serving

@@ -26,7 +26,7 @@ const HOW := {
 		["Glass", "Let it bounce, let it come off the glass, then play it."],
 		["Smashes", "At the net tap exactly when the ring closes, or let it go by and play it off the glass. Only a poor one can be hit back hard."],
 		["Lob", "After a hard attack your drives from the back are slower, a lob is not. Prepare it well, then run to the net."],
-		["Touch", "Ctrl or LB with the kick smash button is a chiquita to their feet, with slice a drop shot."],
+		["Touch", "Ctrl or LB with the kick smash button is a chiquita, with slice a drop shot. Answer both with slice, or you lift them."],
 		["Exit save", "The ball left the cage? Run out of the side door and play it before it bounces twice."],
 		["Golden point", "At 40-40 the next point takes the game."],
 	],

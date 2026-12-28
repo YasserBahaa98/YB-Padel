@@ -1365,10 +1365,10 @@ func heat() -> void:
 		say.call("HIGH BALL" if j else "NORMAL BALL", Vector2(520, 24), 44)
 		say.call("with the footprints" if j else "forehand left of the ball, backhand right", Vector2(520, 78), 26, 500)
 		say.call("ball", Vector2(0.27, 0.0), 24)
-		say.call("inner line: perfect feet     dashed: the ball lights up inside it     outer line: out of reach", Vector2(520, 1030), 24, 500)
+		say.call("inner line: 100%, the ball lights up     dashed: beyond it 60% at most     outer line: out of reach", Vector2(520, 1030), 24, 500)
 		var mid := Vector2(-0.28, 0.3) if j else Vector2(T.LAT, T.FWD)
 		say.call("100%", mid + (Vector2(0, 0.42) if j else Vector2.ZERO), 30)
-		for g: Array in [[0.8, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.8))], [0.3, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.3))]]:
+		for g: Array in [[0.8, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.8))], [0.15 if j else 0.4, "%d%% at most" % roundi(100 * MatchSim.quality(1.0, T.FOOT_OK))]]:
 			for r in 200:
 				var way := Vector2(0.75, 0.66) if j else Vector2(0.35, 0.94)
 				var p := mid + way * r * 0.01
@@ -1785,6 +1785,9 @@ func drill_quality() -> void:
 
 func drill_defend() -> void:
 	await drill(["BAJADA", "BLOCK A SMASH", "LOB YOUR WAY OUT", "PUNISH A POOR SMASH"])
+
+func drill_push() -> void:
+	await drill(["PUSH IT BACK", "CHIQUITA", "STAND RIGHT", "VOLLEY", "BLOCK A SMASH"])
 
 func drill_fence() -> void:
 	await drill(["READ THE FENCE"])

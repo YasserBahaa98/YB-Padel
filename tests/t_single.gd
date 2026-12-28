@@ -30,13 +30,13 @@ func _play(narrow: bool, seed_: int, skill: float) -> Array:
 	return [shots, points, aces, exits, m.tick / 3600]
 
 func test_bots_full() -> void:
-	_bots(false)
+	_bots(false, [Bot.SKILL[1]])
 
 func test_bots_narrow() -> void:
-	_bots(true)
+	_bots(true, [Bot.SKILL[0], Bot.SKILL[2]])
 
-func _bots(narrow: bool) -> void:
-	for skill: float in Bot.SKILL:
+func _bots(narrow: bool, skills: Array) -> void:
+	for skill: float in skills:
 		var a := _play(narrow, 900, skill)
 		print("    %s skill %.2f: %d points, avg rally %.1f, no return %d, left the court %d, %d min" % ["singles court" if narrow else "full court   ", skill, a[1], float(a[0]) / a[1], a[2], a[3], a[4]])
 

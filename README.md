@@ -46,14 +46,14 @@ Nothing is random. The same preparation, feet and aim always give the same shot.
 
 - **Swing.** Hold a shot button to prepare and let go to swing. Any moment in the last quarter of a second before the ball is there gives the very same shot.
 - **Preparation.** How long you hold makes the shot good: harder, and where you aimed it. The arc beside your player fills while you hold. It takes about 0.8 s and counts from the moment the other side hits the ball, so you may hold earlier but it does not help. In a quick exchange at the net it fills faster, as low as 0.2 s, but not against a smash or a vibora. Dashing while you hold empties a fifth of the arc. The arc fills quickly at first and clearly slower towards the end: the first half takes about 0.35 s, the rest 0.45 s. No ball ever flies faster than 130 km/h.
-- **When to let go.** The ball itself shows it: at the moment to let go it turns white in a small disc of green light, and any time while it is lit is fine. From a bad spot it never lights up. Can be switched off in Settings.
+- **When to let go.** The ball itself shows it: at the moment to let go it turns white in a small disc of green light, and any time while it is lit is fine. It only lights up while you stand in the perfect spot. Can be switched off in Settings.
 - **Serve.** Hold a shot button: the ball drops and a white line climbs an arc beside you. Let go in the green, 0.12 s in the middle of it. Early is weak and short, late is long and soon a fault. Flat is the fastest, the kick smash button bends it away sideways like a vibora, slice is slow (about 55 km/h), dips, lands short and barely hops. Start at once and you can run it down, a little late it takes a dash.
 - **How the ball comes.** A slow ball between chest and head can be hit harder, one near the floor or flying fast across you softer.
 - **Smashes and viboras.** The only balls, with the jump at the net, that want an exact moment: a ring closes on the ball, and when it is shut and green, let go. How exact depends on how well it was hit. A great smash at the net leaves one frame (17 ms), right behind the service line three, a vibora at the net nine, behind the service line any moment will do. Such a ball can only be blocked. Only a really poor smash, under 35%, can be volleyed back hard: it is slow, about 50 km/h, and sits up. Off the glass none of this counts.
 - **What you read after a shot.** PERFECT, GOOD, SO-SO or POOR, and what it lost most by.
 - **One press.** Every extra press within half a second spoils the next shot a little more, and a missed swing takes longer to recover from.
 - **Timing record.** In every match the game writes down how early or late each real player let go, bots left out, to `timing.csv` in `%APPDATA%\Godot\app_userdata\YB Padel`. The file never leaves your computer.
-- **Feet.** Nothing pulls you to the ball. Stand one step beside it: a small step off costs a fifth of the shot, a bad spot a third of it, and too far away is a miss. Holding a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and hold second. Standing still as the opponent hits gives you a fast first step.
+- **Feet.** Nothing pulls you to the ball. Stand one step beside it: a small step off costs a fifth of the shot, a bad spot 40% and more, and too far away is a miss. Holding a shot slows you to under half speed and backing away from the net is slower than running in, so arrive first and hold second. Standing still as the opponent hits gives you a fast first step.
 - **Overheads.** A high ball is met long before it lands, so a circle shows where to stand for the smash. It turns green when you are there. Too far back still gives an overhead, only a weaker one. No circle means you cannot get there: let it bounce.
 - **Lobs.** Aim only left or right: the depth is earned. Well prepared, a lob climbs over the net players and dives down deep behind the service line, too quick to reach from the net. A perfect one also catches everyone within 5 m of the net flat-footed for half a second, unless they were already moving back. Off the floor it jumps up high and only just touches the glass. A hasty or stretched one floats up much higher, hangs and lands short, ready to be smashed. Winning flat smashes only work from within 5.2 m of the net.
 - **Ball trail.** Its colour tells how hard the ball was hit. Blue: slow (slice, bandeja, drop shot, chiquita). White: normal (flat, volley, block, serve, lob). Red: power (smash, jump smash, vibora, rulo, and a hard hit after the glass). Green: kick smash, jumps high.
@@ -67,8 +67,9 @@ Nothing is random. The same preparation, feet and aim always give the same shot.
 |---|---|
 | Drive, slice, lob | The flat, slice and lob buttons from the back |
 | Volley | Any shot button before the ball bounces |
-| Chiquita | Touch + kick smash button: slow, at the feet of the net players. A good one has to be lifted by whoever volleys it |
-| Drop shot | Touch + slice |
+| Chiquita | Touch + kick smash button: slow, at the feet of the net players. A good one has to be lifted by whoever volleys it, unless they push it back with slice |
+| Drop shot | Touch + slice. Volleyed low, a good one has to be lifted just like a chiquita |
+| Push | Slice against a chiquita or drop shot from inside your service line: slow, at a normal height, so you keep the net |
 | Off the glass | Let it bounce and come off the wall, then play it. The ball lights up when it comes back to you |
 | Bajada | Hit a ball at head height or higher as it comes off your back glass: one of the hardest shots there is |
 | Bandeja | Slice on a high ball: safe, keeps you at the net |
@@ -103,7 +104,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 `NOTES.md` explains the design and the decisions.
 
 ```
-./t.sh                     all tests (about 6 minutes, 100 bot matches included)
+./t.sh                     all tests, side by side (about 40 seconds), failures only
 ./t.sh shots               only the tests whose name contains "shots"
 ./net_test.sh direct 60    host and two clients through the live Worker, 60 ms each way, 2 % loss
 ./t.sh traffic            messages per second, and how far players and ball are from the truth (SEEDS=6 for averages)

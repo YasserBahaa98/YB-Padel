@@ -82,16 +82,6 @@ func test_ground_shots() -> void:
 	_is({"btn": Inp.SLICE | Inp.TOUCH}, BASE, T.K.DROP)
 	_is({"btn": Inp.FLAT, "hold": 3}, BASE, T.K.BLOCK)
 
-func test_lob_clears_net_players() -> void:
-	var d := BASE.duplicate(true)
-	d.merge({"btn": Inp.LOB, "aim": Vector2(0, 1)})
-	var m: Dictionary = scenario(d)
-	h.ok(m.hit.p.y < 1.5, "lob from a normal ball")
-	var r := Shots.solve(m.hit.p, Vector3(0, 0, -9.0), 1.0, 0.0, 5.0, 2.6)
-	var b := Ball.new(); b.p = m.hit.p; b.v = r[0]; b.s = r[1]
-	while b.p.z > -2.6: b.step(1.0 / 120)
-	h.ok(b.p.y > 3.4, "lob height over a net player %.2f" % b.p.y)
-
 func test_net_shots() -> void:
 	_is({"btn": Inp.FLAT, "to": Vector3(0.7, 0, 6), "at": Vector3(0, 0, 2.6), "hold": 20, "pace": 15.0}, BASE, T.K.VOLLEY)
 

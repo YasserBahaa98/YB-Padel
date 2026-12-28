@@ -22,7 +22,7 @@ const LESSONS := [
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to switch the camera. There are five views and you can change them in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
 	{"t": "WATCH THE BALL", "s": "The ball itself tells you: when it turns white in a disc of green light, let go. Hold {flat} until then. Any moment while it is lit gives the very same shot, so there is no hurry. Once is enough: mashing the button spoils it.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "n": 3},
 	{"t": "PREPARE", "s": "This is what makes a shot good: how long you were ready before you hit it. Hold {flat} early and the arc beside you fills. Green, all the way up, is your best shot, harder and just where you aim. You may hold before the coach hits, but it only counts from there on. Dash first and hold second: a {dash} while you hold empties a fifth of the arc.", "feed": DEEP, "kind": [T.K.FLAT], "key": "flat", "good": true, "charge": 0.95, "n": 2},
-	{"t": "STAND RIGHT", "s": "Your feet count too: a small step off costs a fifth of the shot, a bad spot a third of it. Run into the circle first, one step beside the ball. It turns green: now they are perfect. From a bad spot the ball never lights up: you can hit it, but not well. Holding {flat} slows you down, so arrive first.",
+	{"t": "STAND RIGHT", "s": "Your feet count too: a small step off costs a fifth of the shot, a bad spot close to half of it. Run into the circle first, one step beside the ball. It turns green: now they are perfect. The ball only lights up from the perfect spot: from anywhere else you can hit it, but not as well. Holding {flat} slows you down, so arrive first.",
 		"feed": {"at": Vector3(-1.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(1.9, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": [T.K.FLAT], "key": "flat", "foot": true, "n": 2},
 	{"t": "AIM", "s": "Point the {aim} at the other side: the marker there is where the ball goes. Land one in each green circle.", "feed": DEEP, "kind": [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.LOB, T.K.CHIQUITA], "key": "flat", "zone": [Vector3(-2.7, 0, -7.0), Vector3(2.7, 0, -7.0)], "n": 2},
 	{"t": "SLICE", "s": "Hold {slice}. Slower and lower, and it drops straight down off the glass. Its trail is blue.", "feed": DEEP, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 1},
@@ -53,6 +53,8 @@ const LESSONS := [
 	{"t": "BANDEJA AND VIBORA", "s": "Not sure of the smash? {slice} on a high ball. Short hold: a calm bandeja that keeps you at the net. Long hold: a nasty vibora that skids low and off sideways.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "DROP SHOT", "s": "Hold {touch} together with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
 	{"t": "CHIQUITA", "s": "{touch} with {top}: slow and low, at the feet of the net players. Hit it well and whoever takes it in the air has to lift it. That is your chance.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
+	{"t": "PUSH IT BACK", "s": "Now the coach plays one at your feet. Anything hard would have to be lifted, high and slow, right into their hands. Hold {slice} instead: it takes the pace out and pushes the ball back at a normal height, and the net stays yours. It works on drop shots too.",
+		"feed": {"at": Vector3(0, 0, 2.7), "from": Vector3(0.2, 0.9, -8), "to": Vector3(0.75, 0, 3.6), "pace": 11.0, "clr": 0.12, "top": 5.0, "k": T.K.CHIQUITA, "dip": true}, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 2},
 	{"t": "EXIT SAVE", "s": "Their smash is about to leave the cage, on one side and then the other. Follow the arrow, run out of the side door, and bring it back before it bounces twice. {flat} drives it, {slice} is softer, {lob} goes high over the fence.",
 		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "flat", "n": 2},
 	{"t": "SAVE FROM THEIR HALF", "s": "This one leaves over their half. Out of the door and round the net post. From here every button does the same and the ball goes where you aim. If the fence is in the way it is lobbed over it. Aim right down at the net and, when the marker turns yellow, it is driven straight into it: the worse you are prepared, the further it strays.",
@@ -374,6 +376,7 @@ func _feed(f: Dictionary) -> void:
 	m.last_slot = 2
 	m.last_kind = f.get("k", T.K.FLAT)
 	m.bite = f.get("bite", 0.7)
+	m.dip = f.get("dip", false)
 	m.rally = 2
 	m.bounces = 0
 	m.exited = 0
@@ -509,7 +512,7 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 		if e.load > 0.97:
 			return "Good, but not perfect: fully prepared, but a step off the spot."
 		return "Good, but not perfect: only %d%% prepared. Hold earlier." % roundi(e.load * 100.0)
-	if (l.has("foot") or l.get("good", false)) and e.foot <= T.FOOT_OK:
+	if e.foot < 1.0 if l.has("foot") else l.get("good", false) and e.foot <= T.FOOT_OK:
 		return "From the wrong spot. Stand one step beside the ball before you swing."
 	if e.load < float(l.get("charge", 0.0)) and m.pl[0].lost > 0:
 		return "You dashed while holding, that cost a fifth of the arc. Dash first, then hold."

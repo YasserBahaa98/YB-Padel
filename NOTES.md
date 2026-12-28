@@ -7,7 +7,7 @@
 - `src/view`: `match_view.gd` turns the sim into pictures (camera, effects, replays), `fruit.gd` animates, `arena.gd` is the venue, `controls.gd` reads input.
 - `src/ui`: HUD, menus, settings.
 - `worker`: room codes, WebRTC signalling and packet relay. One hibernating Durable Object per room.
-- `tests`: `t_*.gd`, run by `t.sh`. `shots.gd` and `bench.gd` in `src` are the visual and speed checks.
+- `tests`: `t_*.gd`, run by `t.sh`. Whole matches over a fake network are in `t_traffic.gd` and use the same sending code as the game (`Roll.host_send`); one match has only about 27 contacts, so its limits are loose and `SEEDS=5` gives real averages. `shots.gd` and `bench.gd` in `src` are the visual and speed checks.
 
 ## Decisions
 

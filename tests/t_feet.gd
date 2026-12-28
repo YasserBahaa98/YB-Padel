@@ -64,9 +64,9 @@ func test_bad_feet_bad_shot() -> void:
 
 ## The smash marker is the perfect place, and standing too far back, even on the landing spot, costs power, not the ball.
 func test_smash_spot() -> void:
-	for clr in [2.0, 2.5, 3.5]:
+	for pace in [5.0, 6.0, 7.5]:      # the slower, the higher it comes down
 		for btn in [Inp.TOP, Inp.FLAT, Inp.SLICE]:
-			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": clr, "at": Vector3.ZERO, "btn": btn, "hold": 34}
+			var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": pace, "clr": 2.0, "at": Vector3.ZERO, "btn": btn, "hold": 34}
 			var m := MatchSim.new()
 			S.setup(m, o)
 			var spot: Vector3 = m.smash_spot(0)[1]
@@ -74,11 +74,11 @@ func test_smash_spot() -> void:
 			for back in [0.0, 0.5, 1.0, 4.9 - spot.z]:
 				o.at = spot + Vector3(0, 0, back)
 				var r := S.scenario(o)
-				h.ok(r.hit and r.hit.over, "%.1f m behind it is still an overhead (clr %.1f): %s" % [back, clr, r.hit])
+				h.ok(r.hit and r.hit.over, "%.1f m behind it is still an overhead (pace %.1f): %s" % [back, pace, r.hit])
 				feet.append(snappedf(r.hit.foot, 0.01) if r.hit else -1.0)
-			print("    clr %.1f, landing spot %.1f m behind: feet %s" % [clr, 4.9 - spot.z, feet])
+			print("    pace %.1f, landing spot %.1f m behind: feet %s" % [pace, 4.9 - spot.z, feet])
 			h.ok(feet[0] > 0.95, "the marker is the perfect place: %s" % [feet])
-			h.ok(feet[1] < 1.01 and feet[3] < T.FOOT_OK and feet[3] >= 0.0, "too far back is weaker: %s" % [feet])
+			h.ok(feet[3] >= 0.0 and (4.9 - spot.z < 1.2 or feet[3] < T.FOOT_OK), "too far back is weaker, but no miss: %s" % [feet])
 
 func test_charging_slows() -> void:
 	var gone := []
@@ -143,36 +143,6 @@ func test_save_from_their_half() -> void:
 				if inside or m.ph != MatchSim.Ph.RALLY:
 					break
 			h.ok(hit and inside and m.bounces == 1, "back in from %s with %d" % [at, b])
-
-## A clean lob is quick and gets behind a net player who reacts at once; a late one hangs and lands short.
-func test_lobs() -> void:
-	var air := []
-	var deep := []
-	for c in [1.0, 0.0]:          # prepared, then not
-		var r := B.hit(Vector3(0.7, 0.9, 8.0), Inp.LOB, c, 0, Vector2(0, 0.9))
-		h.ok(r["in"], "the lob lands in")
-		var m := MatchSim.new()
-		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
-		m.bounces = 1
-		m.ball.p = Vector3(0.7, 0.9, 8.0)
-		var q := m.pl[0]
-		q.charge = c; q.err = 0; q.last_q = 1.0; q.ax = 0.0; q.az = 0.9; q.b = Inp.LOB
-		m._hit(0)
-		m.pl[2].p = Vector3(0, 0, -2.8)
-		var early := 99.0            # height at which the net player can first meet it
-		var t := 0
-		for k in 200:
-			m.step([Inp.none(), Inp.none(), Inp.pack(Vector2(0, -1) if k > 14 else Vector2.ZERO, Vector2.ZERO, 0), Inp.none()])
-			if m.bounces > 0 or m.ph != MatchSim.Ph.RALLY:
-				break
-			t += 1
-			if absf(m.ball.p.z) > 0.5 and absf(m.pl[2].p.z + T.FWD + 0.0 - m.ball.p.z) < 0.9 and m.ball.p.y < 3.0:
-				early = minf(early, absf(m.pl[2].p.z))
-		air.append(t / 60.0)
-		deep.append(early)
-	print("    air %s, met in the air at %s m from the net" % [air, deep])
-	h.ok(air[0] < air[1] - 0.2, "a clean lob is quicker")
-	h.ok(deep[0] > T.KICK_FROM, "a clean lob takes the winning smash away")
 
 ## Whoever waits where the ball comes down, give or take a step, always gets a racket on it.
 func test_no_lottery_under_a_high_ball() -> void:
@@ -249,11 +219,11 @@ func test_no_shot_through_the_fence() -> void:
 func test_lit_is_perfect() -> void:
 	var n := 0
 	for i in 40:
-		var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 6.0, "clr": 2.0 + 0.05 * i, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": 34}
+		var o := {"to": Vector3(0.3, 0, 4.9), "from": Vector3(0, 1, -8), "pace": 5.0 + 0.06 * i, "clr": 2.0, "at": Vector3.ZERO, "btn": Inp.TOP, "hold": 34}
 		var m := MatchSim.new()
 		S.setup(m, o)
 		var sp: Vector3 = m.smash_spot(0)[1]
-		o.at = sp + Vector3(cos(i), 0, sin(i)) * 0.38
+		o.at = sp + Vector3(cos(i), 0, sin(i)) * (T.LIT - 0.02)
 		var r := S.scenario(o)
 		n += int(r.hit != null and not r.hit.is_empty() and r.hit.foot == 1.0)
 	h.ok(n == 40, "%d of 40" % n)

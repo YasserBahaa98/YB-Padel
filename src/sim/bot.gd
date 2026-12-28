@@ -253,6 +253,8 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 			return [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
 		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts
 	if air and near < 5.0:
+		if m.dip and b.y < T.DIG[0]:                 # no lifting it for them: push it back to their feet
+			return [Inp.SLICE, Vector2(gap, 0.6)]
 		if foes == 0 and r < 0.15:
 			return [Inp.SLICE | Inp.TOUCH, Vector2(gap, 0.2)]
 		return [Inp.FLAT, Vector2(gap, 0.85)]

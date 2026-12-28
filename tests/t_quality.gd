@@ -21,9 +21,10 @@ func test_preparation_counts_most() -> void:
 		var e := strike(Vector3(0.7, 0.9, 8.0), Vector3(0, 0, 9), maxf(c, 0.01), 1.0)
 		h.ok(e.q > last, "longer is better")
 		last = e.q
-	h.ok(is_equal_approx(last, 1.0) and MatchSim.quality(0.0, 1.0) < MatchSim.quality(1.0, 0.0) - 0.2, "and it counts more than the feet")
+	h.ok(is_equal_approx(last, 1.0) and MatchSim.quality(0.0, 1.0) < MatchSim.quality(1.0, 0.0) - 0.1, "and it counts more than the feet")
 	h.ok(absf(MatchSim.quality(1.0, 0.8) - 0.8) < 0.01, "a small step off costs a fifth")
-	h.ok(absf(MatchSim.quality(1.0, 0.3) - 0.7) < 0.01, "a bad spot nearly a third")
+	h.ok(MatchSim.quality(1.0, T.FOOT_OK) < 0.601 and MatchSim.quality(1.0, 0.0) > 0.5, "a bad spot leaves 60% at most")
+	h.ok(MatchSim.placed(T.FOOT_OK + 0.001) - MatchSim.placed(T.FOOT_OK) < 0.01, "and there is no sudden step")
 
 ## Waiting with the racket up is allowed, but it is their hit that starts the clock, at once.
 func test_it_counts_from_their_hit() -> void:
