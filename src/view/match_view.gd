@@ -321,10 +321,13 @@ func _live(dt: float) -> void:
 		d.serve = m.ph == MatchSim.Ph.SERVE and i == m.server()
 		d.reach = 1.0 - q.last_q if q.hit_at > 0 and not (m.ph == MatchSim.Ph.TOSS) else 0.0
 		d.live = m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY]
+		d.calm = teach and i == 2 and m.ph != MatchSim.Ph.RALLY      # a coach who waits for ever stands, instead of bouncing on his toes for ever
 		d.style = int(who[i].char) + m.pts[0] + m.pts[1] * 3 + m.games[0] + i
 		if d.mood < 0 and m.last_team == tm and m.last_slot != i and m.last_slot >= 0:      # the partner's look
 			d.look = fruits[m.last_slot].position + Vector3(0, 1.3, 0)
 		_reflexes(m, i, q, tm, shown, now)
+		if _leap[i] > 0.0:
+			_leap_on(i, q, d, dt)
 		d.yaw = _facing(i, tm, m, shown)
 		fruits[i].drive(d, dt)
 		tags[i].visible = who[i].me or d.live      # names step aside for the call-out
@@ -453,6 +456,31 @@ func _signal(m: MatchSim, s: int, dt: float) -> void:
 	if green > was:
 		_pop = 1.0
 	_pop = move_toward(_pop, 0.0, dt * 6.0)
+
+const LEAP_UP := 10.0             # ticks up and down of a jump at a ball nobody can reach
+const LEAP_DOWN := 21.0
+var _leap := [0.0, 0.0, 0.0, 0.0]   # ticks left of it, per player: a picture only, the game just sees a miss
+var _leap_to: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+
+## A swing from inside the service line at a ball that will pass high over the net: they go up for it all the same.
+func _too_high(m: MatchSim, i: int) -> bool:
+	var z := MatchSim.zs(MatchSim.team(i))
+	return m.ph == MatchSim.Ph.RALLY and m.bounces == 1 and MatchSim.team(i) != m.last_team and m.ball.p.z * z > -0.05 and m.ball.v.z * z < 0.0 \
+		and absf(m.pl[i].p.z) <= T.SERVICE and _way_up(m)
+
+func _leap_on(i: int, q: Pl, d: Dictionary, dt: float) -> void:
+	_leap[i] = 0.0 if q.st == Pl.CHARGE else maxf(0.0, _leap[i] - dt * 60.0)
+	if _leap[i] <= 0.0:
+		return
+	d.hit_in = _leap[i] - LEAP_DOWN
+	d.st = Pl.SWING if d.hit_in > 0.0 else Pl.RECOVER
+	d.t = LEAP_UP + LEAP_DOWN - _leap[i]
+	d.over = true
+	d.jump = true
+	d.side = 1
+	d.tap = 0.0
+	d.reach = 0.0
+	d.contact = _leap_to[i]
 
 var _high := false               # this kick smash comes home over the net higher than anybody can jump
 
@@ -707,8 +735,12 @@ func _event(e: Dictionary) -> void:
 				called.emit("BYE BYE", "Over the back wall", UI.LEMON)
 		"point": _on_point(e)
 		"swing":
+			var high: bool = not e.ok and _too_high(m, e.slot)
+			if high:
+				_leap[e.slot] = LEAP_UP + LEAP_DOWN
+				_leap_to[e.slot] = m.pl[e.slot].p + Vector3(0, T.JUMP_TOP - 0.2, -0.2 * MatchSim.zs(MatchSim.team(e.slot)))
 			if e.slot == roll.seat and not e.ok and m.playable(e.slot):
-				popped.emit(e.get("why", "OUT OF REACH"), roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
+				popped.emit("TOO HIGH" if high else e.get("why", "OUT OF REACH"), roll.pl_pos(e.slot) + Vector3(1.5 * MatchSim.zs(MatchSim.team(e.slot)), 1.75, 0), UI.CORAL, 32)
 		"fault": called.emit("FAULT", "Second serve", UI.DIM)
 		"let": called.emit("LET", "Clipped the tape. Again.", UI.DIM)
 		"dash":

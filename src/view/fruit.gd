@@ -536,7 +536,7 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 			o.chest = -0.25; o.hip = -0.2; o.fl = Vector3(0, 0, 0.12); o.fr = Vector3(0, 0, -0.10)
 		else:                                              # racket head floats from side to side
 			o.hand += Vector3(sin(_t * 2.1) * 0.02, sin(_t * 8.4) * 0.010, 0)
-			var up := (1.0 - _ss(spd, 0.4, 1.4)) if d.live and d.mood == 0 and d.emote == 0 else 0.0
+			var up := (1.0 - _ss(spd, 0.4, 1.4)) if d.live and d.mood == 0 and d.emote == 0 and not d.get("calm", false) else 0.0
 			if up > 0.0:                                   # on the toes: weight goes foot to foot, light heel up
 				var s := sin(_t * 4.1) * up
 				o.root = Vector3(s * 0.085, 0, 0); o.tilt = -s * 0.080; o.hip = s * 0.18; o.chest = -s * 0.12

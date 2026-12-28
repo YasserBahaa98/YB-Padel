@@ -1247,7 +1247,7 @@ func _hit(i: int) -> void:
 		ball.kick = lerpf(-0.5, ball.kick, grade)
 		while ball.kick > -0.85 and Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
 			ball.kick -= 0.05
-	elif k == T.K.KICK and not (full and Shots.back(ball.p, ball.v, ball.s, ball.kick) > 0.0 and (x4 or not Shots.over_back)):
+	elif k == T.K.KICK and not (full and _home_for_good(grade, x4)):
 		for n in 5:                  # aimed too short to come back: it bounces deeper, as far as it has to
 			if _kick_back(grade) or machine >= 0.0:      # the lab wants it exactly there
 				break
@@ -1358,6 +1358,11 @@ func _through_door(p: Vector3, z: float, sx: float) -> float:
 	ball.s = r[1]
 	return 6.0
 
+## A finisher left as it flies: an x4, a x3 over the side, or home so high that nobody jumps to it.
+func _home_for_good(grade: float, x4: bool) -> bool:
+	var y := Shots.back(ball.p, ball.v, ball.s, ball.kick)
+	return y > 0.0 and (x4 or not Shots.over_back and (y >= Shots.OUT or grade >= T.tune.kick_high))
+
 ## The way home of a kick smash that is no finisher. Its power stays; how high it comes back over the net is earned:
 ## just good enough is a gift for whoever stands there, nearly perfect only just within reach at the net. A poor one stays over there.
 func _kick_back(grade: float) -> bool:
@@ -1369,7 +1374,7 @@ func _kick_back(grade: float) -> bool:
 				break
 			ball.kick -= 0.06
 		return true
-	var up := (grade - lo) / maxf(T.tune.kick_finish - lo, 0.01)
+	var up := (grade - lo) / maxf(T.tune.kick_high - lo, 0.01)
 	var want: float = lerpf(T.tune.kick_h0, T.tune.kick_h1, minf(up, 1.0)) + (1.2 if up >= 1.0 else 0.0)
 	var by := 0.3
 	var best := 99.0

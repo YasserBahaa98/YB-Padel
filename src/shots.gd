@@ -2049,6 +2049,13 @@ func high() -> void:
 	var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 6.4), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": 0.5, "fk": T.K.KICK, "at": Vector3(0.3, 0, 3.6)})
 	await _till(func() -> bool: return m.bounces == 1 and m.ball.p.z < 7.0 and m.ball.v.z < 0.0, 400)
 	await snap("high_a")
+	var held := [true]                      # a racket held up, and let go under it: a jump at what nobody reaches
+	Net.local_input = func() -> int: return Inp.pack(Vector2.ZERO, Vector2(0, 0.6), Inp.FLAT if held[0] else 0)
+	await _till(func() -> bool: return m.ball.p.z < m.pl[0].p.z + 1.0, 400)
+	held[0] = false
+	for k in [["up", 9], ["top", 7], ["down", 10]]:
+		await _frames(k[1])
+		await snap("high_%s" % k[0])
 	await _till(func() -> bool: return m.ball.p.z < 2.0, 400)
 	await snap("high_b")
 

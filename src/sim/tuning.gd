@@ -132,6 +132,7 @@ const TUNE := {
 	"kick_aim": ["Quality lost per m off target", 0.11, 0.0, 0.4],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
 	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
+	"kick_high": ["Too high to jump at the net from", 0.925, 0.65, 1.0],      # shown as 93%
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],

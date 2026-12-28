@@ -339,13 +339,13 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 
 ## Perfect timing leaves over the back, worse only saves the point, too far off or too high is lost.
 func test_jump_smash() -> void:
-	for g in [0.7, 0.74, 0.78, 0.82, 0.85, 0.87, 1.0]:
+	for g in [0.7, 0.74, 0.78, 0.82, 0.85, 0.9, 0.93, 1.0]:
 		var row := []
 		for err in [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6]:
 			var r := jump(g, err)
 			row.append("%d:%s" % [err, "x4" if r.gone else ("in" if r["in"] else ("out!" if r.hit else "-"))])
 			h.ok(not r.hit or r["in"], "a touch lands in")
-			if g >= T.tune.kick_finish: h.ok(not r.hit, "the best ones are out of reach")
+			if g >= T.tune.kick_high: h.ok(not r.hit, "the best ones are out of reach")
 			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
 			if err >= 6: h.ok(not r.hit, "far too early is a miss")
 			if absi(err) in [3, 4]: h.ok(not r.gone, "only perfect leaves")

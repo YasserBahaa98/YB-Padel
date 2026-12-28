@@ -4,7 +4,7 @@ class_name Menu extends Control
 signal quit_game
 signal options_changed
 signal lab
-signal tutorial(lesson: int)      # -1: all of them in order
+signal tutorial(lesson: int)      # -1: how to hit, in order; -2: the tactics, in order
 var teaching := false             # a tutorial is running behind the menu
 var lesson := -1                  # the one being practised, for "keep going" and "next"
 
@@ -638,16 +638,20 @@ func _lessons() -> void:
 	else:
 		first = UI.btn("Start from the beginning", tutorial.emit.bind(-1), UI.MINT)
 		top.add_child(first)
+		top.add_child(UI.btn("Start the tactics", tutorial.emit.bind(-2), UI.MINT))
 	v.add_child(UI.label("Or pick one. It keeps going until you leave with %s:" % "Esc / Start", 24, UI.DIM, 500, 90))
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 14)
-	g.add_theme_constant_override("v_separation", 12)
-	v.add_child(g)
-	for i in Tutor.LESSONS.size():
-		var b := UI.btn("%d   %s" % [i + 1, str(Tutor.LESSONS[i].t).capitalize().replace("X 4", "X4")], tutorial.emit.bind(i), UI.LEMON, 28)
-		b.custom_minimum_size.x = 400
-		g.add_child(b)
+	var t0 := Tutor.first_tac()
+	for part: Array in [["HOW TO HIT", 0, t0], ["TACTICS: WHAT TO PLAY, AND WHEN", t0, Tutor.LESSONS.size()]]:
+		v.add_child(UI.label(part[0], 24, UI.MINT, 700, 90))
+		var g := GridContainer.new()
+		g.columns = 4
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 8)
+		v.add_child(g)
+		for i in range(part[1], part[2]):
+			var b := UI.btn("%d   %s" % [i + 1 - part[1], str(Tutor.LESSONS[i].t).capitalize().replace("X 4", "X4")], tutorial.emit.bind(i), UI.LEMON, 24)
+			b.custom_minimum_size.x = 340
+			g.add_child(b)
 	var out := UI.btn("Back", back, UI.CORAL)
 	out.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(out)
