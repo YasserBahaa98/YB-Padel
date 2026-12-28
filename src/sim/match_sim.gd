@@ -204,13 +204,16 @@ func _walk_to_spots() -> void:
 		q.p += stepv
 		q.v = stepv * T.HZ
 
-func _hold_ball() -> void:
-	var q := pl[server()]
-	ball.p = q.p + Vector3(0.35 * zs(srv_team), 0.95, -0.45 * zs(srv_team))
+func _in_hand() -> void:
+	ball.p = pl[server()].p + Vector3(0.35 * zs(srv_team), 0.95, -0.45 * zs(srv_team))
 	ball.v = Vector3.ZERO
 	ball.s = Vector3.ZERO
 	ball.kick = 0.0
 	ball.tired = false
+
+func _hold_ball() -> void:
+	var q := pl[server()]
+	_in_hand()
 	if pt > T.SERVE_CLOCK:       # nobody home: the serve plays itself so a match can never stall
 		q.charge = 0.3
 		q.b = Inp.FLAT
@@ -222,8 +225,8 @@ func _hold_ball() -> void:
 		_hit(server())
 
 func _toss() -> void:
+	_in_hand()                   # a button held since before the serve tosses at once, with the ball still lying where the last point ended
 	ball.v = Vector3(0, -2.4, 0)
-	ball.s = Vector3.ZERO
 	traj += 1
 	_go(Ph.TOSS)
 
@@ -1233,10 +1236,17 @@ func _hit(i: int) -> void:
 			var gap := absf(ball.p.x) - T.half_w
 			tgt.x = sx * clampf(tgt.x * sx, minf(absf(ball.p.x) - gap / 0.14, T.half_w - 2.5), maxf(absf(ball.p.x) - gap / 0.4, 0.8 - T.half_w))
 	var r := Shots.solve(ball.p, tgt, top, side, pace, clr, air)
-	if k == T.K.DROP and not hard:      # from right at the net it would be on the floor before anybody could get there
+	for n in 16 if k == T.K.DROP and not hard else 0:
 		var up: float = r[2] + T.DROP_LIFT * (1.0 - smoothstep(T.DROP_NEAR[0], T.DROP_NEAR[1], from))
-		if up > r[2]:
+		if up > r[2]:                    # from right at the net it would be on the floor before anybody could get there
 			r = Shots.solve(ball.p, tgt, top, side, Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length() / up, clr, up)
+		if roundi(c * 100.0) >= T.DROP_DOOR:
+			break
+		Shots.back(ball.p, r[0], r[1], 0.0)
+		if not Shots.door:
+			break
+		tgt.x -= signf(r[0].x) * 0.35    # not good enough to leave by the door
+		r = Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 	for n in 24 if x4 or gone else 0:        # straight down it would be gone before anybody saw it
 		if r[0].length() <= T.X4_TOP:
 			break
@@ -1251,6 +1261,8 @@ func _hit(i: int) -> void:
 	ball.s = r[1]
 	ball.tired = false
 	ball.kick = T.LOB_BOUNCE if lob else float(d[7]) * (0.35 + 0.65 * c) * good
+	if k == T.K.SMASH:
+		ball.kick *= 1.0 + clampf(c * 2.0 - 1.0, 0.0, 1.0)      # a well hit flat one jumps, a vibora never does
 	if serving and q.b & Inp.SLICE:
 		ball.kick = T.SLICE_BOUNCE - c
 	# back over the net off their glass, or out over the walls, is a finisher: a loaded, well-timed kick smash, or a perfect flat one from up close

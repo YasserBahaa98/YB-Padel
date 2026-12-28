@@ -5,7 +5,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 ## Play
 
-1. Unzip `YB-Padel 2.0.zip` and keep the `.exe` and the `.dll` in the same folder.
+1. Unzip `YB-Padel 2.1.zip` and keep the `.exe` and the `.dll` in the same folder.
 2. Run `YB Padel.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The game is not signed.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
@@ -62,15 +62,15 @@ Nothing is random. The same preparation, feet and aim always give the same shot.
 - **Tap.** A very short press is a block. It tames any normal ball. A hard smash, and a hard vibora met with less than half a preparation, pops up at a height nobody can foresee, whatever the button: a drop shot or chiquita too.
 - **A bad contact is a weak ball.** A mistimed drive or slice floats back short. It never turns into a high lob.
 - **Defending.** After a hard volley, vibora or smash from the net (75 km/h and more) drives and volleys from behind your service line are 15% slower, however well prepared. A ball that comes off the glass and up to your chest is yours again. A ball almost on the floor (below 35 cm) can only be scooped up, up to 15% slower. Lobs, chiquitas, slices and drop shots lose nothing: lob, and take the net.
-- **Double glass.** The first glass a ball meets takes a little pace, the second one in the same flight about half of what is left, the more the faster it comes. Out of the corner nothing flies back to the net.
-- **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a well prepared kick smash, or a perfect flat smash from close to the net.
+- **Double glass.** The first glass a ball meets takes a little pace, the second one in the same flight a little under half of what is left, the more the faster it comes. Out of the corner nothing flies back to the net.
+- **Only finishers come back.** Bouncing off their glass and back over the net, or out of the cage, takes a well prepared kick smash, or a perfect flat smash from close to the net. Any other flat smash stays on their side, but a well hit one jumps clearly higher than a vibora.
 
 | Shot | How |
 |---|---|
 | Drive, slice, lob | The flat, slice and lob buttons from the back |
 | Volley | Any shot button before the ball bounces |
 | Chiquita | Touch + kick smash button: slow, at the feet of the net players. A good one has to be lifted by whoever volleys it, unless they push it back with slice |
-| Drop shot | Touch + slice. Volleyed low, a good one has to be lifted just like a chiquita. From right at the net it goes up a little higher and hangs 0.2 s longer, less the further back you are, nothing from 5 m |
+| Drop shot | Touch + slice. Volleyed low, a good one has to be lifted just like a chiquita. From right at the net it goes up a little higher and hangs 0.2 s longer, less the further back you are, nothing from 5 m. Only one of 95% or more can leave through their side door |
 | Push | Slice against a chiquita or drop shot from inside your service line: slow, at a normal height, so you keep the net |
 | Off the glass | Let it bounce and come off the wall, then play it. The ball lights up when it comes back to you |
 | Bajada | Hit a ball at head height or higher as it comes off your back glass: one of the hardest shots there is |
@@ -112,7 +112,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 ./t.sh traffic            messages per second, and how far players and ball are from the truth (SEEDS=6 for averages)
 ./net_test.sh relay 60     the same with the direct line forbidden
 ./clip.sh                  films a labelled tour of the mechanics to build/mechanics.mp4 (needs ffmpeg)
-./build.sh                 build/YB-Padel 2.0.zip
+./build.sh                 build/YB-Padel 2.1.zip
 "Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
 "Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
 "Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events

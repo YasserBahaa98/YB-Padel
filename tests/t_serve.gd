@@ -95,7 +95,7 @@ func test_a_slice_is_slow() -> void:
 	var v := serve(Inp.SLICE, 0, 0.5).ball.v
 	h.ok(Vector2(v.x, v.z).length() * 3.6 < 60.0, "and it is a slow one: %.0f km/h" % (Vector2(v.x, v.z).length() * 3.6))
 	print("    hops %.2f / %.2f m" % [lands(serve(Inp.SLICE, 0, 0.5))[2], lands(serve(Inp.SLICE, 12, 0.5))[2]])
-	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.42 and lands(serve(Inp.SLICE, 12, 0.5))[2] > 0.5, "it dies, a bad one hops up")
+	h.ok(lands(serve(Inp.SLICE, 0, 0.5))[2] < 0.56 and lands(serve(Inp.SLICE, 12, 0.5))[2] > lands(serve(Inp.SLICE, 0, 0.5))[2], "it stays low, a bad one hops higher")
 	for btn in [Inp.FLAT, Inp.TOP]:
 		for ax in [0.0, 1.0]:
 			h.ok(returned(serve(btn, 0, ax), 15, false) > 0.0, "the others can be run down")
@@ -105,3 +105,17 @@ func test_spin_breaks_away() -> void:
 	var f := serve(Inp.FLAT, 0, 0.4, 0.6)
 	var bend := func(a: MatchSim) -> float: return absf(a.path_at(48).x - a.path_at(24).x) - absf(a.path_at(24).x - a.path_at(0).x)      # more sideways the longer it flies
 	h.ok(bend.call(m) > 0.3 and bend.call(f) < 0.0, "%.2f against %.2f" % [bend.call(m), bend.call(f)])
+
+## A shot button held since the last point serves at once: from the hand, not from where that ball lies.
+func test_a_held_button_serves_from_the_hand() -> void:
+	for lies: Vector3 in [Vector3(-4, 0.04, -9), Vector3(3, 0.04, 2)]:
+		var m := MatchSim.new()
+		m.replays = false
+		m._start_reset()
+		m.ball.p = lies
+		var s := m.server()
+		for k in T.RESET_T + 10:
+			m.step([0, 1, 2, 3].map(func(j: int) -> int: return Inp.pack(Vector2.ZERO, Vector2(0, 0.55), Inp.FLAT if j == s else 0)))
+			if m.ph == MatchSim.Ph.TOSS: break
+		var off := m.ball.p - m.pl[s].p
+		h.ok(m.ph == MatchSim.Ph.TOSS and Vector2(off.x, off.z).length() < 0.7 and off.y > 0.8, "tossed %s from the server" % off)

@@ -434,3 +434,21 @@ func test_a_drop_shot_from_the_net_hangs_longer() -> void:
 		var t := 0.0
 		while m.ball.step(T.DT / T.SUB) != Ball.FLOOR: t += T.DT / T.SUB
 		h.ok(m.last_kind == T.K.DROP and t > c[1] and t < c[2] and m.ball.p.z < -1.5 and m.ball.p.z > -2.6, "from %.0f m: %.2f s in the air, lands %.1f" % [c[0], t, -m.ball.p.z])
+
+## Only a drop shot of 95% or more may roll out through their side door.
+func test_only_a_great_drop_shot_leaves_by_the_door() -> void:
+	var great := 0
+	for c: float in [0.75, 0.85, 0.9, 0.92, 0.94, 1.0]:
+		for x: float in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+			for z: float in [1.0, 2.5, 4.0, 6.0]:
+				for ax: float in [-1.0, -0.5, 0.5, 1.0]:
+					var m := strike(Vector3(x, 1.0, z), Inp.SLICE | Inp.TOUCH, c, 0, Vector2(ax, 0.15))
+					var pct := 0
+					for e in m.events:
+						if e.type == "hit": pct = roundi(e.pct * 100.0)
+					Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+					var door := Shots.door
+					great += int(door and pct >= 95)
+					h.ok(m.last_kind == T.K.DROP and (pct >= 95 or not door), "%d%% from %.0f, %.1f aimed %.1f stays in" % [pct, x, z, ax])
+					h.ok(Shots.lands(m.ball.p, m.ball.v, m.ball.s).z < 0.0, "and still gets over")
+	h.ok(great > 5, "great ones still leave: %d" % great)
