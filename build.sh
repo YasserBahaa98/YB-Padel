@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Exports the Windows build and zips it: build/YB-Padel.zip (contains the group key, so share it only with the group).
+# Exports the Windows build and zips it: "build/YB-Padel 2.0.zip" (contains the group key, so share it only with the group).
 cd "$(dirname "$0")"
 G="/c/Program Files/Godot/Godot.exe"
 [ -f secret.cfg ] || echo "warning: no secret.cfg, so this build has no online play"
-rm -rf build/YB-Padel build/YB-Padel.zip; mkdir -p build/YB-Padel; touch build/.gdignore
+rm -rf build/YB-Padel "build/YB-Padel 2.0.zip"; mkdir -p build/YB-Padel; touch build/.gdignore
 "$G" --headless --import >/dev/null 2>&1
 "$G" --headless --export-release "Windows" "build/YB-Padel/YB Padel.exe" > build/export.log 2>&1
 grep -i "error" build/export.log | grep -v "in use at exit\|in use exist at exit" && exit 1      # those two are only Godot tidying up after itself
@@ -15,5 +15,5 @@ YB PADEL
 3. Someone picks "Open the club" and shares the four letters. Everyone else picks "Join with a code".
 Do not pass this zip outside the group: it holds our key to the rooms.
 T
-powershell -NoProfile -Command "Compress-Archive -Force -Path 'build/YB-Padel' -DestinationPath 'build/YB-Padel.zip'"
-ls -la build/YB-Padel.zip
+powershell -NoProfile -Command "Compress-Archive -Force -Path 'build/YB-Padel' -DestinationPath 'build/YB-Padel 2.0.zip'"
+ls -la "build/YB-Padel 2.0.zip"
