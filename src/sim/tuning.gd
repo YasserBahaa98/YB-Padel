@@ -217,6 +217,7 @@ const FREE := 99
 const DANGER := {K.SMASH: [0.35, 0.8, 0, 1, 5], K.KICK: [0.35, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
 const VIBORA_TIGHT := [0.85, 0.95, 0.5]     # at the net a vibora better than the first asks for more, from the second on only this share of those ticks
 const JUMP_LATE := 6                # a jump takes a release this many ticks late, for a touch back: never the winner
+const SITTER_VOLLEY := [0.65, 0.85]     # a volley off a sitter keeps only this share of its pace: unprepared, fully prepared
 const SITTER := [0.35, 0.4, 0.55, 0.7]      # a smash worse than the first is a sitter, from the second on it is a real one: only this share of the pace, and this much (m) higher over the net
 const TAME := 14.0                 # m/s: slower than this when it gets there, anybody blocks it
 const FLOAT := [0.55, 4.5]          # a ball less than this (m) above a normal swing and dropping slower than this (m/s) can also wait for a volley

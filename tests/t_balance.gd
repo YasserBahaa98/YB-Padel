@@ -119,6 +119,20 @@ func test_a_tap_does_not_tame_a_smash() -> void:
 		var v2 := [23.0, 19.0].map(func(sp: float) -> float: return hit(p, touch | Inp.TOUCH, 0.4, 0, Vector2(0.2, 0.3), sp, 1.0, 0, true, T.K.VIBORA).apex)
 		h.ok(v2[0] > v2[1] + 0.3, "nor a hard vibora, a slow one stays easy: %s" % [v2])
 
+## A badly hit smash is there to be punished, not to hand over a free rocket.
+func test_a_volley_off_a_sitter_is_slower() -> void:
+	for c: float in [0.3, 1.0]:
+		var v := [0.2, 0.6].map(func(bite: float) -> float:
+			var m := MatchSim.new()
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.SMASH; m.bite = bite
+			m.ball.p = Vector3(0.3, 1.4, 3.0); m.ball.v = Vector3(0, -2, 13)
+			var q := m.pl[0]
+			q.p = Vector3(-0.4, 0, 3.4); q.charge = c; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.75; q.side = 1
+			m._hit(0)
+			return m.ball.v.length())
+		var share: float = v[0] / v[1]
+		h.ok(absf(share - lerpf(T.SITTER_VOLLEY[0], T.SITTER_VOLLEY[1], c)) < 0.04, "prepared %.1f: %.2f of the pace" % [c, share])
+
 ## Only a good vibora is a fast one: a barely prepared one must not make them float for no reason.
 func test_only_a_good_vibora_is_fast() -> void:
 	var sp := []
@@ -153,3 +167,6 @@ func test_own_fence_after_the_ball_came_back() -> void:
 				h.ok(e.team == 0 and e.why == MatchSim.Why.BACK, "the smash still wins: %s" % e)
 				return
 	h.ok(false, "no point")
+
+func test_bots_lob_to_move_them_not_from_up_close() -> void:
+	h.ok(Bot.lob_share(3.0, 1.0, 1.0) == 0.0 and Bot.lob_share(9.0, 0.0, 0.5) < 0.35 and Bot.lob_share(9.0, 1.0, 1.0) < 0.65, "lob share")

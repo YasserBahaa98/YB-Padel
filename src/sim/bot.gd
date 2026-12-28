@@ -149,8 +149,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			kind = Inp.TOP
 			aim = Vector2(aim.x * 0.6, MatchSim.kick_best(absf(pb.z)) / T.HALF_L)
 	else:
-		kind = [Inp.TOP, Inp.FLAT, Inp.SLICE, Inp.LOB, Inp.LOB, Inp.TOP][int(r * 5.99)]
-		if (pb.z * z > 8.0 or _foes(m, tm, 5.5) > 0) and r2 < lerpf(0.5, 0.65, m.attack):
+		kind = [Inp.TOP, Inp.FLAT, Inp.SLICE, Inp.FLAT, Inp.LOB, Inp.TOP][int(r * 5.99)]
+		if _foes(m, tm, 5.5) > 0 and pb.z * z > 4.0 and r2 < lerpf(0.2, 0.45, m.attack):
 			kind = Inp.LOB
 		if r2 > 0.9:
 			kind |= Inp.TOUCH
@@ -222,6 +222,13 @@ static func _foes(m: MatchSim, tm: int, d: float) -> int:
 static func kick_share(near: float, able: float) -> float:
 	return lerpf(0.6, 1.0, able) * lerpf(0.9, 0.35, smoothstep(T.KICK_FROM - 0.6, KICK_IN, near))
 
+## How often a ground ball goes over their heads while they hold the net. A lob is for getting them off it: more when
+## deep, when under attack and when there is time to make it a good one, never from up close.
+static func lob_share(near: float, attack: float, ready: float) -> float:
+	if near < 4.0:
+		return 0.0
+	return lerpf(0.15, 0.3, smoothstep(4.0, 8.0, near)) + 0.2 * attack + (0.1 if ready > 0.7 else 0.0)
+
 ## The shot for a ball met at b: [buttons, aim]. `ready`: how far it will be prepared, 0..1.
 static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: float, ready: float, able: float) -> Array:
 	var z := MatchSim.zs(tm)
@@ -259,12 +266,16 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 			return [Inp.SLICE | Inp.TOUCH, Vector2(gap, 0.2)]
 		return [Inp.FLAT, Vector2(gap, 0.85)]
 	if foes > 0:
-		if r < lerpf(0.55, 0.8, m.attack) or near > 8.6 or ready < 0.35:      # over their heads, always when in trouble
+		var lob := lob_share(near, m.attack, ready)
+		if r < lob:
 			return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
-		if r < lerpf(0.8, 0.92, m.attack):
+		var x := (r - lob) / (1.0 - lob)        # and otherwise low: past them, or down at their feet
+		if near < 4.0:
+			return [Inp.FLAT if x < 0.7 else Inp.SLICE, Vector2(gap, 0.7)]
+		if x < 0.35:
 			return [Inp.TOP | Inp.TOUCH, Vector2(gap, 0.3)]
-		return [Inp.FLAT, Vector2(gap, 0.6)]
-	if r < 0.35 and near > 5.0:
+		return [Inp.FLAT, Vector2(gap, 0.6)] if x < 0.65 else [Inp.SLICE, Vector2(gap, 0.85)]
+	if r < 0.1 and near > 7.0:                  # nobody to lob over: only now and then, to walk up behind it
 		return [Inp.LOB, Vector2(gap * 0.8, 0.9)]
 	return [Inp.FLAT if r2 < 0.65 else Inp.SLICE, Vector2(gap, 0.85)]
 

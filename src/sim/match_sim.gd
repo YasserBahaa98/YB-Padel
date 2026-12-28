@@ -1148,6 +1148,9 @@ func _hit(i: int) -> void:
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], c if k == T.K.SMASH else grade)
 		pace *= lerpf(1.0, T.SITTER[2], bad)
 		clr += T.SITTER[3] * bad
+	if k == T.K.VOLLEY and last_kind in [T.K.SMASH, T.K.KICK]:      # a sitter leaves nothing to volley back hard: what pace there is, you prepare
+		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], bite)
+		pace *= lerpf(1.0, lerpf(T.SITTER_VOLLEY[0], T.SITTER_VOLLEY[1], q.charge), bad)
 	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
 	if kill:
 		sev = 1.0 - c
