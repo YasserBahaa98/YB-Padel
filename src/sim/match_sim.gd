@@ -949,7 +949,7 @@ func room(i: int, k: int) -> int:
 	var v := (path_at(k) - path_at(k - 1)) * T.HZ
 	return block_ok(last_kind, bite, v, path_at(k).z * zs(team(i)), zs(team(i)))
 
-## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now, only ever from the perfect spot, ticks until then for a ball that wants the exact one, else T.FREE].
+## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now: the moment only, wherever the feet are (but a ball that would beat them there stays short of 1), ticks until then for a ball that wants the exact one, else T.FREE].
 ## Most balls take any moment in the last quarter of a second. Only a jump, a real smash and a vibora ask for the right one, and that one builds up.
 func cue(i: int, ahead := 0.0) -> Vector3:
 	var q := pl[i]
@@ -970,8 +970,8 @@ func cue(i: int, ahead := 0.0) -> Vector3:
 			foot = 1.0 if lit(i, 0.1) else feet_at(q.p, b, k, zs(team(i)), b.y > T.OVER_MIN)
 			ok = room(i, k)
 			if ok >= T.FREE:
-				return Vector3(foot, float(foot >= 1.0 and k - ahead <= T.OPEN), T.FREE)
-	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if foot >= 1.0 else 0.8), k - ahead - T.LEAD - ok - 0.5)
+				return Vector3(foot, float(k - ahead <= T.OPEN), T.FREE)
+	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if ok > 0 or foot > T.FOOT_OK else 0.8), k - ahead - T.LEAD - ok - 0.5)
 
 ## Ticks off the beat that still get a racket on a ball jumped at, at this height.
 static func jump_ok(y: float) -> int:

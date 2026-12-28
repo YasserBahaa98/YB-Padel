@@ -1365,7 +1365,7 @@ func heat() -> void:
 		say.call("HIGH BALL" if j else "NORMAL BALL", Vector2(520, 24), 44)
 		say.call("with the footprints" if j else "forehand left of the ball, backhand right", Vector2(520, 78), 26, 500)
 		say.call("ball", Vector2(0.27, 0.0), 24)
-		say.call("inner line: 100%, the ball lights up     dashed: beyond it 60% at most     outer line: out of reach", Vector2(520, 1030), 24, 500)
+		say.call("inner line: 100%     dashed: beyond it 60% at most     outer line: out of reach", Vector2(520, 1030), 24, 500)
 		var mid := Vector2(-0.28, 0.3) if j else Vector2(T.LAT, T.FWD)
 		say.call("100%", mid + (Vector2(0, 0.42) if j else Vector2.ZERO), 30)
 		for g: Array in [[0.8, "%d%%" % roundi(100 * MatchSim.quality(1.0, 0.8))], [0.15 if j else 0.4, "%d%% at most" % roundi(100 * MatchSim.quality(1.0, T.FOOT_OK))]]:
@@ -1409,7 +1409,7 @@ func beat() -> void:
 			at.append(Vector2i(v.cam.unproject_position(v.ball.global_position) * float(ims[0].get_width()) / get_viewport().get_visible_rect().size.x))
 			said += "%d: lit %.1f ring %.2f arc %.2f   " % [m.best_contact(0, 90), v.green, v.ring, v.power]
 		print("beat%s  %s" % [o[0], said])
-		_want(ims.size() == 6 and said.contains("lit 1.0") == (o[0] != "_far"), "green only from a good spot")
+		_want(ims.size() == 6 and said.contains("lit 1.0"), "green at the moment, from a bad spot too")
 		var strip := Image.create(960, 160, false, ims[0].get_format())
 		for i in 6:
 			var c := (at[i] - Vector2i(80, 80)).clamp(Vector2i.ZERO, ims[0].get_size() - Vector2i(160, 160))

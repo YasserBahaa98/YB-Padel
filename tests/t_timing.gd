@@ -1,5 +1,6 @@
 extends RefCounted
 var h
+const S := preload("res://tests/t_shots.gd")
 ## The settled moment, the few balls that want it exactly, mashing and the speed limit.
 
 static func strike(z: float, speed: float, err: int, n: int, mash := 0, btn := Inp.FLAT, charge := 0.0, kind := T.K.SMASH, bite := 1.0) -> MatchSim:
@@ -114,6 +115,20 @@ func test_the_colour_is_there_early() -> void:
 			m.step([0, 0, 0, 0])
 			h.ok(m.pl[0].meet == due or z > 5.4, "it moved at %.2f m" % z)
 	print("    settled at least %d ticks before the ball is there" % worst)
+
+## The ball is about timing alone: it lights up at the moment from a spot a step off too.
+func test_the_ball_lights_from_a_bad_spot() -> void:
+	var m := MatchSim.new()
+	S.setup(m, {"to": Vector3(0.7, 0, 5.2), "at": Vector3(-0.75, 0, 8.6), "pace": 12.0})
+	var lit := false
+	var foot := 1.0
+	for k in 200:
+		m.step([Inp.none(), Inp.none(), Inp.none(), Inp.none()])
+		var c := m.cue(0)
+		if c.y >= 1.0:
+			lit = true
+			foot = minf(foot, c.x)
+	h.ok(lit and foot < 1.0, "lit %s at feet %.2f" % [lit, foot])
 
 func test_mashing_spoils_a_lob() -> void:
 	var q := [0, 1, 3].map(func(n: int) -> float: return strike(7.0, 10.0, 0, 4, n, Inp.LOB, 1.0, T.K.FLAT).events[0].q)
