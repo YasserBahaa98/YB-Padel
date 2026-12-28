@@ -136,7 +136,7 @@ func _ended() -> void:
 ## On alt-tab the engine lets go of the keys but not of the mouse buttons: a held shot would stay charged until the next click.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		for b: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]:
+		for b: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]:
 			if Input.is_mouse_button_pressed(b):
 				var e := InputEventMouseButton.new()
 				e.button_index = b
@@ -147,7 +147,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if menu == null:
 		return
 	var pad: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
-	if view.roll != null and menu.page == "" and (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C or pad == JOY_BUTTON_RIGHT_STICK):
+	if view.roll != null and menu.page == "" and Binds.pressed(e, "cam"):
 		view.next_view()
 		hud.toast("Camera: " + MatchView.VIEWS[Opt.view][0])
 	elif view.roll != null and Net.mode != "solo" and menu.page == "" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H:

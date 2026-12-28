@@ -33,6 +33,8 @@ Send the zip privately. It contains the group key for our rooms, so never attach
 | Menu | Esc | Start |
 | Back, in menus | Esc | B |
 
+These are the defaults. **Settings > Change controls** rebinds movement, the shots, touch, dash and camera, each with two buttons; a button already in use changes places. Esc, the number keys, H, N, P, R, Start, Back and the D-pad stay with the game. To change a gamepad button, click it with the mouse, then press the pad.
+
 Settings has the graphics presets, time of day, camera, whether the camera looks up at lobs, separate volumes for music, game effects and crowd, and two looks that only change your own screen:
 
 - **Court**: Sandy blue, or without sand: Clean blue, green, purple or black.

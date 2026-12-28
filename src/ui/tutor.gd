@@ -3,8 +3,8 @@ class_name Tutor extends Control
 
 signal done
 
-const KEY := {"move": ["W A S D", "Left stick"], "aim": ["mouse", "right stick"], "flat": ["Left click", "X"], "slice": ["Right click", "B"], "top": ["E", "A"],
-	"lob": ["Space", "Y"], "touch": ["Ctrl", "LB"], "dash": ["Shift", "RB"], "cam": ["C", "R3"], "skip": ["N", "Back"], "back": ["P", "-"], "place": ["R", "L3"]}
+## What the texts name besides the buttons in Binds, which the player can change.
+const KEY := {"move": ["", "Left stick"], "aim": ["mouse", "right stick"], "skip": ["N", "Back"], "back": ["P", "-"], "place": ["R", "L3"]}
 
 const DEEP := {"at": Vector3(0, 0, 8.4), "from": Vector3(0, 1, -7), "to": Vector3(0.75, 0, 5.2), "pace": 11.0, "clr": 0.6}
 const NETTED := {"at": Vector3(0, 0, 2.7), "from": Vector3(0.4, 1, -8), "to": Vector3(0.75, 0, 6.4), "pace": 13.0, "clr": 0.35}
@@ -186,7 +186,10 @@ func _exit_tree() -> void:
 		_mark.queue_free()
 
 func _key(k: String) -> String:
-	return KEY[k][int(view.controls.pad)]
+	var pad := view.controls.pad
+	if Binds.ACTIONS.has(k):
+		return Binds.text(k, pad)
+	return Binds.move_text() if k == "move" and not pad else KEY[k][int(pad)]
 
 func _go(i: int) -> void:
 	if single:
@@ -595,7 +598,7 @@ func _draw_text(l: Dictionary) -> void:
 	_head.text = "TACTICS   %d / %d" % [at + 1 - t0, LESSONS.size() - t0] if at >= t0 else "HOW TO HIT   %d / %d" % [at + 1, t0]
 	_title.text = l.t
 	var s: String = l.s.replace("{go}", _cue())
-	for k: String in KEY:
+	for k: String in KEY.keys() + Binds.ACTIONS.keys():
 		s = s.replace("{%s}" % k, "[b][color=#ffd43d]%s[/color][/b]" % _key(k))
 	if _text.text != s:
 		_text.text = s

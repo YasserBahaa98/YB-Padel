@@ -29,8 +29,10 @@ static var view := 0             # camera, MatchView.VIEWS
 static var tilt := true          # the camera looks up after a lob, which also moves the aim under a resting mouse
 static var bots := 0             # Bot.LEVELS; the host's counts
 static var last_code := ""
+static var bind_keys := {}      # changed controls, see Binds; {} is as delivered
+static var bind_pads := {}
 
-const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "timing", "time", "face", "court", "view", "tilt", "bots", "last_code"]
+const KEYS := ["name", "char", "quality", "fullscreen", "vsync", "show_fps", "show_ping", "show_keys", "master", "music", "sfx", "crowd", "shake", "timing", "time", "face", "court", "view", "tilt", "bots", "last_code", "bind_keys", "bind_pads"]
 
 ## The end of "let go when ..."
 static func cue() -> String:

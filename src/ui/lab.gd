@@ -205,7 +205,7 @@ func _input_now() -> int:
 	if view.controls.pad:
 		return i
 	var on := _side.get_global_rect().has_point(get_global_mouse_position())
-	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)      # on the sliders that is no shot
 	if not down:
 		_held = false
 	elif on and m.pl[0].st != Pl.CHARGE:
@@ -279,7 +279,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_point(e.position, true)
 		elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_point(e.position, false)
-		elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A:
+		elif Binds.pressed(e, "top") and not e is InputEventMouseButton:
 			fire()
 		return
 	super(e)

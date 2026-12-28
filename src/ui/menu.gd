@@ -14,19 +14,19 @@ const HOW := {
 		["Swing", "Hold a shot button, let go when the ball turns white in green light. Press once: mashing spoils it."],
 		["Prepare", "Hold early. The arc beside you fills, all green is your best shot. Dashing while you hold empties a fifth of it."],
 		["Feet", "Stand one step beside the ball. A small step off costs a fifth of the shot. Get there first, then hold."],
-		["Serve", "Let go when the line is in the green. Flat is fast, E or A bends away, slice is slow and barely hops."],
+		["Serve", "Let go when the line is in the green. Flat is fast, {top} bends away, slice is slow and barely hops."],
 	],
 	"Attack": [
 		["High balls", "Stand on the footprints until they are green. Flat is hardest, slice keeps you at the net."],
-		["Kick smash", "E or A. Done well it comes back to your side, or leaves over the side (x3). Wide and short is a rulo into the fence."],
-		["x4", "Right at the net, tap a high ball down under you with flat, E or A: out over the back."],
+		["Kick smash", "{top}. Done well it comes back to your side, or leaves over the side (x3). Wide and short is a rulo into the fence."],
+		["x4", "Right at the net, tap a high ball down under you with flat or kick smash: out over the back."],
 		["Jump", "Their kick smash flies home over the net? Wait there, let go as the ring closes. Flat hammers it, slice taps it out of the side door."],
 	],
 	"Defend": [
 		["Glass", "Let it bounce, let it come off the glass, then play it."],
 		["Smashes", "At the net tap exactly when the ring closes, or let it go by and play it off the glass. Only a poor one can be hit back hard."],
 		["Lob", "After a hard attack your drives from the back are slower, a lob is not. Prepare it well, then run to the net."],
-		["Touch", "Ctrl or LB with the kick smash button is a chiquita, with slice a drop shot. Answer both with slice, or you lift them."],
+		["Touch", "{touch} with the kick smash button is a chiquita, with slice a drop shot. Answer both with slice, or you lift them."],
 		["Exit save", "The ball left the cage? Run out of the side door and play it before it bounces twice."],
 		["Golden point", "At 40-40 the next point takes the game."],
 	],
@@ -34,7 +34,7 @@ const HOW := {
 }
 var _tab := "Basics"
 const TRAILS := [["Blue", "soft", "Blue: slow"], ["White", "plain", "White: normal"], ["Red", "power", "Red: power"], ["Green", "kick", "Green: kick smash"]]
-const KEYS := [["Move", "W A S D", "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"], ["Flat", "Left mouse", "X"], ["Slice / bandeja / vibora", "Right mouse", "B"], ["Kick smash", "E or mouse side button", "A"], ["Lob", "Space", "Y"], ["Touch (with kick or slice)", "Ctrl", "LB / LT"], ["Dash", "Shift", "RB / RT"], ["Camera", "C", "Right stick click"], ["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]
+const FIXED := [["Emotes", "1 - 7", "D-pad"], ["Ask for / give a seat", "H", "In the menu"], ["Menu", "Esc", "Start"]]      # the rest is in Binds
 
 var page := ""
 var _root: Control
@@ -111,9 +111,11 @@ func _tag(c: Control) -> String:
 
 func show_page(p: String) -> void:
 	var had := page
-	if p in ["settings", "how", "lessons", "report"] and had not in ["settings", "how", "lessons", "report"]:
+	if p in ["settings", "how", "lessons", "report"] and had not in ["settings", "keys", "how", "lessons", "report"]:
 		_prev = had
 	page = p
+	if p != "keys":
+		_grab = []
 	_live.clear()
 	if _root:
 		_root.queue_free()
@@ -142,6 +144,7 @@ func back() -> void:
 			Net.leave()
 			show_page("main")
 		"trouble": show_page("main")
+		"keys": show_page("settings")
 		"settings", "how", "lessons", "report": show_page(_prev if _prev != "" else "main")
 		"join", "wait":
 			Net.leave()
@@ -613,9 +616,89 @@ func _settings() -> void:
 	v.add_child(UI.slider("Game effects", Opt.sfx, func(x: float) -> void: _opt("sfx", x)))
 	v.add_child(UI.slider("Crowd", Opt.crowd, func(x: float) -> void: _opt("crowd", x)))
 	_gap(v, 6)
+	var foot := UI.hbox(16)
+	v.add_child(foot)
 	var b := UI.btn("Back", back, UI.CORAL)
-	v.add_child(b)
+	foot.add_child(b)
+	foot.add_child(UI.btn("Change controls", show_page.bind("keys"), UI.LEMON))
 	_focus(b)
+
+# ------------------------------------------------------------------ controls
+
+var _grab := []                  # waiting for the new button: [action, which of its two, gamepad]
+
+func _keys() -> void:
+	var p := UI.panel(0.93, 34)
+	p.set_anchors_and_offsets_preset(PRESET_CENTER)
+	p.grow_horizontal = GROW_DIRECTION_BOTH
+	p.grow_vertical = GROW_DIRECTION_BOTH
+	_root.add_child(p)
+	var v := UI.vbox(14)
+	p.add_child(v)
+	_title(v, "CONTROLS", 50)
+	var g := GridContainer.new()
+	g.columns = 5
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for s: String in ["", "Key or mouse", "Also", "Gamepad", "Also"]:
+		g.add_child(UI.label(s, 22, UI.MINT, 700, 85))
+	var first: Button
+	for id: String in Binds.ACTIONS:
+		g.add_child(UI.label(Binds.ACTIONS[id][0], 24, UI.DIM, 500, 90))
+		for pad: bool in [false, true]:
+			var codes := Binds.of(id, pad)
+			for slot in 2:
+				if codes.is_empty():          # moving is the stick's job
+					g.add_child(UI.label("Left stick" if slot == 0 else "", 22, UI.DIM, 500, 90))
+					continue
+				var me := [id, slot, pad]
+				var b := UI.btn(("press..." if _grab == me else Binds.name_of(codes[slot], pad)), _grab_for.bind(me), UI.LEMON, 24)
+				b.name = "%s_%d_%s" % [id, slot, "pad" if pad else "key"]
+				b.custom_minimum_size.x = 190
+				g.add_child(b)
+				if _grab == me or first == null:
+					first = b
+	v.add_child(UI.label("Press the new button. Esc leaves it as it was." if not _grab.is_empty() else "Click one, then press the new button. A button already in use changes places.", 22, UI.LEMON if not _grab.is_empty() else UI.DIM, 500, 90))
+	var foot := UI.hbox(16)
+	v.add_child(foot)
+	foot.add_child(UI.btn("Back", back, UI.CORAL, 30))
+	foot.add_child(UI.btn("Reset to default", func() -> void:
+		Binds.reset()
+		Opt.save_all()
+		show_page("keys"), UI.LEMON, 30))
+	_focus(first)
+
+func _grab_for(what: Array) -> void:
+	_grab = what
+	show_page("keys")
+
+## Takes the next press for the button being changed, before the menu or the game can act on it.
+func _input(e: InputEvent) -> void:
+	if page != "keys" or _grab.is_empty():
+		return
+	var key := Binds.code_of(e)
+	var button := Binds.button_of(e)
+	if key == 0 and button < 0:
+		return
+	get_viewport().set_input_as_handled()
+	var pad: bool = _grab[2]
+	if key != KEY_ESCAPE and button != JOY_BUTTON_START:
+		var code := button if pad else key
+		if code == (-1 if pad else 0):       # the other kind of device: that is a way out too
+			pass
+		elif code in (Binds.TAKEN_BUTTONS if pad else Binds.TAKEN_KEYS):
+			note("That one is taken by the game. Pick another.")
+			return
+		else:
+			Binds.put(_grab[0], _grab[1], pad, code)
+			Opt.save_all()
+			for id: String in Binds.ACTIONS:
+				var has := Binds.of(id, pad)
+				if not has.is_empty() and Binds.all(id, pad) == "-":
+					note("%s has no button now." % Binds.ACTIONS[id][0])
+	_grab = []
+	show_page("keys")
 
 ## Every tutorial lesson, playable on its own and as often as you like.
 func _lessons() -> void:
@@ -690,7 +773,10 @@ func _how() -> void:
 		n.custom_minimum_size.x = 170
 		n.size_flags_vertical = SIZE_SHRINK_BEGIN
 		row.add_child(n)
-		var t := UI.label(e[1], 25, UI.CREAM, 450, 95)
+		var said: String = e[1]
+		for id: String in ["top", "touch"]:
+			said = said.replace("{%s}" % id, "%s or %s" % [Binds.text(id, false), Binds.text(id, true)])
+		var t := UI.label(said, 25, UI.CREAM, 450, 95)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(t)
@@ -707,7 +793,10 @@ func _how_keys(v: VBoxContainer) -> void:
 	v.add_child(g)
 	for s: String in ["", "Keyboard + mouse", "Gamepad"]:
 		g.add_child(UI.label(s, 21, UI.MINT, 700, 85))
-	for r: Array in KEYS:
+	var rows := [["Move", Binds.move_text(), "Left stick"], ["Aim", "Mouse on their court", "Right stick (or left)"]]
+	for id: String in ["flat", "slice", "top", "lob", "touch", "dash", "cam"]:
+		rows.append([Binds.ACTIONS[id][0], Binds.all(id, false), Binds.all(id, true)])
+	for r: Array in rows + FIXED:
 		g.add_child(UI.label(r[0], 21, UI.DIM, 500, 90))
 		g.add_child(UI.label(r[1], 21, UI.CREAM, 600, 90))
 		g.add_child(UI.label(r[2], 21, UI.CREAM, 600, 90))

@@ -1,6 +1,8 @@
 class_name Controls extends Node
 ## Keyboard + mouse and gamepad, whichever was touched last. Produces the packed input for the local player.
 
+const SHOT_BITS := {"flat": Inp.FLAT, "top": Inp.TOP, "slice": Inp.SLICE, "lob": Inp.LOB, "touch": Inp.TOUCH, "dash": Inp.DASH}
+
 var side := 1.0                 # +1 camera on +z, -1 on -z
 var cam: Camera3D
 var pad := false
@@ -25,9 +27,6 @@ func _input(e: InputEvent) -> void:
 func emote(id: int) -> void:
 	_emote = id
 	_emote_hold = 6
-
-func _k(k: Key) -> bool:
-	return Input.is_physical_key_pressed(k)
 
 ## Mouse to court. Also called for every drawn frame, so the target follows the hand and not the match clock.
 func point() -> void:
@@ -56,21 +55,13 @@ func sample() -> int:
 		var rs := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
 		var src := rs * 1.05 if rs.length() > 0.25 else mv * 0.85
 		aim = aim.lerp(Vector2(clampf(src.x, -1, 1) * side, clampf(0.68 - src.y * (0.7 if to_net and src.y > 0.0 else 0.34), 0.0 if to_net else 0.15, 0.96)), 0.35)
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_X): b |= Inp.FLAT
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_A): b |= Inp.TOP
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_B): b |= Inp.SLICE
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_Y): b |= Inp.LOB
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_LEFT_SHOULDER) or Input.get_joy_axis(j, JOY_AXIS_TRIGGER_LEFT) > 0.4: b |= Inp.TOUCH
-		if Input.is_joy_button_pressed(j, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) > 0.4: b |= Inp.DASH
+		for id: String in SHOT_BITS:
+			if Binds.down(id, true, j): b |= SHOT_BITS[id]
 	else:
-		mv = Vector2(float(_k(KEY_D)) - float(_k(KEY_A)), float(_k(KEY_S)) - float(_k(KEY_W)))
+		mv = Vector2(float(Binds.down("right", false)) - float(Binds.down("left", false)), float(Binds.down("down", false)) - float(Binds.down("up", false)))
 		point()
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): b |= Inp.FLAT
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): b |= Inp.SLICE
-		if _k(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON2): b |= Inp.TOP
-		if _k(KEY_SPACE): b |= Inp.LOB
-		if _k(KEY_Q) or _k(KEY_CTRL): b |= Inp.TOUCH
-		if _k(KEY_SHIFT): b |= Inp.DASH
+		for id: String in SHOT_BITS:
+			if Binds.down(id, false): b |= SHOT_BITS[id]
 	if _emote_hold > 0:
 		_emote_hold -= 1
 		b |= _emote << 6

@@ -32,6 +32,7 @@ var _ask: Label                  # who wants a seat
 var _net: Label
 var _keys: PanelContainer
 var _keys_pad := -1               # shown for: 0 keyboard, 1 gamepad
+var _keys_rev := -1
 var _toast: Label
 var _toast_t := 0.0
 var _board: Control
@@ -281,8 +282,9 @@ func _process(dt: float) -> void:
 	_net.text = "\n".join(parts)
 	_keys.visible = Opt.show_keys and r.seat >= 0 and _rep < 0.01
 	if _keys.visible:
-		if _keys_pad != int(view.controls.pad):
+		if _keys_pad != int(view.controls.pad) or _keys_rev != Binds.rev:
 			_keys_pad = int(view.controls.pad)
+			_keys_rev = Binds.rev
 			_fill_keys()
 		_keys.offset_right = -24
 		_keys.offset_top = 22.0 + (_net.get_minimum_size().y + 12.0 if _net.text != "" else 0.0)
@@ -322,24 +324,25 @@ func _hint_text(m: MatchSim, s: int) -> String:
 	if s < 0:
 		return ""
 	if m.ph == MatchSim.Ph.SERVE and m.server() == s:
-		return "%s   hold, let go %s" % ["X flat   A spin   B slice" if pad else "Left click flat   E spin   Right click slice", "in the green" if Opt.timing == 0 else "in the middle of the toss"]
+		return "%s   hold, let go %s" % ["%s flat   %s spin   %s slice" % [Binds.text("flat", pad), Binds.text("top", pad), Binds.text("slice", pad)], "in the green" if Opt.timing == 0 else "in the middle of the toss"]
 	if m.ph == MatchSim.Ph.SERVE and m.golden() and MatchSim.team(s) != m.srv_team:
-		return "Golden point: %s to change the receiving side" % ("Y" if pad else "Space")
+		return "Golden point: %s to change the receiving side" % Binds.text("lob", pad)
 	if m.ph == MatchSim.Ph.RALLY and m.exited == 1 and MatchSim.team(s) != m.last_team:
 		return "It's outside! Run through the side door and hit it back"
 	if _hint_t > 0.0 and not Opt.show_keys and m.games[0] + m.games[1] == 0 and m.sets[0] + m.sets[1] == 0:
-		return ("X flat   B slice   A kick smash   Y lob   LB touch   RB dash   R3 camera     let go when " if pad \
-			else "WASD move   mouse aim   LMB flat   RMB slice   E kick smash   Space lob   Ctrl touch   Shift dash   C camera     let go when ") + Opt.cue()
+		var k := func(id: String) -> String: return Binds.text(id, pad)
+		var how := "" if pad else Binds.move_text().replace("W A S D", "WASD") + " move   mouse aim   "
+		return (how + "%s flat   %s slice   %s kick smash   %s lob   %s touch   %s dash   %s camera     let go when %s" % [k.call("flat"), k.call("slice"), k.call("top"), k.call("lob"), k.call("touch"), k.call("dash"), k.call("cam"), Opt.cue()]).replace("Left click", "LMB").replace("Right click", "RMB")
 	return ""
 
-## Keyboard, gamepad, then what it does with a low and with a high ball: [shot, its trail (MatchView.TRAIL), a variation of it, its trail].
+## The buttons to press (see Binds), then what that does with a low and with a high ball: [shot, its trail (MatchView.TRAIL), a variation of it, its trail].
 const SHOTS := [
-	[["Left click"], ["X"], ["Flat", "plain"], ["Smash", "power"]],
-	[["Right click"], ["B"], ["Slice", "soft"], ["Bandeja", "soft", "hold long: Vibora", "power"]],
-	[["E"], ["A"], ["Flat", "plain"], ["Kick smash", "kick", "aim wide: Rulo", "power"]],
-	[["Space"], ["Y"], ["Lob", "plain"], ["Lob", "plain"]],
-	[["Ctrl", "E"], ["LB", "A"], ["Chiquita", "soft"], ["Drop shot", "soft"]],
-	[["Ctrl", "Right click"], ["LB", "B"], ["Drop shot", "soft"], ["Drop shot", "soft"]]]
+	[["flat"], ["Flat", "plain"], ["Smash", "power"]],
+	[["slice"], ["Slice", "soft"], ["Bandeja", "soft", "hold long: Vibora", "power"]],
+	[["top"], ["Flat", "plain"], ["Kick smash", "kick", "aim wide: Rulo", "power"]],
+	[["lob"], ["Lob", "plain"], ["Lob", "plain"]],
+	[["touch", "top"], ["Chiquita", "soft"], ["Drop shot", "soft"]],
+	[["touch", "slice"], ["Drop shot", "soft"], ["Drop shot", "soft"]]]
 
 func _chips(keys: Array) -> HBoxContainer:
 	var h := UI.hbox(5)
@@ -380,14 +383,14 @@ func _fill_keys() -> void:
 	for t in ["", "LOW BALL", "HIGH BALL"]:
 		g.add_child(UI.label(t, 16, UI.DIM, 700, 95))
 	for x: Array in SHOTS:
-		g.add_child(_chips(x[_keys_pad]))
+		g.add_child(_chips(x[0].map(func(id: String) -> String: return Binds.text(id, _keys_pad == 1))))
+		g.add_child(_shot(x[1]))
 		g.add_child(_shot(x[2]))
-		g.add_child(_shot(x[3]))
 	v.add_child(HSeparator.new())
 	var foot := UI.hbox(9)
 	v.add_child(foot)
-	for x: Array in [[["Tap", "Tap"], "Block"], [["Shift", "RB"], "Dash"], [["C", "R3"], "Camera"]]:
-		foot.add_child(_chips([x[0][_keys_pad]]))
+	for x: Array in [["Tap", "Block"], [Binds.text("dash", _keys_pad == 1), "Dash"], [Binds.text("cam", _keys_pad == 1), "Camera"]]:
+		foot.add_child(_chips([x[0]]))
 		foot.add_child(UI.label(x[1] + "   ", 19, UI.CREAM, 600, 92))
 
 const PT := ["0", "15", "30", "40"]
