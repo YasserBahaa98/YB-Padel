@@ -336,7 +336,7 @@ func _live(dt: float) -> void:
 			_leap_on(i, q, d, dt)
 		d.yaw = _facing(i, tm, m, shown)
 		fruits[i].drive(d, dt)
-		tags[i].visible = who[i].me or d.live      # names step aside for the call-out
+		tags[i].visible = who[i].me or teach or m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]      # names only until the serve is struck
 		tags[i].global_position = fruits[i].position + Vector3(0, 2.35 if not who[i].me else 2.25, 0)
 	if m.ph != MatchSim.Ph.RESET:
 		_from_t = -1.0

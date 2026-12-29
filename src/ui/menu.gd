@@ -12,7 +12,7 @@ var lesson := -1                  # the one being practised, for "keep going" an
 const HOW := {
 	"Basics": [
 		["Swing", "Hold a shot button, let go when the ball turns white in green light. Press once: mashing spoils it."],
-		["Prepare", "Hold early. The arc beside you fills, all green is your best shot. Dashing while you hold empties a fifth of it."],
+		["Prepare", "Hold early. The arc beside you fills, all green is your best shot. Dashing while you hold empties 40% of it."],
 		["Feet", "Stand one step beside the ball. A small step off costs a fifth of the shot. Get there first, then hold."],
 		["Serve", "Let go when the line is in the green. Flat is fast, {top} bends away, slice is slow and barely hops."],
 	],

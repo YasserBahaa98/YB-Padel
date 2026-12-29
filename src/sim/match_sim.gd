@@ -939,6 +939,10 @@ static func filled(c: float) -> float:
 	var a := 1.0 + T.CHARGE_EASE
 	return clampf((a - sqrt(a * a - 4.0 * T.CHARGE_EASE * clampf(c, 0.0, 1.0))) / (2.0 * T.CHARGE_EASE), 0.0, 1.0)
 
+## Seconds a lob of this quality is in the air.
+static func lob_air(clean: float) -> float:
+	return lerpf(T.tune.lob_t0, T.tune.lob_t1, clean) + T.LOB_EXTRA[2] * smoothstep(T.LOB_EXTRA[0], T.LOB_EXTRA[1], clean)
+
 ## What the footwork leaves of a shot: 80% a small step off (0.8), 60% where a bad spot begins (T.FOOT_OK), and from there on slowly less.
 static func placed(foot: float) -> float:
 	if foot > T.FEET_OFF:
@@ -1267,7 +1271,7 @@ func _hit(i: int) -> void:
 			pace *= saved(attack, ball.p.y, from, off_wall)
 	var top: float = d[2]
 	if lob:
-		pace = maxf(4.0, flat.length() / (lerpf(T.tune.lob_t0, T.tune.lob_t1, clean)))
+		pace = maxf(4.0, flat.length() / lob_air(clean))
 		top = lerpf(top, T.tune.lob_top, clean)
 	elif k == T.K.KICK:
 		pace = lerpf(T.tune.kick_p0, T.tune.kick_p1, grade) * (1.05 if full else 1.0)

@@ -80,8 +80,8 @@ const LESSONS := [
 		"feed": NETTED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 3},
 	{"t": "RUN FIRST, THEN HOLD", "note": true, "s": "While you hold a shot you run at only {slow} of your speed, and a dash takes {dashed} off the arc. So get there first, then prepare.",
 		"feed": {"at": Vector3(-2.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(2.2, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": ANY, "key": "flat", "foot": true, "n": 2},
-	{"t": "STAND STILL AS THEY HIT", "note": true, "s": "Stand still the moment they hit and you start {split} faster for {splitfor}. Running backwards you only make {backpedal} of your speed, so turn a deep ball into a lob early.",
-		"feed": DEEP, "kind": ANY, "key": "flat", "mirror": true, "n": 2},
+	{"t": "STAND STILL AS THEY HIT", "note": true, "s": "Stop just before the coach hits. If your feet are still at that moment, you run {split} faster for the next {splitfor} and reach more balls. If you are still running, you get nothing.",
+		"feed": DEEP, "kind": ANY, "key": "flat", "mirror": true, "still": true, "n": 2},
 	{"t": "HIGH AND LOW BALLS", "note": true, "s": "Met near the floor a shot comes out up to {low} slower, between chest and head up to {high} faster. Go and meet the ball where it is comfortable.",
 		"feed": DEEP, "kind": ANY, "key": "flat", "n": 2},
 	{"t": "TAKE LOBS EARLY", "note": true, "s": "Let a good lob bounce and your answer is up to {soft} slower. Only a bajada off the glass keeps its speed. So smash it before it lands, or let it come off the glass.",
@@ -107,6 +107,7 @@ var phase := "home"              # home, feed, live, after, off
 var hit := {}                    # what the pupil did with this ball
 var _t := 0                      # tick of the last phase change
 var _passed := false
+var _still := true
 var _landed := false
 var _land := Vector3.ZERO
 var _run := 0
@@ -148,7 +149,7 @@ static func title(i: int) -> String:
 static func facts() -> Dictionary:
 	var pc := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
 	return {"miss": "%.1f s" % (T.MISS_REC * T.DT), "mash": pc.call(T.MASH), "longer": "%.2f s" % (T.MASH_REC * T.DT), "slow": pc.call(T.CHARGE_SLOW), "dashed": pc.call(T.DASH_COST), "split": pc.call(T.SPLIT_BOOST - 1.0),
-		"splitfor": "%.1f s" % (T.SPLIT_T * T.DT), "backpedal": pc.call(T.BACKPEDAL), "low": pc.call(T.LOW[2]), "high": pc.call(T.HIGH[2]), "soft": pc.call(T.LOB_SOFT)}
+		"splitfor": "%.1f s" % (T.SPLIT_T * T.DT), "low": pc.call(T.LOW[2]), "high": pc.call(T.HIGH[2]), "soft": pc.call(T.LOB_SOFT)}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -463,7 +464,7 @@ func _feed(f: Dictionary) -> void:
 	var pace: float = f.get("pace", 0.0)
 	var r: Array
 	if f.has("lob"):                 # a real one, as good as this
-		pace = (f.to - f.from).length() / lerpf(T.tune.lob_t0, T.tune.lob_t1, f.lob)
+		pace = (f.to - f.from).length() / MatchSim.lob_air(f.lob)
 		r = Shots.solve(f.from, f.to, lerpf(T.SHOT[T.K.LOB][2], T.tune.lob_top, f.lob), 0.0, pace, T.SHOT[T.K.LOB][4])
 	else:
 		r = Shots.solve(f.from, f.to, f.get("top", 0.0), f.get("side", 0.0), pace, f.clr)
@@ -473,6 +474,8 @@ func _feed(f: Dictionary) -> void:
 	m.ball.tired = false
 	m.attack = MatchSim.pressing(r[0].length(), absf(f.from.z))
 	m.pl[0].need = MatchSim.prep_time(m.last_kind, m.ball.p, m.ball.v, m.pl[0].p)
+	_still = m.pl[0].v.length() < 1.6      # as in a match, see _hit
+	m.pl[0].split = T.SPLIT_T if _still else 0
 	for k in 150:
 		var b := m.path_at(k)
 		if b.z > f.at.z - T.FWD:
@@ -529,7 +532,7 @@ func _on(e: Dictionary) -> void:
 			_miss("Fault. " + ("You let go late, that makes it long." if hit.get("err", 0) < -T.SERVE_OK else "Into the box diagonally across, and over the net first."))
 		"point":
 			if hit.is_empty():
-				_miss("Missed it. " + ("Wait right at the net, in its way, and let go when the ring closes." if T.K.JUMP in l.kind else "Stand one step to the side of the ball, then press %s." % _key(l.key)))
+				_miss("You were still running when the coach hit. Stop just before, then go." if l.has("still") and not _still else "Missed it. " + ("Wait right at the net, in its way, and let go when the ring closes." if T.K.JUMP in l.kind else "Stand one step to the side of the ball, then press %s." % _key(l.key)))
 			elif not _landed:
 				_miss("Out. " + _why_out())
 			elif l.has("out"):
@@ -556,6 +559,8 @@ func _cue() -> String:
 	return "the ball lights up"
 
 func _fault_in(l: Dictionary, e: Dictionary) -> String:
+	if l.has("still") and not _still:
+		return "You were still running when the coach hit. Stop just before, then go."
 	if e.get("mash", 0) > 0:
 		return "One press only. Every extra one within half a second spoils the shot."
 	if e.get("beaten", false):
@@ -592,7 +597,7 @@ func _fault_in(l: Dictionary, e: Dictionary) -> String:
 	if e.foot < 1.0 if l.has("foot") else l.get("good", false) and e.foot <= T.FOOT_OK:
 		return "From the wrong spot. Stand one step beside the ball before you swing."
 	if e.load < float(l.get("charge", 0.0)) and m.pl[0].lost > 0:
-		return "You dashed while holding, that cost a fifth of the arc. Dash first, then hold."
+		return "You dashed while holding, that cost 40% of the arc. Dash first, then hold."
 	if e.load < float(l.get("charge", 0.0)):
 		return "Not prepared enough. Press earlier and keep holding."
 	return ""

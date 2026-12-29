@@ -2,6 +2,24 @@
 
 What changed for players in each version, newest first. Everyone in a match needs the same version.
 
+## 2.4
+
+**Dash**
+- Dashing while you hold a shot costs more. Get there first, then prepare.
+  - Before: 20% of the arc
+  - Now: 40% of the arc
+
+**Lobs**
+- A lob of 50% or less goes a little higher, so attackers have more time to get into position for a good smash. From 60% up nothing changes.
+  - Before: a 50% lob climbs to 7.3 m, a really bad one to 8.5 m
+  - Now: 8.3 m and 9.5 m, 0.15 s longer in the air
+
+**Names**
+- The player names disappear as soon as the serve is hit, and come back for the next one. The yellow arrow over your own player stays.
+
+**Tutorial**
+- "Stand still as they hit" explains itself better, and now it checks that you really stood still.
+
 ## 2.3
 
 **Kick smash**

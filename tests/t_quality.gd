@@ -41,8 +41,8 @@ func test_it_counts_from_their_hit() -> void:
 	print("    12 ticks after their hit: %.2f for one who waited, %.2f for one who pressed then" % got)
 	h.ok(got[0] > 0.25 and got[0] < 0.4 and got[1] < got[0], "%s" % [got])
 
-## A dash with the racket up takes a flat fifth of a full preparation, also from a full arc, and it fills up again from there.
-func test_a_dash_costs_a_fifth() -> void:
+## A dash with the racket up takes a flat 40% of a full preparation, also from a full arc, and it fills up again from there.
+func test_a_dash_costs_its_share() -> void:
 	for hold in [30, 48, 80]:
 		var m := MatchSim.new()
 		S.setup(m, {"to": Vector3(0.7, 0, 5.2), "at": Vector3(0, 0, 8.6)})
@@ -52,7 +52,7 @@ func test_a_dash_costs_a_fifth() -> void:
 		var was := q.charge
 		m.step([Inp.pack(Vector2(1, 0), Vector2.ZERO, Inp.FLAT | Inp.DASH), 0, 0, 0])
 		m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
-		h.ok(absf(was - q.charge - T.DASH_COST) < 0.06, "after %d ticks from %.2f to %.2f" % [hold, was, q.charge])
+		h.ok(absf(maxf(was - T.DASH_COST, 0.0) - q.charge) < 0.06, "after %d ticks from %.2f to %.2f" % [hold, was, q.charge])
 		var low := q.charge
 		for k in 12: m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
 		h.ok(q.charge > minf(low + 0.1, 0.95), "and it fills again: %.2f" % q.charge)

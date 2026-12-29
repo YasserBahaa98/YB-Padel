@@ -159,7 +159,7 @@ func _defence() -> void:
 		["Between chest and head, slow ball", "up to +" + pc(T.HIGH[2])], ["Near the floor (under %s)" % m(T.LOW[0]), "up to -" + pc(T.LOW[2])], ["Almost on it (under %s)" % m(T.SCOOP[0]), "another -" + pc(T.SCOOP[2])],
 		["Flying across your body", "up to -" + pc(T.ACROSS)], ["Coming off your own glass", "+" + pc(T.WITH)], ["Bajada", "from %s off the glass" % m(T.BAJADA_Y)], ["Smash after a bounce", "from " + m(T.BOUNCE_SMASH)]])])
 	card("From the back", "Lobs", "partly", "The depth is earned by quality, not aimed.", [facts([
-		["Depth, bad to perfect", "%s to %s" % [m(T.tune.lob_d0), m(T.tune.lob_d1)]], ["Time in the air, bad to perfect", "%.2f to %.2f s" % [T.tune.lob_t0, T.tune.lob_t1]],
+		["Depth, bad to perfect", "%s to %s" % [m(T.tune.lob_d0), m(T.tune.lob_d1)]], ["Time in the air, bad to perfect", "%.2f to %.2f s" % [MatchSim.lob_air(0.0), MatchSim.lob_air(1.0)]],
 		["A perfect one stops the net players", "%s, down to %s speed" % [s(T.FLAT_T), pc(T.FLAT_SLOW)]], ["Letting a lob bounce", "your answer is up to %s slower, a bajada is not" % pc(T.LOB_SOFT)]])])
 	card("From the back", "Chiquitas and drop shots", "no", "A good one (70% and more) taken in the air near the floor has to be lifted.", [facts([
 		["Has to be lifted", "met below " + m(T.DIG[0])], ["The answer that stays low", "slice"], ["A drop shot leaves by the side door", "from %d%%" % T.DROP_DOOR]])])
