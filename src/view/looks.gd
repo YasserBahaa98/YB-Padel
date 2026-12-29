@@ -13,7 +13,7 @@ const CHARS: Array[Dictionary] = [
 	{"id": "guava", "name": "Guava Lova", "tag": "Smells amazing. Has been told.", "accent": Color(0.96, 0.36, 0.46), "racket": [Color(0.96, 0.36, 0.46), Color(0.98, 0.92, 0.45)], "lids": 0.40, "voice": 1.12},
 	{"id": "orange", "name": "Big Juice", "tag": "Not from concentrate. Rarely concentrates.", "accent": Color(0.08, 0.36, 0.78), "racket": [Color(0.06, 0.22, 0.55), Color(1.0, 0.55, 0.10)], "lids": 0.30, "voice": 0.70},
 	{"id": "apple", "name": "Granny Smash", "tag": "Knits between points. Takes no prisoners.", "accent": Color(0.50, 0.20, 0.56), "racket": [Color(0.42, 0.16, 0.48), Color(0.66, 0.88, 0.28)], "lids": 0.36, "voice": 1.36},
-	{"id": "grape", "name": "Sour Grapes", "tag": "Did not want to win anyway.", "accent": Color(0.52, 0.76, 0.20), "racket": [Color(0.26, 0.06, 0.34), Color(0.70, 0.92, 0.25)], "lids": 0.44, "voice": 1.00},
+	{"id": "grape", "name": "Sour Grapes", "tag": "Did not want to win anyway.", "accent": Color(0.86, 0.80, 0.66), "racket": [Color(0.26, 0.08, 0.32), Color(0.92, 0.86, 0.70)], "lids": 0.44, "voice": 1.00},
 ]
 
 static var _cache := {}
@@ -61,7 +61,7 @@ static func dress(root: Node, c: Dictionary) -> Dictionary:
 				"mouth": m = own.mouth
 				"limb":
 					m = solid(col, b.roughness, b.metallic)
-				"accent": m = solid(c.accent, 0.8, 0.0, 0.10, 0.0, 0.8) if c.id != "dragon" and c.id != "grape" else solid(c.accent, 0.45)      # theirs are leaves, not towelling
+				"accent": m = solid(c.accent, 0.8, 0.0, 0.10, 0.0, 0.8) if c.id != "dragon" else solid(c.accent, 0.45)      # his are leaves, not towelling
 				"white": m = solid(col, 0.75, 0.0, 0.05, 0.0, 0.4)
 				"gold": m = solid(Color(1.0, 0.70, 0.20), 0.22, 0.85, 0.02)
 				"lens":

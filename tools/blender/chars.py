@@ -83,9 +83,9 @@ def shape_apple(a, t):
     z = -0.455 * math.cos(th) - (0.105 * math.exp(-(r / 0.15) ** 2) if t > 0.5 else 0.0)
     return Vector((r * math.cos(a), r * math.sin(a) * 0.94, Z0 + 0.43 + z))
 
-def shape_grape(a, t):
-    r = 0.375 * max(t, 0) ** 0.50 * max(0.0, 1 - t ** 6) ** 0.5
-    return Vector((r * math.cos(a), r * math.sin(a) * 0.93, Z0 - 0.04 + 0.98 * t))
+def shape_grape(a, t):      # one grape of the bunch: an egg, a touch wider below the middle
+    r = 0.405 * sup(t, 2.1, 2.1) * (1 + 0.05 * (0.5 - t))
+    return Vector((r * math.cos(a), r * math.sin(a) * 0.95, Z0 - 0.03 + 0.98 * t))
 
 
 # --- textures. X, Y, Z: surface position arrays; A angle, V height. return rgb (sRGB), height, roughness, ao
@@ -229,10 +229,15 @@ def tex_apple(X, Y, Z, A, V):
     return c, n * 0.12, 0.17 + 0.10 * n + sp * 0.1
 
 def tex_grape(X, Y, Z, A, V):
-    n = fbm(X * 5, Y * 5, Z * 5, 4, 1)
-    c = mix([0.34, 0.08, 0.42], [0.50, 0.14, 0.52], n)
-    c = mix_a(c, [0.66, 0.52, 0.80], smooth(0.50, 0.85, fbm(X * 7 + 2, Y * 7, Z * 7, 4, 8)) * 0.35)      # the bloom
-    return c, n * 0.15, 0.24 + 0.22 * n
+    n = fbm(X * 4, Y * 4, Z * 4, 4, 1)
+    c = mix([0.29, 0.10, 0.34], [0.40, 0.15, 0.43], n)
+    c = mix_a(c, [0.50, 0.15, 0.32], smooth(0.35, 0.0, V) * 0.5)      # redder where the sun did not reach
+    b = smooth(0.30, 0.80, fbm(X * 3 + 2, Y * 3, Z * 3, 5, 8))
+    c = mix_a(c, [0.54, 0.44, 0.68], b * 0.30)      # the dusty bloom
+    d, i = cells(X * 20, Y * 20, Z * 20, 5)
+    c = mix_a(c, [0.62, 0.46, 0.56], smooth(0.10, 0.03, d) * 0.5)
+    return c, n * 0.1, 0.42 + 0.14 * b
+
 
 def mix_a(c, col, t):
     return c + (np.asarray(col) - c) * np.clip(t, 0, 1)[..., None]
@@ -255,7 +260,7 @@ CH = {
     "guava":  dict(sh=shape_guava, tx=tex_guava, limb=(0.95, 0.80, 0.16), acc=(0.96, 0.36, 0.46), shoe=(0.98, 0.94, 0.92), ft=0.68, eg=0.112, er=0.092, lw=1.06, at=0.46),
     "orange": dict(sh=shape_orange, tx=tex_orange, limb=(0.94, 0.42, 0.05), acc=(0.08, 0.36, 0.78), shoe=(0.10, 0.30, 0.66), ft=0.66, eg=0.116, er=0.092, lw=1.18, at=0.47),
     "apple":  dict(sh=shape_apple, tx=tex_apple, limb=(0.42, 0.66, 0.14), acc=(0.50, 0.20, 0.56), shoe=(0.94, 0.90, 0.96), ft=0.60, eg=0.118, er=0.086, lw=0.92, at=0.47),
-    "grape":  dict(sh=shape_grape, tx=tex_grape, limb=(0.38, 0.10, 0.44), acc=(0.62, 0.84, 0.20), shoe=(0.92, 0.92, 0.88), ft=0.70, eg=0.112, er=0.092, lw=0.94, at=0.50),
+    "grape":  dict(sh=shape_grape, tx=tex_grape, limb=(0.35, 0.13, 0.38), acc=(0.86, 0.80, 0.66), shoe=(0.92, 0.92, 0.88), ft=0.63, eg=0.112, er=0.092, lw=0.94, at=0.50),
 }
 
 
@@ -895,42 +900,29 @@ def w_apple(B, M, c, J, top):
         B.add(v, f, M["accent"], uv, {"top": 1})
     v, f, uv = tube([(g - r, y, z + 0.012), (0, y - 0.008, z + 0.026), (r - g, y, z + 0.012)], 0.0062, 7)
     B.add(v, f, M["accent"], uv, {"top": 1})
-    # her good pearls
-    for i in range(30):
-        a = i / 30 * math.tau
-        p = sh(a, 0.375 - 0.050 * max(0, -math.sin(a)) ** 1.5) + Vector((math.cos(a), math.sin(a), 0)) * 0.010
-        v, f, uv = ellipsoid(p, (0.0215, 0.0215, 0.0215), 12, 8)
-        B.add(v, f, M["white"], uv, {"body": 1})
 
 def w_grape(B, M, c, J, top):
     sh = c["sh"]
-    ez = eye_center(c, 1).z
-    rows = 9
-    for j in range(rows):
-        t = 0.10 + 0.84 * j / (rows - 1)
-        rad = sh(0, t).x
-        n = max(5, round(math.tau * rad / 0.150))
-        for i in range(n):
-            a = (i + 0.5 * (j % 2)) / n * math.tau
-            p = sh(a, t)
-            if p.y < 0 and ((p.x / 0.285) ** 2 + ((p.z - ez + 0.075) / 0.265) ** 2 < 1):      # keep the face clear
-                continue
-            if abs(p.z - J["armL"][0].z) < 0.060 and abs(math.cos(a)) > 0.90:      # and the shoulders
-                continue
-            k = 0.088 + 0.010 * math.sin(i * 2.7 + j * 1.9)
-            nrm = Vector((math.cos(a), math.sin(a), 0.0))
-            v, f, uv = ellipsoid(p - nrm * 0.022, (k, k, k * 1.06), 16, 11)
-            B.add(v, f, M["skin"], uv, wb2(p.z, J))
-    ctr = Vector((0, 0, top - 0.005))
-    stem(B, M["leaf"], ctr, {"tuft": 1}, 0.14, 0.017, (0.03, 0.01))
-    v, f, uv = tube([ctr + Vector((-0.075, 0, 0.128)), ctr + Vector((0.05, 0.012, 0.140)), ctr + Vector((0.135, 0.01, 0.128))], 0.013, 9)      # the bit of vine it was cut from
-    B.add(v, f, M["leaf"], uv, {"tuft": 0.7, "tuft2": 0.3})
-    for d, l, w in (((-0.75, -0.35, 0.10), 0.24, 0.075), ((-0.55, 0.70, 0.12), 0.21, 0.066), ((0.80, 0.45, 0.10), 0.20, 0.062)):
-        v, f, uv = leaf(ctr + Vector((0.01, 0, 0.115)), d, (0, 0, 1), l, w, -0.35, 9)
-        B.add(v, f, M["accent"], uv, {"tuft": 0.5, "tuft2": 0.5})
-    pts = [ctr + Vector((0.135 + 0.022 * math.cos(k * 2.3), -0.02 + 0.022 * math.sin(k * 2.3), 0.128 + 0.012 * k)) for k in np.linspace(0, 6, 26)]
-    v, f, uv = tube(pts, 0.0052, 6)
-    B.add(v, f, M["leaf2"], uv, {"tuft": 0.3, "tuft2": 0.7})
+    ctr = Vector((0, 0, top - 0.012))
+    n = 84
+    for i in range(n):       # the rest of the bunch, worn as hair: short over the face, long at the back
+        t = 0.985 - 0.38 * (i / (n - 1)) ** 1.15
+        a = i * math.pi * (3 - math.sqrt(5))
+        if t < 0.755 + 0.095 * smooth(-0.35, 0.35, np.float64(-math.sin(a))):
+            continue
+        k = 0.056 + 0.009 * math.sin(i * 2.7)
+        up = Vector((math.cos(a) * 0.6, math.sin(a) * 0.6, 0.7)).normalized()
+        p = sh(a, t) + up * 0.014
+        v, f, uv = ellipsoid(p, (k, k, k * 1.12), 16, 11)
+        B.add(v, f, M["skin"], uv, wb2(p.z, J))
+    p = ctr + Vector((0, 0, 0.03))
+    v, f, uv = tube([p, p + Vector((0.008, 0, 0.08)), p + Vector((0.030, 0.006, 0.138)), p + Vector((0.034, 0.006, 0.160))], [0.026, 0.014, 0.017, 0.022], 9)
+    B.add(v, f, M["pit"], uv, {"tuft": 1})
+    d, up = Vector((0.75, -0.30, 0.10)).normalized(), Vector((0, 0, 1))
+    sd = d.cross(up).normalized()
+    for k, l in ((0, 1.0), (0.72, 0.86), (-0.72, 0.86), (1.55, 0.62), (-1.55, 0.62)):      # five blades from one point: the leaf of a vine
+        v, f, uv = leaf(p + Vector((0.01, 0, 0.085 + 0.002 * abs(k))), d * math.cos(k) + sd * math.sin(k), up, 0.22 * l, 0.072 * l ** 0.5, -0.22, 9)
+        B.add(v, f, M["leaf"], uv, {"tuft": 1})
 
 WARDROBE = {"mango": w_mango, "melon": w_melon, "pine": w_pine, "banana": w_banana, "berry": w_berry, "lemon": w_lemon, "avo": w_avo, "dragon": w_dragon, "guava": w_guava, "orange": w_orange, "apple": w_apple, "grape": w_grape}
 

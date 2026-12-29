@@ -18,6 +18,10 @@ What changed for players in each version, newest first. Everyone in a match need
   - Now: 40% of the arc, with less it goes into the net
 - Shot lab: two buttons switch between idea A and idea B for the side. Matches use idea B.
 
+**Players**
+- Sour Grapes has a new look: one grape with the rest of the bunch as hair. The old one looked childish.
+- Granny Smash lost her pearls.
+
 ## 2.1
 
 **New players**
