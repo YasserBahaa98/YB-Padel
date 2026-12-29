@@ -806,7 +806,7 @@ func test_a_flat_smash_bounces_up() -> void:
 ## Mixed, only in the lab for now: inside the zones of the pictures a smash is worth all it has, outside less and less; it lands where it was aimed.
 func test_the_mixed_version_follows_the_pictures() -> void:
 	T.pick_idea(T.Idea.MIXED)
-	h.ok(is_equal_approx(T.tune.kick_finish, 0.9) and roundi(T.tune.kick_high * 100.0) == 95, "it asks for 90% and 95%")
+	h.ok(is_equal_approx(T.tune.kick_finish, 0.88) and is_equal_approx(T.tune.kick_high, 0.925), "it asks for 88% and 93%")
 	for i in 5:
 		var d := 1.0 + 2.0 * i
 		for wide: float in [0.0, 1.0]:
@@ -814,16 +814,16 @@ func test_the_mixed_version_follows_the_pictures() -> void:
 			h.ok(MatchSim.zone_loss(d, z[1], wide) == 0.0 and MatchSim.zone_loss(d, z[2], wide) == 0.0, "nothing lost in the zone from %.0f m" % d)
 			h.ok(is_equal_approx(MatchSim.zone_loss(d, z[0], wide), T.ZONE_LOSS) and MatchSim.zone_loss(d, z[0] - 1.0, wide) > T.ZONE_LOSS, "too short from %.0f m" % d)
 		var mid: float = minf((T.ZONES_HOME[i][1] + T.ZONES_HOME[i][2]) * 0.5, 9.0)
-		for c: Array in [[mid, 0.6, 0.0, 0.1], [mid, 0.7, 0.8, 2.6], [mid, 1.0, T.JUMP_TOP, 7.0], [9.25, 1.0, T.JUMP_TOP, 7.0]]:      # in front of the glass a perfect one still goes over everybody
+		for c: Array in [[mid, 0.6, 0.0, 0.1], [mid, 0.7, 0.8, 2.6], [mid, 1.0, T.JUMP_TOP, 7.0], [9.25, 1.0, T.JUMP_TOP if i == 4 else 2.0, 7.0 if i == 4 else T.JUMP_TOP]]:      # in front of the glass it only goes over everybody from the back, where that is the zone
 			var m := strike(Vector3(0, 2.7, d), Inp.TOP, 1.0, 0, Vector2(0, c[0] / 10.0), c[1])
 			var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
 			h.ok(y >= c[2] and y <= c[3], "%.0f%% from %.0f m to %.1f comes home %.1f m high" % [c[1] * 100, d, c[0], y])
 			h.ok(absf(-Shots.lands(m.ball.p, m.ball.v, m.ball.s).z - c[0]) < 0.25, "and lands where it was aimed")
-		var low := strike(Vector3(0, 2.7, d), Inp.TOP, 1.0, 0, Vector2(0, mid / 10.0), 0.93)
-		h.ok(Shots.back(low.ball.p, low.ball.v, low.ball.s, low.ball.kick) < T.JUMP_TOP, "93%% from %.0f m can still be reached" % d)
+		var low := strike(Vector3(0, 2.7, d), Inp.TOP, 1.0, 0, Vector2(0, mid / 10.0), 0.92)
+		h.ok(Shots.back(low.ball.p, low.ball.v, low.ball.s, low.ball.kick) < T.JUMP_TOP, "92%% from %.0f m can still be reached" % d)
 		var dep: float = minf((T.ZONES_SIDE[i][1] + T.ZONES_SIDE[i][2]) * 0.5, 9.0)
 		var need := MatchSim.x3_need(dep, d)
-		h.ok(is_equal_approx(need, [0.9, 0.91, 0.92, 0.94, 0.96][i]), "the x3 takes %.0f%% from %.0f m" % [need * 100, d])
+		h.ok(is_equal_approx(need, [0.88, 0.89, 0.91, 0.93, 0.96][i]), "the x3 takes %.0f%% from %.0f m" % [need * 100, d])
 		for dir: float in [-1.0, 1.0]:
 			var out := [0, 0]
 			for g in 2:

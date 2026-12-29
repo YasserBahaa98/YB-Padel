@@ -3,6 +3,7 @@ class_name Lab extends Tutor
 ## the ball did in figures. The kick smash is all machine: click where it is struck and where it lands, then hit it as often as you like. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
 
 static var file := "user://lab.cfg"
+const SAVED := 1                 # one more whenever T.MIXED_TUNE changes
 const NOT_IN := {T.Idea.A: ["kick_aim", "kick_h0", "kick_h1", "kick_jump"], T.Idea.MIXED: ["kick_aim"]}      # sliders a version has no use for
 const IDEAS := [[T.Idea.OLD, "2.0", "86% goes over the side from anywhere."],
 	[T.Idea.A, "Idea A", "Quality and the length of the flight decide."],
@@ -29,7 +30,7 @@ func _ready() -> void:
 	if c.load(file) == OK:
 		for k: String in T.TUNE:
 			T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
-	if T.MIXED_TUNE.keys().all(func(k: String) -> bool: return is_equal_approx(T.tune[k], T.TUNE[k][1])):      # saved before mixed had its own
+	if c.get_value("lab", "saved", 0) != SAVED:      # by an older build: take the new normals
 		T.pick_idea(roundi(T.tune.kick_idea))
 	_side = UI.panel(0.88, 20)
 	_side.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
@@ -54,6 +55,7 @@ func _save() -> void:
 	var c := ConfigFile.new()
 	for k: String in T.tune:
 		c.set_value("tune", k, T.tune[k])
+	c.set_value("lab", "saved", SAVED)
 	c.save(file)
 
 func _open(i: int) -> void:
