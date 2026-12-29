@@ -28,7 +28,8 @@ var cam: Camera3D
 var controls: Controls
 var power := -1.0                              # how loaded your own shot is; -1 is none
 var sweep := -1.0                              # where the line on the arc of your serve is, 0..1; -1 is none
-var ring := -1.0                               # how far the ring around a ball that wants its exact moment is from closing, 1..0; -1 is none
+const NO_RING := 9.0
+var ring := NO_RING                            # how far the ring around a ball that wants its exact moment is from closing: 1..0, and on below 0 once it is late
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
 var side := 1.0                                # which end the camera sits behind
@@ -445,14 +446,15 @@ func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
 # ------------------------------------------------------------------ reading aids
 
 ## The ball itself says it: its own colour until the moment to let go, then it turns white in a small disc of green light.
-## A ball that wants the exact moment (a jump, a well hit smash or vibora) gets a ring on top that closes on it: closed is that moment.
+## A ball that wants the exact moment (a jump, a well hit smash or vibora) gets a ring on top that closes on it: closed is that moment,
+## and it goes on closing at the same speed, inside the ball, for as long as it can still be hit late.
 func _signal(m: MatchSim, s: int, dt: float) -> void:
 	var c := Vector3(-1, 0, 0)
 	if s >= 0 and (Opt.timing == 0 or teach) and m.pl[s].st in [Pl.IDLE, Pl.CHARGE] and m.pl[s].meet > 0:
 		c = m.cue(s, roll.alpha + SEE)
 	var was := green
 	_light(float(c.x >= 0.0 and c.y >= 0.98))      # from a bad spot it stays as it is: it can be hit, but not well
-	ring = clampf(c.z / RING, 0.0, 1.0) if c.x >= 0.0 and c.z < T.FREE and (c.z > 0.0 or green > 0.0) else -1.0
+	ring = c.z / RING if c.x >= 0.0 and c.z < T.FREE else NO_RING
 	if green > was:
 		_pop = 1.0
 	_pop = move_toward(_pop, 0.0, dt * 6.0)
@@ -995,7 +997,7 @@ func _replay(dt: float) -> void:
 	fx.draw_trail(bp, sdt, cam.global_position)
 	fx.shadow.visible = true
 	fx.shadow.position = Vector3(bp.x, 0.012, bp.z)
-	fx.land.visible = false; _light(0.0); ring = -1.0; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
+	fx.land.visible = false; _light(0.0); ring = NO_RING; fx.drop.visible = false; fx.stand.visible = false; fx.reticle.visible = false; fx.arrow.visible = false
 	for i in 4:
 		tags[i].visible = false
 		if fruits[i] == null:

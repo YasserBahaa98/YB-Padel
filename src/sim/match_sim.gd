@@ -1007,12 +1007,13 @@ func room(i: int, k: int) -> int:
 	var v := (path_at(k) - path_at(k - 1)) * T.HZ
 	return block_ok(last_kind, bite, v, path_at(k).z * zs(team(i)), zs(team(i)))
 
-## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now: the moment only, wherever the feet are (but a ball that would beat them there stays short of 1), ticks until then for a ball that wants the exact one, else T.FREE].
+## What the ball is to player i, seen `ahead` ticks from now: [footwork 0..1 or -1 when it is out of reach, how close the moment is: 1 is let go now: the moment only, wherever the feet are (but a ball that would beat them there stays short of 1), ticks until the very middle of it for a ball that wants the exact one, below 0 once it is late, else T.FREE].
 ## Most balls take any moment in the last quarter of a second. Only a jump, a real smash and a vibora ask for the right one, and that one builds up.
 func cue(i: int, ahead := 0.0) -> Vector3:
 	var q := pl[i]
 	var foot := 1.0
-	var ok := T.PERFECT
+	var ok := float(T.PERFECT)
+	var mid := 0.0                               # the middle of what counts, ticks before the perfect moment
 	var k := -1
 	if ph == Ph.RALLY:
 		k = best_contact(i, 90)
@@ -1022,14 +1023,15 @@ func cue(i: int, ahead := 0.0) -> Vector3:
 		var js := jump_spot(i) if bounces == 1 else [-1]
 		if js[0] == k:
 			foot = 1.0 if _jump_off(q, js) < T.JUMP_NEAR else 0.4
-			ok = T.JUMP_OK[1]
+			ok = (T.JUMP_OK[0] + T.JUMP_OK[1]) / 2.0
+			mid = (T.JUMP_OK[0] - T.JUMP_OK[1]) / 2.0
 		else:
 			var b := path_at(k)
 			foot = 1.0 if lit(i, 0.1) else feet_at(q.p, b, k, zs(team(i)), b.y > T.OVER_MIN)
 			ok = room(i, k)
 			if ok >= T.FREE:
 				return Vector3(foot, float(k - ahead <= T.OPEN), T.FREE)
-	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD) - ok - 0.5) / T.RISE, 0.0, 1.0 if ok > 0 or foot > T.FOOT_OK else 0.8), k - ahead - T.LEAD - ok - 0.5)
+	return Vector3(foot, clampf(1.0 - (absf(k - ahead - T.LEAD - mid) - ok - 0.5) / T.RISE, 0.0, 1.0 if ok > 0 or foot > T.FOOT_OK else 0.8), k - ahead - T.LEAD)
 
 ## Ticks of timing error that cost something: a perfect hit has none.
 static func off_beat(err: int) -> float:

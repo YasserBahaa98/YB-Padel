@@ -436,19 +436,18 @@ func _draw_arc() -> void:
 
 ## A ring that closes on the ball, for the balls that want the exact moment.
 func _draw_ring() -> void:
-	if view == null or view.ring < 0.0 or view.in_replay or not view.ball.visible or view.cam.is_position_behind(view.ball.global_position):
+	if view == null or view.ring > 1.0 or view.in_replay or not view.ball.visible or view.cam.is_position_behind(view.ball.global_position):
 		return
 	var p := _to_ui(view.ball.global_position)
 	var r := maxf(15.0, p.distance_to(_to_ui(view.ball.global_position + view.cam.global_basis.y * 0.17)))
 	if view.green > 0.0:
 		_arc.draw_circle(p, r + 5.0, Color(UI.MINT, 0.35), false, 8.0, true)
-	else:
-		var out := r * lerpf(1.0, 4.6, view.ring)
-		var a := smoothstep(1.0, 0.85, view.ring)
-		_arc.draw_circle(p, out, Color(UI.INK, 0.4 * a), false, 6.5, true)
-		_arc.draw_circle(p, out, Color(UI.CREAM, 0.95 * a), false, 3.5, true)
 	_arc.draw_circle(p, r, Color(UI.INK, 0.45), false, 6.0, true)
 	_arc.draw_circle(p, r, Color(UI.MINT, 0.95), false, 3.0, true)
+	var out := maxf(2.0, r * lerpf(1.0, 4.6, view.ring))      # outside it is early, on the inner one it is time, inside it is late
+	var a := smoothstep(1.0, 0.85, view.ring)
+	_arc.draw_circle(p, out, Color(UI.INK, 0.4 * a), false, 6.5, true)
+	_arc.draw_circle(p, out, Color(UI.CORAL if view.ring < 0.0 and view.green <= 0.0 else UI.CREAM, 0.95 * a), false, 3.5, true)
 
 func _draw_board() -> void:
 	if view == null or view.roll == null:
