@@ -134,7 +134,7 @@ const TUNE := {
 	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
 	"kick_aim": ["Quality lost per m off target", 0.11, 0.0, 0.4],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
-	"kick_finish": ["Full flight, x3 and x4 from", 0.86, 0.5, 1.0],
+	"kick_finish": ["Full flight, x3 from", 0.86, 0.5, 1.0],
 	"kick_high": ["Too high to jump at the net from", 0.925, 0.65, 1.0],      # shown as 93%
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
@@ -216,9 +216,9 @@ const ZONE_DEEP := 0.10            # ... but straight and too deep never more th
 const ZONE_NEED := [0.0, 0.01, 0.03, 0.05, 0.08]      # an x3 from there takes this much more than kick_finish
 const MIXED_TUNE := {"kick_finish": 0.88, "kick_high": 0.925}      # the numbers mixed has for itself
 const ZONE_WIDE := [1.2, 2.2]      # m from the middle where its line meets the back glass: up to the first it is a straight one, from the second on one for the side
-## Like 2.0: the x4 from further off, more drift, always the same and to the side it is aimed at
-const OLD_X4 := 2.7
+## Like 2.0: more drift, always the same and to the side it is aimed at
 const OLD_DRIFT := 4.0
+const X4_NEED := 0.90              # the quality an x4 takes, whatever version of the kick smash is on: it is a shot of its own, the flat button plays it too
 const X4_FROM := 1.5               # only a kick smash struck with the feet this close to the net (m) can leave over their back wall ...
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...

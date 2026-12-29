@@ -283,14 +283,29 @@ func test_side_glass_keeps_it_in() -> void:
 func test_x4_is_tapped_down_at_the_net() -> void:
 	for z in [0.7, 1.0, 1.3, 1.45, 1.6, 2.4, 4.0, 6.0]:
 		for d in [0.5, 1.4, 1.8, 2.2, 2.5, 3.2, 4.4, 5.7, 7.0]:
-			for g in [0.6, 0.8, 0.9, 1.0]:
+			for g in [0.6, 0.8, 0.89, 0.9, 1.0]:
 				var b := strike(Vector3(0.3, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, d / 10.0), g).ball
 				var y := Shots.back(b.p, b.v, b.s, b.kick)
-				var want: bool = z <= T.X4_FROM and d <= T.X4_DEEP and g >= T.tune.kick_finish
+				var want: bool = z <= T.X4_FROM and d <= T.X4_DEEP and g >= T.X4_NEED
 				h.ok((y == Shots.OUT) == want, "from %.1f aimed %.1f at %d%%: %.1f" % [z, d, g * 100, y])
 				h.ok(not want or Shots.over_back and Shots.top > 4.2, "over the back wall: %.1f" % Shots.top)
 				h.ok(z > T.X4_FROM or d > T.X4_DEEP or b.v.length() <= T.X4_TOP + 0.01, "slow enough to be seen: %.1f" % b.v.length())
 	h.ok(strike(Vector3(0.3, 2.7, 1.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
+
+## It is a shot of its own: not one of the versions of the kick smash changes anything about it.
+func test_x4_is_the_same_in_every_version() -> void:
+	var seen := []
+	for idea: int in T.Idea.values():
+		T.pick_idea(idea)
+		var all := []
+		for z in [0.8, 1.2, 1.45]:
+			for c in [0.6, 0.88, 0.92, 1.0]:
+				for btn in [Inp.FLAT, Inp.TOP]:
+					var m := strike(Vector3(0.3, 2.7, z), btn, c, 0, Vector2(0.1, 0.18))
+					all.append([m.ball.v, m.ball.s, m.ball.kick, m.events[-1].grade])
+		seen.append(all)
+	T.tune = T.defaults()
+	h.ok(seen.all(func(a: Array) -> bool: return a == seen[0]), "the same ball in all four")
 
 func test_x4_with_the_flat_button_too() -> void:
 	for z in [0.8, 1.4, 1.6, 4.0]:
@@ -833,10 +848,9 @@ func test_the_mixed_version_follows_the_pictures() -> void:
 			h.ok(out[0] == 0 and out[1] > 0, "across the court from %.0f m: %s" % [d, out])
 	T.tune = T.defaults()
 
-## Like 2.0, only in the lab: 86% leaves over the side from anywhere, the x4 from further off.
+## Like 2.0, only in the lab: 86% leaves over the side from anywhere.
 func test_the_old_version_is_still_there() -> void:
 	T.pick_idea(T.Idea.OLD)
-	h.ok(MatchSim.is_x4(2.6, 1.6) and not MatchSim.is_x4(2.8, 1.6), "x4 up to 2.4 m from the net, the feet a little behind")
 	var out := [0, 0]
 	for i in 300:
 		var g: float = [0.85, 0.87][i % 2]

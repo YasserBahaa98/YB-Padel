@@ -246,7 +246,9 @@ func _on(e: Dictionary) -> void:
 		_say.text = report(m.ball, e.kind, e.grade)
 		if e.kind == T.K.KICK and e.cost > 0.005:
 			_say.text += " This spot cost %d%%." % roundi(e.cost * 100.0)
-		if e.kind == T.K.KICK and e.aimed > T.X4_DEEP:
+		if e.kind == T.K.KICK and MatchSim.is_x4(e.stand, e.aimed):
+			_say.text += " An x4 needs %d%%." % roundi(T.X4_NEED * 100.0)
+		elif e.kind == T.K.KICK:
 			_say.text += " Over the side needs " + ("%d%%." % ceili(e.need * 100.0 - 0.001) if e.need <= 1.0 else "a shorter one from here.")
 
 ## What this ball is about to do, in figures.

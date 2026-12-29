@@ -136,7 +136,7 @@ func _kick() -> void:
 				var n := ceili(MatchSim.side_need(d, z) * 100.0 - 0.001)
 				return n if n <= 100 else "never")})}])
 	card("Kick smash", "The x4", "partly", "Tapped straight down right at the net, with kick smash or flat. It leaves over the back wall and nobody can touch it inside the court.", [facts([
-		["Quality needed", pc(tn.kick_finish)], ["Your feet from the net", "up to " + m(T.X4_FROM)], ["Lost for every metre the ball is beyond %s" % m(T.X4_NEAR[0]), "-" + pc(T.X4_NEAR[1])], ["Aim no deeper than", m(T.X4_DEEP)]])])
+		["Quality needed", pc(T.X4_NEED)], ["Your feet from the net", "up to " + m(T.X4_FROM)], ["Lost for every metre the ball is beyond %s" % m(T.X4_NEAR[0]), "-" + pc(T.X4_NEAR[1])], ["Aim no deeper than", m(T.X4_DEEP)]])])
 
 	card("Kick smash", "The pop-up", "partly", "A great kick smash (%s and more) met while it is still going up can only be popped up, slowly. How high and how deep is luck." % pc(tn.kick_cross), [facts([
 		["Preparation needed", "%s of the arc, about %s of holding" % [pc(T.POP_PREP), s(T.TAP + MatchSim.filled(T.POP_PREP) * (T.CHARGE_T - T.TAP))]], ["With less", "into the net"]])])

@@ -988,10 +988,7 @@ static func kick_best(dist: float, x4 := false) -> float:
 
 ## With the feet right at the net and aimed straight down it can leave over the back, with the flat button just like with the kick smash button.
 static func is_x4(feet: float, dep: float) -> bool:
-	return feet <= x4_from() and dep <= T.X4_DEEP
-
-static func x4_from() -> float:
-	return T.OLD_X4 if _idea() == T.Idea.OLD else T.X4_FROM
+	return feet <= T.X4_FROM and dep <= T.X4_DEEP
 
 static func _idea() -> int:
 	return roundi(T.tune.kick_idea)
@@ -1002,7 +999,7 @@ static func x4_loss(dist: float) -> float:
 
 ## The shortest a kick smash struck this far from the net can land and still clear it at full pace.
 static func kick_min(dist: float, feet: float) -> float:
-	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if feet <= x4_from() else float(T.SHOT[T.K.KICK][5])
+	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if feet <= T.X4_FROM else float(T.SHOT[T.K.KICK][5])
 
 ## Idea B: the quality a kick smash needs to leave over the side, landing this deep and struck this far from the net.
 static func side_need(dep: float, dist: float) -> float:
@@ -1166,8 +1163,8 @@ func _hit(i: int) -> void:
 	var grade := maxf(0.0, c - cost - far_net) if k in [T.K.KICK, T.K.RULO] else -1.0
 	if grade >= 0.0 and machine >= 0.0:
 		grade = machine if x4 else maxf(0.0, machine - cost)      # the spot counts in the lab too
-	var full: bool = k == T.K.KICK and grade >= T.tune.kick_finish      # leaves the court, or comes home for good
-	var need: float = x3_need(dep, from) if idea >= 0 else T.tune.kick_finish      # and over the side from here
+	var full: bool = k == T.K.KICK and grade >= (T.X4_NEED if x4 else T.tune.kick_finish)      # leaves the court, or comes home for good
+	var need: float = x3_need(dep, from) if idea >= 0 else T.X4_NEED if x4 else T.tune.kick_finish      # and over the side from here
 	# a hard ball met without much preparation only pops up. A real volley holds better.
 	var heat := 0.0
 	if k == T.K.BLOCK or k == T.K.VOLLEY:
@@ -1256,7 +1253,7 @@ func _hit(i: int) -> void:
 		clr += T.PUSH[3] - d[4]
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
 	if k == T.K.KICK:                # a right hander always brushes it the same way: off the glass it drifts to the hitter's right
-		side = side / d[3] * T.OLD_DRIFT if _idea() == T.Idea.OLD else d[3] * lerpf(1.0 - T.KICK_DRIFT, 1.0 + T.KICK_DRIFT, Ball._h(tick * 11 + i, rally + 3))
+		side = side / d[3] * T.OLD_DRIFT if idea == T.Idea.OLD else d[3] * lerpf(1.0 - T.KICK_DRIFT, 1.0 + T.KICK_DRIFT, Ball._h(tick * 11 + i, rally + 3))
 	if k == T.K.SMASH or k == T.K.KICK:      # a really bad one is a present: slow, and it sits up
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], c if k == T.K.SMASH else grade)
 		pace *= minf(lerpf(1.0, T.SITTER[2], bad), lerpf(T.BACKSWING, 1.0, minf(q.charge / T.KICK_SWING, 1.0)) if k == T.K.KICK else swing_pace(q.charge))

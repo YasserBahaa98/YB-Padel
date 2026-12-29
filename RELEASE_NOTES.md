@@ -13,6 +13,9 @@ What changed for players in each version, newest first. Everyone in a match need
 - Distance to the net for the x4, measured from your feet. You should have to get there.
   - Before: up to 2.4 m
   - Now: up to 1.5 m
+- Quality for the x4, with kick smash or flat. It wins the point, so it should be a great shot.
+  - Before: 86%
+  - Now: 90%
 - Popping up a great kick smash needs preparation. It was too easy.
   - Before: none
   - Now: 40% of the arc, with less it goes into the net
@@ -20,7 +23,7 @@ What changed for players in each version, newest first. Everyone in a match need
 - In mixed the landing spot matters as much as preparation and timing.
   - Straight and too deep: costs up to 10%
   - Too short, or an x3 off its spot: costs 14% at the edge of the good area, more beyond it
-  - x3 and x4: 88% instead of 86%, and an x3 up to 96% from the back
+  - x3: 88% instead of 86%, up to 96% from the back
 - Shot lab: a bad landing spot now costs quality there too, as in a match.
 
 **Players**

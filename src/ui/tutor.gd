@@ -542,7 +542,7 @@ func _why_in(l: Dictionary) -> String:
 		return "Too deep. Right under you, into the green circle just behind the net."
 	if absf(_land.x) > 2.0:
 		return "Too wide. Straight ahead is the shortest way out."
-	return "Good spot, but only %d%%. It takes %d%%: the arc full and both feet on the marker." % [roundi(hit.grade * 100.0), roundi(T.tune.kick_finish * 100.0)]
+	return "Good spot, but only %d%%. It takes %d%%: the arc full and both feet on the marker." % [roundi(hit.grade * 100.0), roundi(T.X4_NEED * 100.0)]
 
 ## The tutorial always lights the ball, also for those who switched it off.
 func _cue() -> String:
