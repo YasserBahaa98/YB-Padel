@@ -39,8 +39,8 @@ const LESSONS := [
 	{"t": "BLOCK A SMASH", "s": "Flat or kick smash, it is the same: tap {flat} the moment the ball lights up. It is quick, so be ready before it comes.",
 		"feed": SMASHED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 1},
 	{"t": "FLAT SMASH", "s": "Stand on the footprints until they turn green. Hold {flat} and let go when {go}. The longer you hold, the harder it goes.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
-	{"t": "KICK SMASH", "s": "Hold {top} on a high ball and land it in the green area: from 93% it comes back home over everybody. The yellow areas are for the side. They move with you: the further back, the deeper.", "feed": HIGH, "moves": [Vector3.ZERO, Vector3(-2.4, 0, 1.6), Vector3(2.0, 0, 0.8)], "area": 0, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 3},
-	{"t": "THE X3 CHALLENGE", "s": "Now land it in a yellow area: out over the side. It takes 88% near the net and up to 96% from the back. Straighter it comes home, wider the side glass keeps it in.", "feed": HIGH, "moves": [Vector3.ZERO, Vector3(-2.4, 0, 1.2)], "area": 1, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "out": true, "side": true, "n": 2},
+	{"t": "KICK SMASH", "s": "Hold {top} on a high ball and land it straight ahead where the court is green: from 93% it comes back home over everybody. The colours move with you. Green costs nothing, yellow a little, and in the dark even a perfect one wins nothing.", "feed": HIGH, "moves": [Vector3.ZERO, Vector3(-2.4, 0, 1.6), Vector3(2.0, 0, 0.8)], "area": 0, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 3},
+	{"t": "THE X3 CHALLENGE", "s": "Now aim for the green on the left or the right: out over the side. It takes 88% near the net and up to 96% from the back. Straighter it comes home, wider the side glass keeps it in.", "feed": HIGH, "moves": [Vector3.ZERO, Vector3(-2.4, 0, 1.2)], "area": 1, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "out": true, "side": true, "n": 2},
 	{"t": "THE X4 CHALLENGE", "s": "Get your feet within 1.5 m of the net. Hold {top} or {flat}, aim into the green circle right under you, and let go.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
 	{"t": "RULO", "s": "Hold {top} and aim wide and short, at their side fence.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "The coach hits your side fence. Wait for the ball to come off it, then return it.",
@@ -208,6 +208,7 @@ func _exit_tree() -> void:
 	hud.lesson = false
 	view.teach = false
 	view.areas = MatchView.Areas.SMASH
+	view.aim_fixed = false
 	Net.local_input = view.controls.sample
 	if is_instance_valid(_mark):
 		_mark.queue_free()
@@ -311,7 +312,7 @@ func _process(_dt: float) -> void:
 	var since := m.tick - _t
 	_draw_text(l)
 	_mark.visible = false
-	view.areas = MatchView.Areas.NEVER if l.has("zone") else MatchView.Areas.SMASH if not l.has("area") else MatchView.Areas.ALWAYS if hit.is_empty() or phase in ["home", "place", "feed"] else MatchView.Areas.HOLD
+	view.areas = MatchView.Areas.NEVER if l.has("zone") else MatchView.Areas.SMASH if not l.has("area") else MatchView.Areas.ALWAYS if phase != "live" or hit.is_empty() else MatchView.Areas.HOLD      # still only while the ball is in the air
 	match phase:
 		"place":
 			_hold()
@@ -538,7 +539,7 @@ func _on(e: Dictionary) -> void:
 func _why_in(l: Dictionary) -> String:
 	if l.has("side") and T.K.KICK in l.kind:
 		if hit.grade < hit.need:
-			return "Only %d%%, from here it takes %d%%. %s" % [floori(hit.grade * 100.0), ceili(hit.need * 100.0), "The spot cost %d%%: aim into a yellow area." % roundi(hit.cost * 100.0) if hit.cost > 0.03 else "Fill the arc, and both feet on the marker."]
+			return "Only %d%%, from here it takes %d%%. %s" % [floori(hit.grade * 100.0), ceili(hit.need * 100.0), "The spot cost %d%%: aim for the green at the side." % roundi(hit.cost * 100.0) if hit.cost > 0.03 else "Fill the arc, and both feet on the marker."]
 		return "Strong enough, but into the side glass. Aim a little straighter." if hit.corner else "Strong enough, but too straight. Aim a little wider."
 	if T.K.JUMP in l.kind:
 		return "Only a touch: " + ("get to the marker, within 1.5 m of the net." if hit.foot < 1.0 else "you let go %d ms %s." % [roundi(absi(hit.err) * 16.67), "early" if hit.err > 0 else "late"] if hit.err != 0 else "almost.")
@@ -610,14 +611,26 @@ func _judge(l: Dictionary, p: Vector3) -> void:
 		_miss("Good lob, but you stayed at the back. Hit it, then run to the net at once.")
 	elif l.has("zone") and Vector2(p.x - _zone(l).x, p.z - _zone(l).z).length() > 1.9:
 		_miss("In, but %s. Point at the green circle before you let go." % ("too short" if p.z > _zone(l).z + 1.2 else ("too deep" if p.z < _zone(l).z - 1.2 else "the wrong side")))
-	elif l.get("area", 1) == 0 and not MatchSim.kick_areas(hit.p.z, hit.p.x)[0].grow(0.3).has_point(Vector2(p.x, -p.z)):
-		var r := MatchSim.kick_areas(hit.p.z, hit.p.x)[0]
-		_miss("Outside the green area: %s." % ("too short" if -p.z < r.position.y - 0.3 else "too deep" if -p.z > r.end.y + 0.3 else "aim more to the %s" % ("left" if p.x > r.end.x else "right")))
+	elif l.get("area", 1) == 0 and _off_green(p) != "":
+		_miss(_off_green(p))
 	elif l.has("area") and hit.grade < T.tune.kick_high:
 		_pass()
 		_say.text = "Right spot. %d%% comes home low, from 93%% nobody reaches it." % roundi(hit.grade * 100.0)
 	else:
 		_pass()
+
+## What is wrong with this landing spot for a kick smash that should come home over everybody. Nothing if a perfect one from there does.
+func _off_green(p: Vector3) -> String:
+	var from := Vector2(hit.p.z, hit.p.x)
+	var to := Vector2(p.x, -p.z)
+	if [Vector2.ZERO, Vector2(0.2, 0), Vector2(-0.2, 0), Vector2(0, 0.2), Vector2(0, -0.2)].any(func(o: Vector2) -> bool: return MatchSim.kick_keeps(from.x, from.y, to + o)[1] == 0):
+		return ""
+	var e := MatchSim.kick_edges(from.x, from.y)
+	if to.x < e[2].x + e[2].y * (to.y - 7.0):
+		return "Not in the green straight ahead: aim more to the right."
+	if to.x > e[3].x + e[3].y * (to.y - 7.0):
+		return "Not in the green straight ahead: aim more to the left."
+	return "In the dark: too %s from here." % ("short" if to.y < MatchSim.kick_best(from.x) else "deep")
 
 func _pass() -> void:
 	_passed = true

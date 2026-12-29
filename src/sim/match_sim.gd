@@ -1042,6 +1042,34 @@ static func kick_areas(dist: float, x: float) -> Array[Rect2]:
 		out.append(Rect2(a, near, b - a, far - near) if b - a > 0.3 else Rect2())
 	return out
 
+## The edges of the ways a perfect kick smash from there wins, see T.KICK_EDGES: over the left, home, over the right, each its left and its right one as [m to the right 7 m deep, more per m deeper].
+static func kick_edges(dist: float, x: float) -> PackedVector2Array:
+	var t := clampf((dist - 1.0) / 2.0, 0.0, 4.0)
+	var i := mini(int(t), 3)
+	var out := PackedVector2Array()
+	for n in 6:
+		var a: Array = T.KICK_EDGES[i][n]
+		var b: Array = T.KICK_EDGES[i + 1][n]
+		out.append(Vector2(lerpf(a[0], b[0], t - i) + lerpf(a[1], b[1], t - i) * x, lerpf(a[2], b[2], t - i)))
+	return out
+
+## The shortest and the deepest a kick smash from there can be aimed. Right at the net the short ones are an x4.
+static func kick_reach(dist: float) -> Vector2:
+	return Vector2(T.X4_DEEP if dist - 0.3 <= T.X4_FROM else float(T.SHOT[T.K.KICK][5]), T.SHOT[T.K.KICK][6])
+
+## What the heat map shows for a perfect kick smash struck `dist` m from the net and x m to the right that lands at `to` (m to the right, m deep): [the quality it keeps, 0 home over everybody, 1 over a side or -1 for no win].
+static func kick_keeps(dist: float, x: float, to: Vector2) -> Array:
+	var line := lerpf(x, to.x, (dist + T.HALF_L) / (dist + to.y))
+	var q := 1.0 - zone_loss(dist, to.y, smoothstep(T.ZONE_WIDE[0], T.ZONE_WIDE[1], absf(line)))
+	var r := kick_reach(dist)
+	var e := kick_edges(dist, x)
+	var into := func(n: int) -> bool: return to.x >= e[n].x + e[n].y * (to.y - 7.0) and to.x <= e[n + 1].x + e[n + 1].y * (to.y - 7.0)
+	if to.y < r.x or to.y > r.y + 0.15:
+		return [q, -1]
+	if q >= T.tune.kick_high and into.call(2):
+		return [q, 0]
+	return [q, 1 if q >= x3_need(dist) and (into.call(0) or into.call(4)) else -1]
+
 ## The quality a kick smash needs to leave over the side, struck this far from the net.
 static func x3_need(dist: float) -> float:
 	var t := clampf((dist - 1.0) / 2.0, 0.0, 4.0)

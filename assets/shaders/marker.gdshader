@@ -1,10 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-// Flat court markers. mode: 0 ball shadow, 1 bounce mark, 2 landing spot, 3 aim reticle, 4 chevrons pointing +x, 5 where to stand, 6 an area of `size` m to aim into
+// Flat court markers. mode: 0 ball shadow, 1 bounce mark, 2 landing spot, 3 aim reticle, 4 chevrons pointing +x, 5 where to stand
 uniform int mode = 0;
 uniform float amount = 1.0;
 uniform float charge = 0.0;
-uniform vec2 size = vec2(1.0);
 uniform vec4 col : source_color = vec4(1.0);
 float el(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
 // two shoe soles, toes to -y and a little open; below 0 is inside
@@ -32,10 +31,6 @@ void fragment() {
 	} else if (mode == 5) {              // two soles in a pool of light, thin enough to see the court through
 		float d = sole(p), px = fwidth(d) * 0.75 + 0.002, l = smoothstep(1.0, 0.0, r);
 		a = max(l * l * 0.17, (1.0 - smoothstep(-px, px, d)) * 0.33) * amount;
-	} else if (mode == 6) {              // a thin fill, a clear edge, round corners
-		vec2 q = abs(p) * size * 0.5 - size * 0.5 + 0.18;
-		float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.18, px = fwidth(d) + 0.002;
-		a = (1.0 - smoothstep(-px, 0.0, d)) * mix(0.48, 1.0, smoothstep(-0.07 - px, -0.07, d)) * amount;
 	} else {
 		float an = atan(p.y, p.x);
 		float seg = step(0.35, abs(sin(an * 2.0 + 0.785)));

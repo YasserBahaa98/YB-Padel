@@ -47,8 +47,9 @@ var _pop := 0.0                                # it swells for a moment as it tu
 var _felt: ShaderMaterial
 var _turn := [0.0, 0.0, 0.0, 0.0]              # body angle away from the net
 enum Areas { SMASH, ALWAYS, HOLD, NEVER }
-var areas := Areas.SMASH                       # tutorial: where to aim a kick smash is shown while one is held, all the time, stays as it was, or not at all
-var _aim_from := Vector2(3.0, 0.0)                 # where they are shown for: m from the net, m to the right of the middle
+var areas := Areas.SMASH                       # tutorial: the heat map for a kick smash is shown while one is held, all the time, stays as it was, or not at all
+var aim_from := Vector2(3.0, 0.0)                  # where it is shown for: m from the net, m to the right of the middle
+var aim_fixed := false                         # the shot lab sets that itself
 var teach := false                             # tutorial and shot lab: the ball changes colour even when that is switched off, and there is help with the best aim of a kick smash and the way to a rulo
 var auto_cam := true                           # false: something else (menu, screenshots) owns the camera
 
@@ -555,20 +556,17 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	power = -1.0
 	sweep = -1.0
 	fx.arrow.visible = false
-	var spots: Array[Rect2] = []
-	if s < 0 or not teach:
-		fx.show_areas(spots, side)
+	fx.heat.visible = false
 	if s < 0:
 		return
 	var q := m.pl[s]
 	if teach:                          # for the ball about to be struck, or for wherever the pupil stands
-		var hit_at := m.path_at(sp[0]) if _smash and way_to.length() < 0.8 else q.p - Vector3(0, 0, 0.3 * side)
-		if areas != Areas.HOLD:
-			_aim_from = _aim_from.lerp(Vector2(clampf(hit_at.z * side, 0.8, 9.0), hit_at.x * side), 1.0 - exp(-dt * 14.0))
-		spots = MatchSim.kick_areas(_aim_from.x, _aim_from.y)
-		var smash := q.st == Pl.CHARGE and _smash and q.b == Inp.TOP
-		if areas != Areas.HOLD:
-			fx.show_areas(spots if areas == Areas.ALWAYS or areas == Areas.SMASH and smash else ([] as Array[Rect2]), side)
+		if areas != Areas.HOLD and not aim_fixed:
+			var hit_at := m.path_at(sp[0]) if _smash and way_to.length() < 0.8 else q.p + Vector3(0.28, 0, -0.3) * side      # where smash_spot() has the ball
+			aim_from = aim_from.lerp(Vector2(clampf(hit_at.z * side, 0.8, 9.0), hit_at.x * side), 1.0 - exp(-dt * 30.0))
+		fx.heat.visible = areas in [Areas.ALWAYS, Areas.HOLD] or areas == Areas.SMASH and _smash and q.st == Pl.CHARGE and q.b == Inp.TOP
+		if fx.heat.visible:
+			fx.show_heat(aim_from, side)
 	var serving := m.server() == s and m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS]
 	if m.ph in [MatchSim.Ph.RALLY, MatchSim.Ph.SERVE, MatchSim.Ph.TOSS] and (mine or serving):
 		controls.point()
@@ -576,7 +574,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 		var tgt := Vector2(a.x * T.half_w * 0.93, clampf(a.y * T.HALF_L, 2.6, 9.5))
 		# outside on their half: with a clear way through the door the aim goes all the way to the net
 		var kill := false
-		var in_area := -1
+		var at_x4 := false
 		controls.to_net = false
 		if mine and m.exited > 0:
 			controls.to_net = m.pl[s].p.z * side < 0.0 and absf(m.pl[s].p.x) > T.half_w      # from their half it goes where it is aimed
@@ -606,22 +604,19 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 				kill = true
 				tgt = Vector2(signf(a.x) * (T.half_w - T.RULO_IN), rd)
 			elif teach and MatchSim.is_x4(absf(q.p.z), tgt.y):                     # right under you, for the x4. In a match there is no help, for the rulo neither
-				in_area = 0 if absf(tgt.y - T.X4_AIM) < 1.0 else -1
+				at_x4 = absf(tgt.y - T.X4_AIM) < 1.0
 				fx.land.visible = true
 				fx.land.position = Vector3(tgt.x, 0.016, -side * T.X4_AIM)
 				fx.land.scale = Vector3.ONE * 1.3
-				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.MINT if in_area == 0 else UI.CREAM)
+				(fx.land.material_override as ShaderMaterial).set_shader_parameter("col", UI.MINT if at_x4 else UI.CREAM)
 				(fx.land.material_override as ShaderMaterial).set_shader_parameter("amount", 0.85)
-			elif teach and q.b == Inp.TOP and areas != Areas.NEVER:                # the aim takes the colour of the area it is in
-				for n in 3:
-					if spots[n].has_point(Vector2(tgt.x * side, tgt.y)): in_area = mini(n, 1)
 		fx.reticle.visible = true
 		fx.reticle.position = fx.reticle.position.lerp(Vector3(tgt.x, 0.02, -side * tgt.y), 1.0 - exp(-dt * 40.0))
 		if q.st == Pl.CHARGE and js[0] < 0 and not serving:            # a jump goes by its moment only
 			power = q.charge
 		var rc := fx.reticle.material_override as ShaderMaterial
 		rc.set_shader_parameter("charge", 0.0)          # the preparation has its own arc, this one is only the aim
-		rc.set_shader_parameter("col", UI.LEMON if kill else (fx.AREA_COL[in_area] if in_area >= 0 else UI.CREAM))
+		rc.set_shader_parameter("col", UI.LEMON if kill else (UI.MINT if at_x4 else UI.CREAM))
 		rc.set_shader_parameter("amount", 0.95 if q.st == Pl.CHARGE else 0.55)
 	# out of the cage there are no lines or walls to judge a ball by: show what is under it and where to wait
 	# from its bounce on, not only once it is over the wall: every step counts

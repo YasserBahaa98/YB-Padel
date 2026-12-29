@@ -812,7 +812,7 @@ func test_kick_smash_zones() -> void:
 					out[g] += int(Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) >= Shots.OUT)
 			h.ok(out[0] == 0 and out[1] > 0, "across the court from %.0f m: %s" % [d, out])
 
-## The areas the tutorial shows and the bots aim at are true: a perfect smash into one comes home over everybody, or leaves over that side. Both ends of the court.
+## The areas the bots aim at are true: a perfect smash into one comes home over everybody, or leaves over that side. Both ends of the court.
 func test_kick_smash_areas_are_true() -> void:
 	var good := [0, 0, 0]
 	var all := [0, 0, 0]
@@ -841,3 +841,36 @@ func test_kick_smash_areas_are_true() -> void:
 	for n in 3:
 		h.ok(good[n] > all[n] * 0.94 and all[n] > 40, "%d of %d" % [good[n], all[n]])
 	h.ok(MatchSim.kick_areas(2.0, 0.0)[0].get_center().y < MatchSim.kick_areas(7.0, 0.0)[0].get_center().y, "further back they are deeper")
+
+## The heat map tells the truth: the quality it shows is the one the smash gets, where it is bright a perfect one wins that way, where it is dark it does not. Both ends of the court.
+func test_kick_smash_heat_map_is_true() -> void:
+	var bright := [0, 0]
+	var dark := [0, 0]
+	for i in 1500:
+		var d := 1.0 + 8.0 * fmod(i * 0.61803, 1.0)
+		var x := -4.0 + 8.0 * fmod(i * 0.75488, 1.0)
+		var to := Vector2(-4.5 + 9.0 * fmod(i * 0.56984, 1.0), 4.2 + 5.0 * fmod(i * 0.43016, 1.0))
+		var z := 1.0 if i % 2 == 0 else -1.0
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
+		m.bounces = 1
+		m.tick += i
+		m.ball.p = Vector3(x * z, 2.7, d * z)
+		var who := 0 if z > 0.0 else 2
+		var q := m.pl[who]
+		q.p = Vector3(x * z, 0, (d + 0.3) * z); q.charge = 1.0; q.err = 0; q.last_q = 1.0; q.ax = to.x * z / (T.half_w * 0.93); q.az = to.y / T.HALF_L; q.b = Inp.TOP; q.over = true
+		if MatchSim.rulo_depth(m.ball.p, z, Vector2(q.ax, q.az)) > 0.0: continue
+		m._hit(who)
+		var says := MatchSim.kick_keeps(d, x, to)
+		h.ok(absf(m.events[-1].grade - says[0]) < 0.002, "from %.1f, %.1f to %s it keeps %.3f, the map says %.3f" % [d, x, to, m.events[-1].grade, says[0]])
+		var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+		var real := 1 if y >= Shots.OUT and not Shots.over_back else 0 if y > T.JUMP_TOP and y < Shots.OUT else -1
+		if says[1] >= 0:
+			bright[0] += int(real == says[1])
+			bright[1] += 1
+		else:
+			dark[0] += int(real < 0)
+			dark[1] += 1
+	print("    bright %s, dark %s" % [bright, dark])
+	h.ok(bright[1] > 250 and bright[0] > bright[1] * 0.92, "bright is a win")
+	h.ok(dark[1] > 250 and dark[0] > dark[1] * 0.94, "dark is none")

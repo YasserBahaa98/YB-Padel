@@ -127,7 +127,7 @@ func _kick() -> void:
 	card("Kick smash", "Straight or at an angle", "no", "How high it crosses the net on its way home. Nothing is scripted: an angled ball has further to go and is already falling. It drifts to the right, so the right side opens a little earlier. A gap in the line means it stays in.",
 		[{"as": "lines", "views": views, "ref": T.JUMP_TOP, "refname": "Highest jump " + m(T.JUMP_TOP), "xname": "Angle in degrees, left to right", "unit": " m", "mark": "x3"}])
 	var spots := [1.0, 3.0, 5.0, 7.0, 9.0]
-	card("Kick smash", "Where to land it", "partly", "How deep it should land, by where you hit it. In these areas it costs nothing. The tutorial draws them on the court, a match does not.", [
+	card("Kick smash", "Where to land it", "partly", "How deep it should land, by where you hit it. In these areas it costs nothing. The tutorial and the shot lab show it as colours on the court, a match does not.", [
 		{"as": "ranges", "max": 10, "unit": " m", "rows": spots.map(func(z: float) -> Array: return ["Straight, hit from " + m(z), snappedf(MatchSim.kick_zone(z, false)[1], 0.1), snappedf(MatchSim.kick_zone(z, false)[2], 0.1)])},
 		{"as": "ranges", "max": 10, "unit": " m", "rows": spots.map(func(z: float) -> Array: return ["Over the side, hit from " + m(z), snappedf(MatchSim.kick_zone(z, true)[1], 0.1), snappedf(MatchSim.kick_zone(z, true)[2], 0.1)])}])
 	var deep := [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]

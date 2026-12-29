@@ -8,8 +8,6 @@ var _waves: Array[MeshInstance3D] = []
 var _wave_i := 0
 var _halo: MeshInstance3D
 var trail: MeshInstance3D
-const AREA_COL := [UI.MINT, UI.LEMON]
-var _area_names: Array[Label3D] = []
 var _im := ImmediateMesh.new()
 var _pts: Array = []              # [pos, age]
 var trail_col := Color(1, 1, 0.6)
@@ -20,7 +18,7 @@ var drop: MeshInstance3D               # outside the cage: from the ball down to
 var stand: MeshInstance3D              # and where to stand for it
 var reticle: MeshInstance3D
 var arrow: MeshInstance3D
-var areas: Array[MeshInstance3D] = []  # the tutorial: where to land a kick smash, home and over either side
+var heat: MeshInstance3D               # the tutorial: where to land a kick smash
 
 func _ready() -> void:
 	_pool("spark", 6, 26, 0.32, 6.5, 0.9, Color(1, 0.95, 0.7), 0.030, -5.0, true)
@@ -55,41 +53,29 @@ func _ready() -> void:
 	arrow.visible = false
 	drop = _quad(1.0, "dots")
 	stand = _quad(0.85, "stand")
-	for i in 3:
-		var a := _quad(1.0, "area")
-		a.visible = false
-		var l := Label3D.new()
-		l.text = "BACK HOME" if i == 0 else "OVER THE SIDE"
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.fixed_size = true
-		l.pixel_size = 0.0005
-		l.font = UI.font(700, 80)
-		l.font_size = 34
-		l.outline_size = 12
-		l.outline_modulate = Color(UI.INK, 0.8)
-		l.modulate = AREA_COL[mini(i, 1)]
-		add_child(l)
-		areas.append(a)
-		_area_names.append(l)
-		(a.material_override as ShaderMaterial).set_shader_parameter("col", AREA_COL[mini(i, 1)])
+	heat = _quad(10.0, "heat")
+	heat.visible = false
+	var hm := heat.material_override as ShaderMaterial
+	hm.render_priority = -1            # under every other mark on the court
+	hm.set_shader_parameter("loss", Vector2(T.ZONE_LOSS, T.ZONE_DEEP))
+	hm.set_shader_parameter("wide", Vector2(T.ZONE_WIDE[0], T.ZONE_WIDE[1]))
 	drop.extra_cull_margin = 4.0
 	for x: MeshInstance3D in [drop, stand]:
 		x.visible = false
 
-## Shows the areas to aim a kick smash into (see MatchSim.kick_areas); none hides them. `side`: which end they are aimed from.
-func show_areas(list: Array[Rect2], side: float) -> void:
-	for i in 3:
-		var on := i < list.size() and list[i].size.x > 0.0
-		areas[i].visible = on
-		_area_names[i].visible = on
-		if on:
-			var r := list[i]
-			var c := r.get_center()
-			areas[i].position = Vector3(c.x * side, 0.013, -c.y * side)
-			areas[i].scale = Vector3(r.size.x, r.size.y, 1.0)
-			(areas[i].material_override as ShaderMaterial).set_shader_parameter("size", r.size)
-			_area_names[i].position = Vector3(c.x * side, 0.25, -r.end.y * side)
+## The heat map for a kick smash struck from.x m from the net and from.y m to the right of the middle, as the hitter sees it. `side`: which end that is.
+func show_heat(from: Vector2, side: float) -> void:
+	heat.position = Vector3(0, 0.013, -5.0 * side)
+	heat.rotation.y = 0.0 if side > 0.0 else PI
+	var s := heat.material_override as ShaderMaterial
+	var h := MatchSim.kick_zone(from.x, false)
+	var o := MatchSim.kick_zone(from.x, true)
+	s.set_shader_parameter("from", from)
+	s.set_shader_parameter("home", Vector4(h[0], h[1], h[2], h[3]))
+	s.set_shader_parameter("over", Vector4(o[0], o[1], o[2], o[3]))
+	s.set_shader_parameter("edges", MatchSim.kick_edges(from.x, from.y))
+	s.set_shader_parameter("need", Vector2(T.tune.kick_high, MatchSim.x3_need(from.x)))
+	s.set_shader_parameter("reach", MatchSim.kick_reach(from.x))
 
 func _quad(size: float, mode: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -97,10 +83,11 @@ func _quad(size: float, mode: String) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	m.mesh = q
 	var s := ShaderMaterial.new()
-	var flat := mode not in ["wave", "halo", "dots", "disc"]
+	var flat := mode not in ["wave", "halo", "dots", "disc", "heat"]
 	s.shader = load("res://assets/shaders/%s.gdshader" % ("marker" if flat else mode))
 	if flat:
-		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand", "area"].find(mode))
+		s.set_shader_parameter("mode", ["blob", "mark", "land", "reticle", "arrow", "stand"].find(mode))
+	if flat or mode == "heat":
 		m.rotation.x = -PI / 2
 	m.material_override = s
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -191,6 +191,10 @@ func _process(dt: float) -> void:
 		_phase("idle")
 	super(dt)
 	_to_mark.visible = _tab == 0
+	view.aim_fixed = _tab == 0
+	if _tab == 0:                    # always for the spot chosen now, also while the last ball still flies
+		view.areas = MatchView.Areas.ALWAYS
+		view.aim_from = Vector2(_from.z, _from.x)
 	if _tab == 1 or Net.roll != roll:
 		return
 	if phase == "idle":

@@ -16,10 +16,14 @@ What changed for players in each version, newest first. Everyone in a match need
 - Bots use the new spots too.
 
 **Tutorial**
-- The kick smash lessons show where to aim: green to come back home over everybody, yellow to go over the side. The areas move with you, and the balls come to different places.
+- The kick smash lessons show a heat map on the court, for a perfect hit from where you stand. It moves with you, and the balls come to different places.
+  - Green: costs nothing
+  - Yellow: costs a little
+  - Dark: even a perfect hit does not win from there
 
 **Shot lab**
 - Only the new kick smash is left. Version 2.2 still has all four to compare.
+- It shows the same heat map, for the spot you picked.
 
 ## 2.2
 

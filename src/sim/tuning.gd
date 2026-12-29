@@ -203,6 +203,14 @@ const AREA_SIDE := [[-2.68, 0.45, -2.06, 0.66, 1.56, 0.66, 2.65, 0.43], [-2.73, 
 	[-3.74, 0.29, -3.40, 0.40, 2.56, 0.42, 3.56, 0.24], [-3.80, 0.26, -3.80, 0.40, 2.67, 0.37, 3.60, 0.20]]
 const AREA_X := 4.1                # no closer to the side walls than this, m from the middle ...
 const AREA_DEEP := 0.4             # ... and at least this much to either side of the best depth: there it costs a few percent at most
+## Where a perfect one really wins, struck 1, 3, 5, 7 and 9 m from the net: the left and right edge over the left side, home, over the right side. Each [m to the right of the middle
+## when it lands 7 m deep, more for every m the hitter stands to the right, more for every m deeper]. Measured from 50,000 smashes, a test plays them again. Only the heat map uses it.
+const KICK_EDGES := [
+	[[-2.93, 0.40, 0.01], [-2.25, 0.72, -0.38], [-1.69, 0.92, -0.34], [1.16, 0.79, 0.20], [1.61, 0.73, 0.40], [2.94, 0.37, -0.05]],
+	[[-3.36, 0.41, -0.23], [-2.65, 0.62, -0.38], [-2.15, 0.85, -0.34], [1.50, 0.70, 0.18], [1.93, 0.59, 0.26], [3.24, 0.39, 0.14]],
+	[[-3.62, 0.30, -0.37], [-2.84, 0.51, -0.34], [-2.35, 0.76, -0.29], [1.67, 0.61, -0.01], [2.07, 0.51, 0.12], [3.49, 0.27, 0.27]],
+	[[-3.65, 0.21, -0.42], [-3.02, 0.44, -0.33], [-2.47, 0.80, -0.04], [1.59, 0.65, 0.01], [2.26, 0.45, 0.08], [3.64, 0.21, 0.24]],
+	[[-3.83, 0.19, -0.34], [-3.22, 0.40, -0.25], [-3.12, 0.46, -0.19], [1.99, 0.47, 0.02], [2.46, 0.40, 0.02], [3.76, 0.18, 0.19]]]
 const X4_NEED := 0.90              # the quality an x4 takes. It is a shot of its own, the flat button plays it too: nothing about the kick smash above touches it
 const X4_FROM := 1.5               # only a kick smash struck with the feet this close to the net (m) can leave over their back wall ...
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m

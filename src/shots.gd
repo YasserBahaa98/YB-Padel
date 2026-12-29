@@ -1756,25 +1756,104 @@ func drill(names := ["RULO", "READ THE FENCE", "DROP SHOT", "CHIQUITA"]) -> void
 			if t.n >= int(Tutor.LESSONS[i].n): break
 		_want(t.n >= int(Tutor.LESSONS[i].n), "%s: %d good, %s" % [nm, t.n, says])
 
-## The kick smash lessons: the two kinds of areas follow the pupil, and aiming into them passes.
+## Compares the heat map on the screen, pixel by pixel on a grid over the court, with what MatchSim says for a smash from there.
+func _heat_ok(from: Vector2, what: String) -> void:
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	var big := Vector2(im.get_size()) / get_viewport().get_visible_rect().size
+	var good := 0
+	var all := 0
+	var lit := 0
+	for ix in 30:
+		for iy in 16:
+			var to := Vector2(-4.35 + 0.3 * ix, 4.3 + 0.3 * iy)
+			var win: bool = MatchSim.kick_keeps(from.x, from.y, to)[1] >= 0
+			if [Vector2(0.2, 0), Vector2(-0.2, 0), Vector2(0, 0.2), Vector2(0, -0.2)].any(func(o: Vector2) -> bool: return (MatchSim.kick_keeps(from.x, from.y, to + o)[1] >= 0) != win):
+				continue                       # right at an edge
+			var px := im.get_pixelv(Vector2i(app.view.cam.unproject_position(Vector3(to.x, 0.013, -to.y)) * big))
+			all += 1
+			lit += int(win)
+			good += int((px.g > px.b + 0.25) == win)
+	_want(app.view.fx.heat.visible and lit > 15 and good > all * 0.93, "%s: the picture is right for %.1f m from the net, %.1f to the right: %d of %d spots, %d bright" % [what, from.x, from.y, good, all, lit])
+
+## The kick smash lessons: the heat map follows the pupil on every step, also while walking, and aiming into it passes.
 func drill_kick() -> void:
 	await drill(["KICK SMASH", "THE X3 CHALLENGE", "WHICH SMASH"])
 	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
 	app.menu.tutorial.emit(Tutor.LESSONS.find_custom(func(l: Dictionary) -> bool: return l.t == "KICK SMASH"))
 	await _frames(3)
 	t = app.find_children("*", "Tutor", true, false)[0]
-	t._phase("home")
-	var was: Array[Vector3] = []
-	for p: Vector3 in [Vector3(0, 0, 1.3), Vector3(-3.4, 0, 3.0), Vector3(2.5, 0, 5.5), Vector3(0, 0, 8.6)]:
-		Net.local_input = func() -> int: return Inp.none()
-		for k in 40:
-			t.m.pl[0].p = p
-			t._phase("home")
-			await get_tree().process_frame
-		var a: Array[MeshInstance3D] = app.view.fx.areas
-		_want(a[0].visible and (a[1].visible or a[2].visible) and a[0].position != Vector3.ZERO and a[0].position not in was, "the areas follow the pupil: %s" % a[0].position)
-		was.append(a[0].position)
-		await snap("areas_%d" % was.size())
+	# real lobs, to three places: when the ball is struck the map is the one for right there, and stays until it lands
+	Net.local_input = func() -> int: return t._input_now() if t.phase == "home" else _pupil(t, t.m, {"run": []})
+	for k in 3:
+		t._phase("home")
+		await _till(func() -> bool: return t.phase == "live" and t.hit.is_empty(), 900)
+		await _till(func() -> bool: return not t.hit.is_empty(), 900)
+		var struck := Vector2(t.hit.p.z, t.hit.p.x)
+		await _frames(6)
+		_want(app.view.aim_from.distance_to(struck) < 0.15, "a real smash: the map is for %s, struck at %s" % [app.view.aim_from, struck])
+		await _heat_ok(struck, "in the air")
+		await _till(func() -> bool: return t.phase != "live" and t.phase != "watch", 900)
+	t._put(0, Vector3(0, 0, 1.6))
+	var shot := 0
+	var walk := [Vector2.ZERO]
+	Net.local_input = func() -> int: return Inp.pack(walk[0], Vector2(0, 0.8), 0)
+	for dir: Vector2 in [Vector2.ZERO, Vector2(-1, 0.5), Vector2(0, 1), Vector2(1, 0), Vector2(1, 0.3), Vector2(0, -1), Vector2(-1, -0.4)]:
+		walk[0] = dir
+		for part in 2:
+			for k in 22:                  # on his own feet, the lesson only waits
+				t._phase("place")
+				await get_tree().process_frame
+			var q: Vector3 = t.m.pl[0].p
+			var at := Vector2(clampf(q.z - 0.3, 0.8, 9.0), q.x + 0.28)
+			_want(app.view.aim_from.distance_to(at) < 0.35, "right behind him while he walks: %s for %s" % [app.view.aim_from, at])
+			await _heat_ok(app.view.aim_from, "tutorial")
+		shot += 1
+		await snap("heat_%d" % shot)
+
+## The heat map in the shot lab, with real clicks: it is right before the first shot, after shots, and for a spot chosen while the ball still flies. And perfect shots do what it says.
+func lab_heat() -> void:
+	_game()
+	app.menu.show_page("main")
+	await _frames(20)
+	await _click("Shot lab")
+	await _frames(20)
+	var l: Lab = app.find_children("*", "Lab", true, false)[0]
+	l._quality = 1.0
+	var n := 0
+	var right := [0, 0, 0, 0]
+	for g: Vector3 in [Vector3(-2.2, 0, 5.4), Vector3(2.4, 0, 2.0), Vector3(0, 0, 8.0), Vector3(-3.6, 0, 3.4), Vector3(3.4, 0, 7.0)]:
+		if n > 0:
+			l.fire()
+			await _frames(12)                # clicked while the last ball is still up there
+		for down: bool in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = get_viewport().get_screen_transform() * app.view.cam.unproject_position(g)
+			e.global_position = e.position
+			Input.parse_input_event(e)
+			await _frames(3)
+		_want(Vector2(l._from.x - g.x, l._from.z - g.z).length() < 0.4, "the click moved it to %s" % l._from)
+		await _heat_ok(Vector2(l._from.z, l._from.x), "lab")
+		await _till(func() -> bool: return l.phase == "idle", 700)
+		await _frames(40)
+		await _heat_ok(Vector2(l._from.z, l._from.x), "lab, player there")
+		n += 1
+		await snap("lab_heat_%d" % n)
+		for k in 60:                         # perfect ones all over the map
+			l._to = Vector3(-4.4 + 8.8 * fmod(k * 0.618, 1.0), 0, -(4.3 + 4.8 * fmod(k * 0.7549, 1.0)))
+			l.fire()
+			var b := l.m.ball
+			var y := Shots.back(b.p, b.v, b.s, b.kick)
+			var won := y >= Shots.OUT and not Shots.over_back or y > T.JUMP_TOP and y < Shots.OUT
+			var says: bool = MatchSim.kick_keeps(l._from.z, l._from.x, Vector2(l._to.x, -l._to.z))[1] >= 0
+			right[(0 if says else 2) + int(won != says)] += 1
+			l._phase("idle")
+			l._hold()
+			if k % 10 == 0: await get_tree().process_frame
+	print("    bright and won %d, bright and lost %d, dark and lost %d, dark and won %d" % right)
+	_want(right[0] > 60 and right[1] < right[0] * 0.1 and right[3] < right[2] * 0.08, "the shots do what the map says")
 
 ## The x4 challenge: aimed too deep, too short and too wide it says so, aimed right it counts.
 func drill_x4() -> void:
