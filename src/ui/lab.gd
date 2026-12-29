@@ -139,6 +139,7 @@ func fire() -> void:
 	m.bounces = 1
 	m.walled = false
 	m.dip = false
+	m.sure = false
 	m.rally = 3
 	m.ball.p = p
 	m.ball.v = Vector3(0, 0, 4)

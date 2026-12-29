@@ -1592,7 +1592,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		if d.length() > 2.0 and q.dash_cd == 0:
 			btn |= Inp.DASH
 	if T.K.JUMP in l.kind and m.jump_spot(0)[0] >= 0:
-		var under: Vector3 = m.jump_spot(0)[1] - q.p
+		var under: Vector3 = (t._under() if l.has("out") else m.jump_spot(0)[1]) - q.p
 		mv = Vector2(under.x, under.z) * 4.0 if under.length() > 0.1 else Vector2.ZERO
 		hold = 12
 	var best := m.best_contact(0, 90)
@@ -1998,12 +1998,12 @@ func seats() -> void:
 
 ## The jump at the net: the footprints, a forehand and a backhand as film strips, and the lesson.
 func jump() -> void:
-	for sd: Array in [["fh", -0.3, Inp.FLAT], ["bh", 0.35, Inp.FLAT], ["door", -0.3, Inp.SLICE], ["door_bh", 0.35, Inp.SLICE]]:
-		var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "fk": T.K.KICK, "at": Vector3(0.3, 0, 1.6)})
+	for sd: Array in [["fh", -0.3, Inp.FLAT], ["bh", 0.35, Inp.FLAT], ["side", -0.3, Inp.FLAT], ["side_bh", 0.35, Inp.FLAT]]:
+		var m := _scene({"btn": 0, "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.05 if sd[0].begins_with("side") else -0.12, "fk": T.K.KICK, "at": Vector3(0.3, 0, 1.6)})
 		Net.local_input = func() -> int:
 			var js := m.jump_spot(0)
 			if js[0] < 0: return Inp.none()
-			var d: Vector3 = js[1] + Vector3(sd[1], 0, 0) - m.pl[0].p
+			var d := Vector3(js[3].x + sd[1], 0, 0.7) - m.pl[0].p
 			return Inp.pack(Vector2(d.x, d.z) * 4.0 if d.length() > 0.08 else Vector2.ZERO, Vector2(0.2, 0.6), sd[2] if m.bounces == 1 and js[0] > T.LEAD + 1 and js[0] < T.LEAD + 14 else 0)
 		if sd[0] == "fh":
 			await _till(func() -> bool: return m.bounces == 1 and m.jump_spot(0)[0] >= 0 and m.jump_spot(0)[0] < 34, 400)
@@ -2035,7 +2035,7 @@ func serves() -> void:
 		await snap("serve_%s_in" % o[0])
 
 func drill_jump() -> void:
-	await drill(["JUMP AT THE NET", "THE JUMP CHALLENGE", "THE DOOR TAP"])
+	await drill(["JUMP AT THE NET", "THE JUMP CHALLENGE", "THE SIDEWAYS TAP"])
 
 func drill_prep() -> void:
 	await drill(["WATCH THE BALL", "PREPARE", "STAND RIGHT", "VOLLEY", "THE LOB", "BANDEJA AND VIBORA"])

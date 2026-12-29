@@ -29,6 +29,7 @@ var controls: Controls
 var power := -1.0                              # how loaded your own shot is; -1 is none
 var sweep := -1.0                              # where the line on the arc of your serve is, 0..1; -1 is none
 const NO_RING := 9.0
+var _fair := false                             # there was 0.1 s and more to see it close: only then it may say late
 var ring := NO_RING                            # how far the ring around a ball that wants its exact moment is from closing: 1..0, and on below 0 once it is late
 var roll: Roll
 var _seat := -1                                # the seat this view is set up for
@@ -310,7 +311,7 @@ func _live(dt: float) -> void:
 			d.over = q.over
 			d.side = q.side
 		d.jump = q.jump and q.st in [Pl.SWING, Pl.RECOVER]
-		d.tap = -MatchSim.zs(tm) * signf(q.ax if absf(q.ax) > T.DOOR_AIM else q.hx) if d.jump and q.b & Inp.SLICE else 0.0
+		d.tap = -MatchSim.zs(tm) * MatchSim.tap_way(q) if d.jump and MatchSim.tap_out(q) == 1 else 0.0
 		d.contact = Vector3(q.hx, q.hy, q.hz)
 		d.btn = q.b
 		d.look = shown if live else d.pos + Vector3(0, 1.25, -MatchSim.zs(tm) * 5.0)
@@ -454,7 +455,9 @@ func _signal(m: MatchSim, s: int, dt: float) -> void:
 		c = m.cue(s, roll.alpha + SEE)
 	var was := green
 	_light(float(c.x >= 0.0 and c.y >= 0.98))      # from a bad spot it stays as it is: it can be hit, but not well
-	ring = c.z / RING if c.x >= 0.0 and c.z < T.FREE else NO_RING
+	var on := c.x >= 0.0 and c.z < T.FREE
+	_fair = on and (_fair or c.z > 6.0)
+	ring = c.z / RING if on and (c.z > 0.0 or green > 0.0 or _fair) else NO_RING
 	if green > was:
 		_pop = 1.0
 	_pop = move_toward(_pop, 0.0, dt * 6.0)
@@ -703,11 +706,10 @@ func _place(dt: float) -> void:
 static func shot_name(k: int, b: int) -> String:
 	if k == T.K.SERVE:
 		return "SPIN SERVE" if b & Inp.TOP else ("SLICE SERVE" if b & Inp.SLICE else "FLAT SERVE")
-	return "DOOR TAP" if k == T.K.JUMP and b & Inp.SLICE else T.K_NAME[k]
+	return T.K_NAME[k]
 
 static func family(k: int, b := 0) -> String:
 	if k == T.K.KICK: return "kick"
-	if k == T.K.JUMP and b & Inp.SLICE: return "soft"
 	if k in [T.K.SMASH, T.K.VIBORA, T.K.RULO, T.K.BAJADA, T.K.JUMP]: return "power"
 	if k in [T.K.SLICE, T.K.BANDEJA, T.K.DROP, T.K.CHIQUITA] or k == T.K.SAVE and b & (Inp.SLICE | Inp.LOB) == Inp.SLICE: return "soft"
 	return "plain"
@@ -728,7 +730,7 @@ func _event(e: Dictionary) -> void:
 			Sfx.crowd("ooh", -3.0)
 			var ours := roll.seat >= 0 and MatchSim.team(roll.seat) != m.last_team
 			if e.kind == 1 and m.last_kind == T.K.JUMP:
-				called.emit("OUT THE DOOR", "Run! Through the side door!" if ours else "Tapped it straight through", UI.LEMON)
+				called.emit("OUT SIDEWAYS", "Run! Through the side door!" if ours else "Tapped over the side", UI.LEMON)
 			elif e.kind == 1:
 				called.emit("SAVE IT!" if ours else "OUT OF THE CAGE", "Through the side door!" if ours else "Over the side fence", UI.LEMON)
 			else:

@@ -44,10 +44,10 @@ const LESSONS := [
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
 	{"t": "JUMP AT THE NET", "s": "Wait near the net. Hold {flat}, let go when the ring shuts green, as the ball comes over you. You jump by yourself and touch it back high over them.",
 		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "n": 2},
-	{"t": "THE JUMP CHALLENGE", "s": "Same ball: let go exactly when the ring closes, to send it out over their back wall. Red inside the inner circle is late.",
-		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "btn": Inp.FLAT, "key": "flat", "out": true, "n": 2},
-	{"t": "THE DOOR TAP", "s": "Same jump with {slice}, aimed left or right. Perfect timing sends it out through the door.",
-		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "btn": Inp.SLICE, "key": "slice", "out": true, "door": true, "n": 1},
+	{"t": "THE JUMP CHALLENGE", "s": "Same ball, but be within 1 m of the net: go to the marker. Let go exactly when the ring closes, and it leaves over their back wall. Red inside the inner circle is late.",
+		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.12, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "out": true, "n": 2},
+	{"t": "THE SIDEWAYS TAP", "s": "This one comes higher. Same marker, same moment: now it leaves over the side. Aim left or right, short or deep.",
+		"feed": {"at": Vector3(0.3, 0, 3.0), "from": Vector3(0, 2.7, -2.6), "to": Vector3(0.25, 0, 5.8), "pace": 28.0, "clr": 0.1, "top": 11.0, "kick": -0.05, "k": T.K.KICK}, "kind": [T.K.JUMP], "key": "flat", "out": true, "side": true, "aim": Vector2(0.7, 0.3), "n": 1},
 	{"t": "BANDEJA AND VIBORA", "s": "{slice} on a high ball. Short hold: bandeja. Long hold: vibora.", "feed": HIGH, "kind": [T.K.BANDEJA, T.K.VIBORA], "key": "slice", "good": true, "n": 2},
 	{"t": "DROP SHOT", "s": "Hold {touch} with {slice}: a soft ball that dies behind the net.", "feed": DEEP, "kind": [T.K.DROP], "key": "slice", "touch": true, "n": 1},
 	{"t": "CHIQUITA", "s": "Hold {touch} with {top}: slow and low, at their feet.", "feed": DEEP, "kind": [T.K.CHIQUITA], "key": "top", "touch": true, "good": true, "n": 2},
@@ -325,6 +325,8 @@ func _process(_dt: float) -> void:
 				_marker(_zone(l), 1.6 if l.has("out") else 3.4)
 			if l.has("out"):
 				view.fx.land.visible = false      # the green circle is enough
+				if T.K.JUMP in l.kind and hit.is_empty():
+					_marker(_under(), 1.1, true)
 		"watch":                      # until the ball has come down, wherever that is
 			if m.ph == MatchSim.Ph.POINT:
 				m.pt = mini(m.pt, CALM)
@@ -360,6 +362,11 @@ func _put(i: int, p: Vector3) -> void:
 	m.pl[i].p = p
 	m.pl[i].v = Vector3.ZERO
 	roll.prev_pl[i] = p
+
+## Where to stand to win the point with a jump: in the way of the ball, right at the net.
+func _under() -> Vector3:
+	var js := m.jump_spot(0)
+	return Vector3(js[3].x if js[0] >= 0 else 0.7, 0, 0.7)
 
 func _marker(p: Vector3, size_: float, feet := false) -> void:
 	_mark.visible = true
@@ -402,6 +409,7 @@ func _feed(f: Dictionary) -> void:
 	m.last_kind = f.get("k", T.K.FLAT)
 	m.bite = f.get("bite", 0.7)
 	m.dip = f.get("dip", false)
+	m.sure = false
 	m.rally = 2
 	m.bounces = 0
 	m.exited = 0
@@ -475,10 +483,10 @@ func _on(e: Dictionary) -> void:
 					_judge(l, e.p)
 		"exit":
 			if l.has("out") and _landed and phase == "live":
-				if e.kind == (1 if l.has("door") else 2):
+				if e.kind == (1 if l.has("side") else 2):
 					_pass()
 				else:
-					_miss("Over the side: that is an x3. Aim straighter." if e.kind == 1 else "Over the back wall. Nice, but this one is about the door: %s." % _key("slice"))
+					_miss("Over the side: that is an x3. Aim straighter." if e.kind == 1 else "Over the back wall. Nice, but this one is about the side.")
 		"fault":
 			_miss("Fault. " + ("You let go late, that makes it long." if hit.get("err", 0) < -T.SERVE_OK else "Into the box diagonally across, and over the net first."))
 		"point":
@@ -492,7 +500,7 @@ func _on(e: Dictionary) -> void:
 ## Why a smash that landed well did not leave over the back wall.
 func _why_in(l: Dictionary) -> String:
 	if T.K.JUMP in l.kind:
-		return "Only a touch: " + ("you were too far away from it." if hit.foot < 1.0 else "you let go %d ms %s." % [roundi(absi(hit.err) * 16.67), "early" if hit.err > 0 else "late"] if hit.err != 0 else "almost.")
+		return "Only a touch: " + ("get to the marker, within 1 m of the net." if hit.foot < 1.0 else "you let go %d ms %s." % [roundi(absi(hit.err) * 16.67), "early" if hit.err > 0 else "late"] if hit.err != 0 else "almost.")
 	if absf(hit.p.z) > T.X4_FROM or hit.far_net > 0.08:
 		return "Too far from the net. Get right up to it, then tap it down."
 	if hit.aimed > T.X4_DEEP:

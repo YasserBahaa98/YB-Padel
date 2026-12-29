@@ -4,37 +4,57 @@ What changed for players in each version, newest first. Everyone in a match need
 
 ## 2.1
 
-**Smashes**
-- Flat smash: its speed now comes from the preparation. About 55 km/h without any, 100 half prepared, 129 fully. More preparation never makes it slower.
-- Flat smash: a well hit one bounces clearly higher.
-- Kick smash: slower when rushed (under about 40% preparation), otherwise as before.
-- After a bounce, a flat or kick smash needs the ball at 2.3 m or higher. Below that you hit a normal shot.
-- Vibora: starts at exactly half a preparation.
-
-**At the net**
-- Hammering the button: within 4 m of the net, the third quick press in a row misses.
-- Full preparation in a quick exchange takes 0.4 s, it was 0.27 s.
-- Volley on a slow, high ball: 70 km/h unprepared, it was 76. Fully prepared it is as hard as before.
+**x4**
+- Nobody can touch a perfect x4 from inside the court. A perfect shot should win the point.
 
 **Jumping at a kick smash**
-- The x4 takes a release from 0.05 s early to 0.03 s late, at any height. The door tap takes 0.05 s either side.
-- A jump that only saves the point now goes high over an opponent standing right at the net.
-- The ring closes at one steady speed: on the inner circle is the perfect moment, inside it and red is late. The same ring shows on smashes and viboras you have to block.
+- The door tap is gone. It was almost the same as the x4.
+- Distance to the net to win the point. Where you stand should matter. From further back you only save it.
+  - Before: up to 2.4 m
+  - Now: up to 1 m
+- A ball higher than 2.9 m goes out over the side, where you aim it. The others can still run out and save it.
+- Letting go for the winner. Slightly early was missed too often.
+  - Before: 0.03 s early to 0.03 s late
+  - Now: 0.05 s early to 0.03 s late
+- A jump that only saves the point flies high over whoever stands right at the net.
+- The ring keeps closing. On the inner circle is perfect, red inside it is late.
+
+**Smashes**
+- Flat smash speed comes from your preparation. Rushed ones were too fast.
+  - None: 55 km/h
+  - Half: 100 km/h
+  - Full: 129 km/h
+- A well hit flat smash bounces higher.
+- A rushed kick smash is slower.
+- After a bounce, the ball has to be 2.3 m high to smash it.
+
+**At the net**
+- The third quick press in a row misses. Hammering the button was too strong.
+- Time for a full preparation in a quick exchange. Same reason.
+  - Before: 0.27 s
+  - Now: 0.4 s
+- Unprepared volley on a slow, high ball. It was too fast for no work.
+  - Before: 76 km/h
+  - Now: 70 km/h
 
 **From the back**
-- Bajada: needs the ball at 1.9 m or higher, it was 1.5 m. As hard as before.
-- A lob you let bounce takes up to 25% of the speed out of your answer, unless it is a bajada. The better the lob, the more.
-- Drives: top speed slightly lower.
-- The second glass takes a little less speed out of the ball.
+- Ball height for a bajada. It should take some timing.
+  - Before: 1.5 m
+  - Now: 1.9 m
+- If you let a lob bounce, your answer is up to 25% slower. A good lob should pay off. A bajada keeps its speed.
+- Drives are slightly slower at the top.
+- The second glass takes less speed out of the ball.
+  - Before: up to 35%
+  - Now: up to 28%
 
 **Serve and drop shot**
-- Slice serve: bounces a little higher.
-- Drop shot: only one of 95% or better can leave through the side door.
-- Fixed: holding a button before the serve could serve the ball from where it last lay.
+- The slice serve bounces a little higher. It was too hard to return.
+- Only a drop shot of 95% or better can leave through the side door.
+- Fixed: holding a button before the serve could serve from the wrong place.
 
 **Bots and tutorial**
-- Bots play by all the new rules, and the tutorial explains them.
+- Both follow all the new rules.
 
 ## 2.0
 
-The first saved version. Later notes start from here.
+The first saved version.

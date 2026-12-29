@@ -325,7 +325,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 	o.p = Vector3(0.4, 0, -3.3); o.charge = 1.0; o.last_q = 1.0; o.ax = 0.05; o.az = MatchSim.kick_best(3.0) / T.HALF_L; o.b = Inp.TOP; o.over = true
 	m._hit(2)
 	m.machine = -1.0
-	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": "", "at": 0.0, "other": ""}
+	var out := {"y": 0.0, "hit": false, "gone": false, "won": -1, "in": false, "spot": false, "side": 0, "door": false, "way": 0.0, "v": 0.0, "why": "", "at": 0.0, "other": "", "feet": 0.0}
 	var held := false
 	for k in 500:
 		var js := m.jump_spot(0)
@@ -338,6 +338,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 		if after > 0 and btn == 0 and held:
 			after -= 1
 			btn = with
+		if held and btn == 0 and m.pl[0].st == Pl.CHARGE: out.feet = absf(m.pl[0].p.z)
 		held = btn != 0
 		m.step([Inp.pack(Vector2.ZERO, Vector2(aim, 0.6), btn), Inp.none(), Inp.none(), Inp.none()])
 		for e in m.events:
@@ -347,6 +348,7 @@ static func jump(g: float, err: int, side := 0.0, with := Inp.LOB, aim := 0.2, a
 				out.side = e.side
 				out.v = m.ball.v.length()
 				out.at = absf(e.p.z)
+				out.y = m.pl[0].hy
 			elif e.type == "hit" and e.slot == 0:
 				out.other = T.K_NAME[e.kind]
 			elif e.type == "exit" and out.hit:
@@ -365,14 +367,14 @@ func test_jump_smash() -> void:
 		var row := []
 		for err in [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6, 10, 14]:
 			var r := jump(g, err)
-			row.append("%d:%s" % [err, "x4" if r.gone else ("in" if r["in"] else ("out!" if r.hit else "-"))])
+			row.append("%d:%s" % [err, "x4" if r.gone else ("side" if r.door else ("in" if r["in"] else ("out!" if r.hit else "-")))])
 			h.ok(not r.hit or r["in"], "a touch lands in")
 			if g >= T.tune.kick_high: h.ok(not r.hit, "the best ones are out of reach")
-			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
+			elif r.spot and err == 0: h.ok(r.won == 0 and (r.door if r.y > T.TAP_HIGH else r.gone), "perfect is an x4, or sideways from high up: %s" % r)
 			if err >= 14: h.ok(not r.hit, "far too early is a miss")
 			if err in [6, 10] and r.spot and g < T.tune.kick_high: h.ok(r.hit and r["in"], "0.2 s early and less is still a touch: %d" % err)
-			if err > T.JUMP_OK[0] or err < -T.JUMP_OK[1]: h.ok(not r.gone, "only a well timed one leaves")
-			elif r.spot and g < T.tune.kick_high: h.ok(r.gone, "%d off still leaves: %s" % [err, r])
+			if err > T.JUMP_OK[0] or err < -T.JUMP_OK[1]: h.ok(not r.gone and not r.door, "only a well timed one leaves")
+			elif r.spot and g < T.tune.kick_high: h.ok(r.gone or r.door, "%d off still leaves: %s" % [err, r])
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
 	for err in [-6, -5, -4]:              # 0.1 s late and less: only just, and only a touch
 		var late := jump(0.78, err)
@@ -396,37 +398,106 @@ func test_a_mistimed_jump_says_why() -> void:
 func test_jump_where_you_stand() -> void:
 	for back: float in [0.0, 1.0, 1.8]:
 		var r := jump(0.78, 0, 0.0, Inp.LOB, 0.2, 0, back)
-		h.ok(r.gone and absf(r.at - (T.JUMP_Z + back)) < 0.5, "from %.1f m back it is struck %.1f m from the net: %s" % [back, r.at, r])
+		h.ok(r.hit and r["in"] and r.gone == (back == 0.0) and not r.door and absf(r.at - (T.JUMP_Z + back)) < 0.5, "from %.1f m back it is struck %.1f m from the net: %s" % [back, r.at, r])
 	for err in [18, 24, 30]:
 		for back: float in [0.0, 1.5]:
 			var early := jump(0.78, err, 0.0, Inp.FLAT, 0.2, 0, back)
 			h.ok(not early.hit and early.other == "" and early.why == "TOO EARLY", "%d ticks early, %.1f m back: %s" % [err, back, early])
 
-## Tapped sideways it leaves through the side door it is aimed at, or the nearer one. Only a perfect one does, anything else is a touch back.
-func test_door_tap() -> void:
-	for g in [0.7, 0.78, 0.84]:
-		for err in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
-			for aim in [-0.6, 0.0, 0.6]:
-				var r := jump(g, err, 0.0, Inp.SLICE, aim)
-				if absi(err) <= T.DOOR_ERR:
-					h.ok(r.door and r.won == 0 and (aim == 0.0 or r.way == signf(aim)), "%d%%, %d off, aimed %.1f: %s" % [g * 100, err, aim, r])
-				else:
-					h.ok(not r.door and not r.gone and (not r.hit or r["in"]), "%d off is only a touch: %s" % [err, r])
-	h.ok(not jump(0.78, 0, 1.5, Inp.SLICE).door, "nor from far off")
-	for x in [-4.6, -3.0, -0.5, 0.0, 1.0, 3.6, 4.6]:      # from anywhere along the net, to either side
-		for y in [T.JUMP_LOW, 2.8, T.JUMP_TOP]:
-			for aim in [-0.5, 0.0, 0.5]:
-				var m := MatchSim.new()
-				m.replays = false
-				m.ph = MatchSim.Ph.RALLY
-				m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.bounces = 1; m.crossed = true; m.rally = 4
-				m.ball.p = Vector3(x, y, T.JUMP_Z); m.ball.v = Vector3(0, 0, -9)
-				var q := m.pl[0]
-				q.jump = true; q.over = true; q.last_q = 1.0; q.b = Inp.SLICE; q.ax = aim; q.p = Vector3(x, 0, 0.9)
-				m._hit(0)
-				Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
-				var to := signf(aim) if aim != 0.0 else signf(x + 0.001)
-				h.ok(Shots.door and m.ball.v.x * to > 0.0, "from %.1f at %.1f m, aimed %.1f" % [x, y, aim])
+## The feet decide: within 1 m of the net it wins, a step further back it only saves the point.
+func test_a_tap_wins_only_within_a_metre() -> void:
+	for g: float in [0.78, 0.86]:
+		for back: float in [-0.4, 0.0, 0.05, 0.1, 0.15, 0.2, 0.6, 1.5]:      # from about 0.85 m
+			var r := jump(g, 0, 0.0, Inp.FLAT, 0.4, 0, back)
+			h.ok(r.hit and (r.gone or r.door) == (r.feet <= 1.0), "%.2f m from the net at %d%%: %s" % [r.feet, g * 100, r])
+	for b: int in [Inp.FLAT, Inp.TOP, Inp.SLICE, Inp.LOB]:
+		h.ok(jump(0.78, 0, 0.0, b).gone and jump(0.88, 0, 0.0, b).door, "every button does the same")
+
+## A jump right at the net, struck: the match goes on from here.
+static func tapped(x: float, y: float, aim: Vector2) -> MatchSim:
+	var m := MatchSim.new()
+	m.replays = false
+	m.ph = MatchSim.Ph.RALLY
+	m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.bounces = 1; m.crossed = true; m.rally = 4
+	m.ball.p = Vector3(x, y, T.JUMP_Z); m.ball.v = Vector3(0, 0, -9)
+	var q := m.pl[0]
+	q.jump = true; q.over = true; q.last_q = 1.0; q.b = Inp.FLAT; q.ax = aim.x; q.az = aim.y; q.p = Vector3(x, 0, 0.7); q.hx = x; q.hy = y; q.hz = T.JUMP_Z
+	m._hit(0)
+	return m
+
+## Too high to hammer down it leaves over the side it is aimed at, the further back the deeper the aim, and nobody inside touches it.
+func test_sideways_tap() -> void:
+	for x: float in [-4.6, -3.0, 0.0, 1.0, 4.6]:
+		for y: float in [2.95, 3.25, T.JUMP_TOP]:
+			for ax: float in [-1.0, -0.4, 0.0, 0.4, 1.0]:
+				var last := 0.0
+				for az: float in [0.26, 0.6, 0.95]:
+					var m := tapped(x, y, Vector2(ax, az))
+					var at := Vector3.ZERO
+					var kind := 0
+					for t in 400:
+						m.pl[2].p = Vector3(m.ball.p.x + 0.5, 0, minf(m.ball.p.z, -0.5) - 0.3)      # always right there
+						m.pl[2].p.x = clampf(m.pl[2].p.x, -4.5, 4.5)
+						m.step([0, 0, Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT if t % 14 < 4 else 0), 0])
+						for e in m.events:
+							if e.type == "exit": at = e.p; kind = e.kind
+							h.ok(e.type != "hit" or m.exited > 0 or e.slot != 2, "touched inside the court")
+						m.events.clear()
+						if m.ph != MatchSim.Ph.RALLY or kind > 0: break
+					h.ok(kind == 1 and absf(at.z) > T.TAP_SIDE[0] - 0.1 and absf(at.z) < T.TAP_SIDE[1] + 0.3 and at.z < 0.0, "from %.1f, %.1f m high, aimed %.1f %.2f: kind %d at %s" % [x, y, ax, az, kind, at])
+					h.ok(signf(at.x) == (signf(ax) if ax != 0.0 else (1.0 if x >= 0.0 else -1.0)), "over the wrong side")
+					h.ok(absf(at.z) >= last - 0.1, "a deeper aim leaves further back")
+					last = absf(at.z)
+
+## Whoever is near that door and starts at once can save it. From the back of the court nobody can.
+func test_a_sideways_tap_can_be_run_after() -> void:
+	var got := [0, 0]
+	for j in 2:
+		for x: float in [-3.0, -1.0, 1.0, 3.0]:
+			for az: float in [0.26, 0.5, 0.95]:
+				var m := tapped(x, 3.2, Vector2(1.0, az))
+				var r := m.pl[2]
+				for i in [1, 3]: m.pl[i].on = false
+				r.p = Vector3(2.5, 0, [-2.5, -8.5][j])
+				for t in 300:
+					var mv := Vector2.ZERO
+					var b := 0
+					if t > 18:
+						var cs := m.chase_spot(2)
+						var to: Vector3 = cs[1] if cs[0] >= 0 and absf(r.p.x) > T.half_w + 0.35 else Vector3(T.half_w + 0.5, 0, -1.2)
+						var d := to - r.p
+						if d.length() > 0.12: mv = Vector2(d.x, d.z).normalized()
+						if d.length() > 1.5 and r.dash_cd == 0: b = Inp.DASH
+						var k := m.best_contact(2, 90)
+						if m.exited > 0 and k > T.LEAD + 1 and k < 40: b |= Inp.LOB
+					m.step([0, 0, Inp.pack(mv, Vector2(0, 0.6), b), 0])
+					got[j] += int(m.last_slot == 2)
+					m.events.clear()
+					if m.last_slot == 2 or m.ph != MatchSim.Ph.RALLY: break
+	print("    saved from near the door %d of 12, from the back %d of 12" % got)
+	h.ok(got[0] >= 6 and got[0] < 12 and got[1] <= 4, "sometimes: %s" % [got])
+
+## A perfect x4 is out: neither the jump nor the smash tapped down can be touched on its way, and a rewound match still knows it.
+func test_nobody_touches_an_x4() -> void:
+	for way in 2:
+		for x: float in [-1.5, 0.0, 1.5]:
+			for at: float in [-0.8, -1.8, -2.6, -3.6]:
+				var m := tapped(x, 2.6, Vector2(0, 0.6)) if way == 0 else strike(Vector3(x, 2.6, 0.7), Inp.TOP, 1.0, 0, Vector2(x / 5.0, 0.16))
+				h.ok(m.sure, "it is out for sure (%d)" % way)
+				var gone := 0
+				for t in 300:
+					m.pl[2].p = Vector3(x + 0.5, 0, at)
+					m.step([0, 0, Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT if t % 8 < 4 else 0), 0])
+					if t == 5:
+						var c := MatchSim.new()
+						c.load(m.save())
+						h.ok(c.sure and c.save() == m.save(), "saved and loaded")
+					for e in m.events:
+						h.ok(e.type != "hit" or e.slot != 2, "touched from %.1f m" % at)
+						if e.type == "exit": gone = e.kind
+					m.events.clear()
+					if m.ph != MatchSim.Ph.RALLY: break
+				h.ok(gone == 2 and m.winner == 0, "over the back wall")
 
 ## Right at the net a drop shot goes up higher and hangs longer; from 5 m back it is as it always was.
 func test_a_drop_shot_from_the_net_hangs_longer() -> void:

@@ -122,7 +122,7 @@ const SHOT := {
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
-	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 5.0, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one leaves over the back wall, or tapped through a side door
+	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 5.0, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one right at the net leaves over the back wall or a side
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
@@ -207,8 +207,11 @@ const JUMP_REACH := 2.0            # ... from no further off the footprints than
 const JUMP_NEAR := 1.2             # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
 const JUMP_LEAP := 12.0            # m/s
 const JUMP_OK := [3, 2]            # the winner takes a release this many ticks early, and this many late
-const DOOR_ERR := 3                # tapped sideways out of the door instead: this many ticks off at most, whatever the height
-const DOOR_AIM := 0.15             # aimed at least this far to one side it goes for that door, else for the nearer one
+const TAP_NEAR := 1.0              # ... with the feet no further from the net than this (m). From further back it only saves the point
+const TAP_HIGH := 2.9              # m: a ball met higher than this cannot be hammered over their back wall, it leaves over a side ...
+const TAP_SIDE := [2.6, 6.4]       # ... this far from the net at least and at most, depending on where it is aimed
+const TAP_HOP := 1.0               # Ball.kick of it: it stays up long enough for somebody close to that door to run after it
+const TAP_AIM := 0.15              # aimed at least this far to one side it goes there, else to the nearer one
 const JUMP_ERR := 5.0              # ticks off at which the touch back is as deep as it gets
 const JUMP_UP := 3.8               # m: the touch back climbs this high, over the racket of whoever waits right at the net
 const JUMP_REC := 34               # ticks until the feet are back and ready

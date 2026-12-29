@@ -30,6 +30,7 @@ var exited := 0                   # 0 no, 1 over the side, 2 over the back
 var is_serve := false
 var must_bounce := false          # serve return may not be volleyed
 var cord := false
+var sure := false                 # a perfect x4, or a jump tapped out over a side: nobody touches it inside the court
 var dip := false                  # a well-struck chiquita or drop shot: volleyed low, it has to be lifted
 var rally := 0
 var winner := -1                  # of the last point / match
@@ -107,7 +108,7 @@ func save() -> PackedFloat64Array:
 	var a := PackedFloat64Array([tick, ph, pt, pts[0], pts[1], games[0], games[1], sets[0], sets[1], float(tb), tb_first,
 		srv_team, srv_idx[0], srv_idx[1], faults, gold_side, last_team, last_slot, last_kind, bounces, float(walled), float(crossed),
 		exited, float(is_serve), float(must_bounce), float(cord), rally, winner, why, hot, traj, float(duel) + float(narrow), games_to, sets_to, float(replays),
-		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip), float(ball.tired), bite, attack])
+		ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z, ball.s.x, ball.s.y, ball.s.z, ball.kick, float(dip) + 2.0 * float(sure), float(ball.tired), bite, attack])
 	for q in pl:
 		q.save(a)
 	return a
@@ -120,7 +121,7 @@ func load(a: PackedFloat64Array) -> void:
 	bounces = int(a[19]); walled = a[20] > 0.5; crossed = a[21] > 0.5; exited = int(a[22]); is_serve = a[23] > 0.5
 	must_bounce = a[24] > 0.5; cord = a[25] > 0.5; rally = int(a[26]); winner = int(a[27]); why = int(a[28]) as Why; hot = int(a[29])
 	traj = int(a[30]); duel = a[31] > 0.5; narrow = a[31] > 1.5; games_to = int(a[32]); sets_to = int(a[33]); replays = a[34] > 0.5
-	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = a[45] > 0.5; ball.tired = a[46] > 0.5; bite = a[47]; attack = a[48]
+	ball.p = Vector3(a[35], a[36], a[37]); ball.v = Vector3(a[38], a[39], a[40]); ball.s = Vector3(a[41], a[42], a[43]); ball.kick = a[44]; dip = int(a[45]) & 1 != 0; sure = int(a[45]) & 2 != 0; ball.tired = a[46] > 0.5; bite = a[47]; attack = a[48]
 	for i in 4:
 		pl[i].load(a, 49 + i * Pl.SIZE)
 	_path_traj = -1
@@ -415,7 +416,7 @@ func playable(slot: int) -> bool:
 	var tm := team(slot)
 	if ph != Ph.RALLY or tm == last_team or bounces > 1 or not (crossed or exited > 0):
 		return false
-	if must_bounce and (bounces == 0 or slot != receiver()):
+	if must_bounce and (bounces == 0 or slot != receiver()) or sure and Ball.inside(ball.p):
 		return false
 	return ball.p.z * zs(tm) > -0.05 or _my_side(ball.p, zs(tm))
 
@@ -641,6 +642,8 @@ func _reachable(q: Pl) -> bool:
 
 ## Is this side of the net fine for hitting? A ball that has left the cage may be chased round to the other half.
 func _my_side(b: Vector3, z: float) -> bool:
+	if sure and Ball.inside(b):
+		return false
 	return b.z * z > 0.05 or exited > 0 and not Ball.inside(b)
 
 ## Cost of meeting the ball at b from position p; ~0 is ideal. Fills over/side on q-like values.
@@ -809,7 +812,9 @@ func _plan_jump(i: int) -> bool:
 	q.side = 1 if (b.x - q.p.x) * z > -0.12 else -1
 	q.hx = b.x; q.hy = b.y; q.hz = b.z
 	q.err = js[0] - T.LEAD
-	q.last_q = 1.0 if off < T.JUMP_NEAR else 0.9 * (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR)
+	q.last_q = 0.9 * minf(1.0, (T.JUMP_REACH - off) / (T.JUMP_REACH - T.JUMP_NEAR))
+	if _can_tap(q, js):
+		q.last_q = 1.0
 	if q.err <= T.JUMP_SOON and q.err >= -T.JUMP_LATE:
 		q.hit_at = tick + maxi(js[0], 1)
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": true, "why": "" if q.hit_at > 0 else ("TOO EARLY" if q.err > 0 else "TOO LATE")})
@@ -837,6 +842,20 @@ func _in_jump(q: Pl, js: Array) -> bool:
 ## How far off the place: from under the ball, or from right at the net, whichever is nearer.
 static func _jump_off(q: Pl, js: Array) -> float:
 	return minf(_off_spot(q, js[1]), _off_spot(q, js[3]))
+
+## Close enough to the net, and to the way of the ball, to win the point with it?
+static func _can_tap(q: Pl, js: Array) -> bool:
+	return absf(q.p.z) <= T.TAP_NEAR and _jump_off(q, js) < T.JUMP_NEAR
+
+## Where this jump sends the ball: 0 only back over the net, 1 out over a side, 2 out over their back wall.
+static func tap_out(q: Pl) -> int:
+	if not q.jump or q.last_q < 1.0 or q.err > T.JUMP_OK[0] or q.err < -T.JUMP_OK[1]:
+		return 0
+	return 1 if q.hy > T.TAP_HIGH else 2
+
+## The side a tap leaves over: where it is aimed, or else the nearer one.
+static func tap_way(q: Pl) -> float:
+	return signf(q.ax) if absf(q.ax) > T.TAP_AIM else (1.0 if q.hx >= 0.0 else -1.0)
 
 static func _off_spot(q: Pl, s: Vector3) -> float:
 	return Vector2(s.x - q.p.x, s.z - q.p.z).length()
@@ -1022,7 +1041,7 @@ func cue(i: int, ahead := 0.0) -> Vector3:
 	if ph == Ph.RALLY:
 		var js := jump_spot(i) if bounces == 1 else [-1]
 		if js[0] == k:
-			foot = 1.0 if _jump_off(q, js) < T.JUMP_NEAR else 0.4
+			foot = 1.0 if _can_tap(q, js) else 0.4
 			ok = (T.JUMP_OK[0] + T.JUMP_OK[1]) / 2.0
 			mid = (T.JUMP_OK[0] - T.JUMP_OK[1]) / 2.0
 		else:
@@ -1235,8 +1254,8 @@ func _hit(i: int) -> void:
 		air = 99.0
 		top = 0.0
 		lob = false
-	var tap := k == T.K.JUMP and q.b & Inp.SLICE != 0         # sideways through the door instead of over the back wall
-	var gone := k == T.K.JUMP and q.last_q >= 1.0 and absi(q.err) <= T.DOOR_ERR if tap else k == T.K.JUMP and q.last_q >= 1.0 and q.err <= T.JUMP_OK[0] and q.err >= -T.JUMP_OK[1]
+	var out := tap_out(q)
+	var gone := out > 0
 	if k == T.K.JUMP:                # hammered down so hard that it leaves over their back wall, or just touched back over
 		perfect = gone
 		if gone:
@@ -1301,10 +1320,9 @@ func _hit(i: int) -> void:
 		ball.kick = T.tune.kick_jump * (0.35 + 0.65 * c) * good
 	if k == T.K.KICK:
 		may = true
-	if gone and tap:
+	if out == 1:
 		may = true
-		ball.kick = 0.0
-		pace = _through_door(ball.p, z, signf(q.ax) if absf(q.ax) > T.DOOR_AIM else signf(ball.p.x + 0.001 * z))
+		pace = _over_side(q, z)
 	elif gone or x4 and full:
 		may = true
 		ball.kick = 0.35
@@ -1374,6 +1392,7 @@ func _hit(i: int) -> void:
 	crossed = ball.p.z * z < 0.0 and not serving      # struck from outside their half: it is over there already
 	cord = false
 	dip = k in [T.K.CHIQUITA, T.K.DROP] and c >= 0.7 and not hard
+	sure = (gone or x4 and full) and Shots.back(ball.p, ball.v, ball.s, ball.kick) == Shots.OUT and (Shots.over_back or gone)
 	exited = 0
 	is_serve = serving
 	must_bounce = serving
@@ -1408,22 +1427,28 @@ func _wires(p: Vector3, v: Vector3, s: Vector3) -> bool:
 				if bn == 2: return false
 	return false
 
-## Taps the ball down so that it bounces over there and leaves through the open door on side sx. Returns its pace.
-func _through_door(p: Vector3, z: float, sx: float) -> float:
-	var r := []
+## Taps the ball down so that it bounces over there and leaves over a side: on the line it is aimed along, but never out over the back.
+## Slow enough to be run after. Returns its pace.
+func _over_side(q: Pl, z: float) -> float:
+	var p := ball.p
+	var sx := tap_way(q)
 	var gap := T.half_w - p.x * sx
-	for pace: float in [9.0, 11.0, 7.0, 5.0]:
-		for deep: float in [0.5, 0.8, 1.1]:
-			for along: float in [0.55, 0.7, 0.4, 0.85]:
-				r = Shots.solve(p, Vector3(p.x + sx * gap * along, T.R, -z * deep), 0.0, 0.0, pace, 0.12)
-				Shots.back(p, r[0], r[1], 0.0)
-				if Shots.door and Shots.top > 0.0:
-					ball.v = r[0]
-					ball.s = r[1]
-					return pace
-	ball.v = r[0]
-	ball.s = r[1]
-	return 6.0
+	var dx := (q.ax * T.half_w * 0.93 - p.x) * sx
+	var deep: float = T.TAP_SIDE[1]
+	if dx > 0.1:
+		deep = clampf((q.az * T.HALF_L + absf(p.z)) * gap / dx - absf(p.z), T.TAP_SIDE[0], T.TAP_SIDE[1])
+	var to := p.lerp(Vector3(sx * T.half_w, 0, -z * deep), 0.45)
+	to.y = T.R
+	ball.s = Vector3.ZERO
+	ball.kick = T.TAP_HOP
+	var pace := 4.0
+	for n in 14:                     # as slow as gets it over the fence, and a little more
+		ball.v = Shots.solve(p, to, 0.0, 0.0, pace, 0.12)[0]
+		pace *= 1.12
+		if Shots.escapes(p, ball.v, ball.s, ball.kick) and not Shots.over_back:
+			ball.v = Shots.solve(p, to, 0.0, 0.0, pace, 0.12)[0]
+			break
+	return pace
 
 ## A finisher left as it flies: an x4, a x3 over the side, or home so high that nobody jumps to it.
 func _home_for_good(grade: float, x4: bool) -> bool:
@@ -1511,7 +1536,7 @@ static func over_reach(b: Vector3, p: Vector3, z: float) -> bool:
 func smash_spot(slot: int) -> Array:
 	var out := [-1, Vector3.ZERO]
 	var z := zs(team(slot))
-	if ph != Ph.RALLY or team(slot) == last_team or must_bounce or bounces > 0 or exited > 0:
+	if ph != Ph.RALLY or team(slot) == last_team or must_bounce or bounces > 0 or exited > 0 or sure:
 		return out
 	var bc := 99.0
 	var o := _ahead(0)

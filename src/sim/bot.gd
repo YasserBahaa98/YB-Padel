@@ -53,7 +53,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	# Not even the best ones time it every time.
 	var js := m.jump_spot(i)
 	if js[0] >= 0:
-		var to: Vector3 = js[3]
+		var to := Vector3(js[3].x, 0, 0.7 * z)
 		var far := (to - q.p).length()
 		var pal := m.pl[i ^ 1]
 		var goes: bool = (_h(m.traj * 3 + i / 2, m.rally + 29) < 0.6 * skill or far <= T.JUMP_REACH) and far < T.SPEED * 0.9 * js[0] * T.DT + 0.3 and not (pal.on and (to - pal.p).length() < far)
@@ -62,11 +62,10 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if goes:
 			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (5.0 + 9.0 * (1.0 - skill)))
 			var b := 0
-			var how := Inp.SLICE if _h(m.traj + 9, i + 61) < 0.4 else Inp.FLAT      # through the door, or over the back wall
 			if q.st == Pl.CHARGE:
-				b = how if js[0] > T.LEAD + miss else 0
+				b = Inp.FLAT if js[0] > T.LEAD + miss else 0
 			elif far < 0.5 and js[0] <= T.LEAD + 14 and m.bounces == 1:
-				b = how
+				b = Inp.FLAT
 			if far > 2.5 and q.dash_cd == 0:
 				b |= Inp.DASH
 			return Inp.pack(_to(q.p, to), aim, b)
@@ -84,6 +83,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		var bn := m.path_bounces(k)
 		if bn > 1:
 			break
+		if m.sure and Ball.inside(b):               # only outside the court
+			continue
 		if b.z * z < 0.5 or b.y > 2.9 or b.y < (0.08 if m.is_serve else 0.2) or absf(b.x) > 9.5 or (m.must_bounce and bn == 0):
 			continue
 		if bn == 1 and b.y < 0.3 and not m.is_serve:
@@ -199,6 +200,8 @@ static func _claim(m: MatchSim, j: int) -> float:
 		if bn > 1:
 			break
 		var b := m.path_at(k)
+		if m.sure and Ball.inside(b):
+			continue
 		if b.z * z < 0.5 or b.y > 2.9 or b.y < 0.25:
 			continue
 		if bn == 0 and m.last_kind in T.DANGER and MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) <= RISKY:
