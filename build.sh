@@ -15,6 +15,9 @@ YB PADEL
 3. Someone picks "Open the club" and shares the four letters. Everyone else picks "Join with a code".
 Do not pass this zip outside the group: it holds our key to the rooms.
 T
-powershell -NoProfile -Command "Compress-Archive -Force -Path 'build/YB-Padel' -DestinationPath 'build/YB-Padel 2.2.zip'"
+for n in 1 2 3 4 5; do      # the virus scanner can hold the fresh exe for a moment
+	powershell -NoProfile -Command "\$ErrorActionPreference = 'Stop'; Compress-Archive -Force -Path 'build/YB-Padel' -DestinationPath 'build/YB-Padel 2.2.zip'" 2>/dev/null && break
+	sleep 3
+done
 "$G" --headless -s tools/mechanics.gd 2>&1 | grep "hidden mechanics\|ERROR"      # the owner's page of rules nobody sees, next to the build and not in the zip
 ls -la "build/YB-Padel 2.2.zip"
