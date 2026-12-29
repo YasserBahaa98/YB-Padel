@@ -168,8 +168,8 @@ func _defence() -> void:
 func _chance() -> void:
 	card("Luck", "Everything that is random", "no", "The same for both teams and on every computer. All the rest is skill.", [{"as": "ranges", "max": 10, "unit": " m", "rows": [
 		["Sideways tap: leaves this far from the net", T.TAP_SIDE[0], T.TAP_SIDE[1]], ["Sideways tap: climbs above the fence", 0.0, T.TAP_OVER],
-		["Pop-up: height", T.POP_UP[0], T.POP_UP[1]], ["Pop-up: depth", T.POP_DEEP[0], T.POP_DEEP[1]], ["Blocked smash: height", T.HARD_UP[0], T.HARD_UP[1]], ["Blocked smash: depth", T.HARD_DEEP[0], T.HARD_DEEP[1]]]},
-		facts([["Kick smash drift to the right", "%s more or less than normal" % pc(T.KICK_DRIFT)], ["Ball dies in the side fence", "about 1 in %d" % roundi(1.0 / T.FENCE_DEAD)], ["Fast ball into the side fence", "comes off at a random angle"], ["Bounce off the glass", "never random"]])])
+		["Pop-up: height", T.POP_UP[0], T.POP_UP[1]], ["Pop-up: depth", T.POP_DEEP[0], T.POP_DEEP[1]], ["Blocked smash: height", T.HARD_UP[0], T.HARD_UP[1]], ["Blocked smash: depth", T.HARD_DEEP[0], T.HARD_DEEP[1]], ["Aimed into a back corner: further in and shorter", 0.0, T.CORNER_LOOSE]]},
+		facts([["Kick smash drift to the right", "%s more or less than normal" % pc(T.KICK_DRIFT)], ["Ball dies in the side fence", "about 1 in %d" % roundi(1.0 / T.FENCE_DEAD)], ["Fast ball into the side fence", "comes off at a random angle"], ["Aiming into a back corner", "full within %s of the side wall and %s of the back glass, gone from %s and %s. Never out by it. Not for kick smashes, lobs, serves and touch shots" % [m(T.CORNER_SIDE[1]), m(T.CORNER_BACK[1]), m(T.CORNER_SIDE[0]), m(T.CORNER_BACK[0])]], ["Bounce off the glass", "never random"]])])
 
 func _rest() -> void:
 	card("Serve and bots", "The serve", "partly", "Let go in the green.", [facts([

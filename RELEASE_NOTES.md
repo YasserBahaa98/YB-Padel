@@ -2,6 +2,13 @@
 
 What changed for players in each version, newest first. Everyone in a match needs the same version.
 
+## 2.6
+
+**Corners**
+- A shot aimed into a back corner lands a little further in, at random, so it no longer comes out the same way every time. It never goes out because of this. Aiming anywhere else is exact, and so are kick smashes.
+  - Before: always the same spot
+  - Now: up to 40 cm further from the side wall and up to 40 cm shorter
+
 ## 2.5
 
 **Volleys**

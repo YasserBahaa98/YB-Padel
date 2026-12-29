@@ -179,6 +179,11 @@ const FENCE_TOP := 2.6             # m: no ball climbs higher than this off the 
 const FENCE_WILD := [5.0, 17.0]    # m/s straight into the fence: from here it is lively, from there all it can be
 const DIG := [1.05, 0.6]           # a good chiquita or drop shot taken in the air below this height has to be lifted, at the second one fully
 const PUSH := [11.0, 14.0, 6.5, 0.12]      # slice against a chiquita or drop shot from inside the service line pushes it back without lifting it: average m/s without and with full preparation, no deeper than the third, this close over the net
+## Aimed into a back corner a ball lands up to this far (m) further in and shorter, or the same shot would come out of the corner the same way every time. Never closer to a wall, so it sends nothing out.
+const CORNER_LOOSE := 0.4
+const CORNER_SIDE := [2.0, 0.6]    # m from the side wall: from the first it starts, from the second it is all there ...
+const CORNER_BACK := [3.0, 1.2]    # ... and the same from the back glass
+const CORNER_K := [K.VOLLEY, K.FLAT, K.SLICE, K.VIBORA, K.BANDEJA, K.SMASH, K.BAJADA]      # not the kick smash: its heat map has to be true
 const VIBORA_TOP := [0.75, 3.0]    # only a vibora better than this gets faster still, a perfect one by this much (m/s)
 const LOB_BOUNCE := -2.0           # Ball.kick of a lob: up it goes, at most this fast (m/s), keeping this share of its way forward
 

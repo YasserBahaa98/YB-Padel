@@ -5,7 +5,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 ## Play
 
-1. Unzip `YB-Padel 2.5.zip` and keep the `.exe` and the `.dll` in the same folder.
+1. Unzip `YB-Padel 2.6.zip` and keep the `.exe` and the `.dll` in the same folder.
 2. Run `YB Padel.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The game is not signed.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
@@ -46,7 +46,7 @@ Settings has the graphics presets, time of day, camera, whether the camera looks
 
 ## How it works
 
-Nothing is random. The same preparation, feet and aim always give the same shot.
+Your quality is never random. The same preparation, feet and aim give the same shot, except into a back corner: there the ball lands up to 40 cm further in and shorter, so it does not come out the same way every time.
 
 - **Swing.** Hold a shot button to prepare and let go to swing. Any moment in the last quarter of a second before the ball is there gives the very same shot.
 - **Preparation.** How long you hold makes the shot good: harder, and where you aimed it. The arc beside your player fills while you hold. It takes about 0.8 s and counts from the moment the other side hits the ball, so you may hold earlier but it does not help. In a quick exchange at the net it fills faster, as low as 0.4 s, but not against a smash or a vibora. Dashing while you hold empties 40% of the arc. The arc fills quickly at first and clearly slower towards the end: the first half takes about 0.35 s, the rest 0.45 s. No ball ever flies faster than 130 km/h.
@@ -114,7 +114,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 ./t.sh traffic            messages per second, and how far players and ball are from the truth (SEEDS=6 for averages)
 ./net_test.sh relay 60     the same with the direct line forbidden
 ./clip.sh                  films a labelled tour of the mechanics to build/mechanics.mp4 (needs ffmpeg)
-./build.sh                 build/YB-Padel 2.5.zip
+./build.sh                 build/YB-Padel 2.6.zip
 "Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
 "Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
 "Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events

@@ -26,6 +26,28 @@ func test_preparation_counts_most() -> void:
 	h.ok(MatchSim.quality(1.0, T.FOOT_OK) < 0.601 and MatchSim.quality(1.0, 0.0) > 0.5, "a bad spot leaves 60% at most")
 	h.ok(MatchSim.placed(T.FOOT_OK + 0.001) - MatchSim.placed(T.FOOT_OK) < 0.01, "and there is no sudden step")
 
+## The same perfect volley into the corner comes down somewhere else every time, but never out. Aimed anywhere else it is exact.
+func test_corner_is_loose() -> void:
+	for aim: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(0.3, 1.0), Vector2(1.0, 0.6)]:
+		var lo := Vector2(99, 99); var hi := -lo
+		for n in 60:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 2.8)})
+			m.tick += n * 13
+			m.ball.p = Vector3(0.7, 1.25, 2.5); m.ball.v = Vector3(0, -0.5, 13); m.bounces = 0; m.last_team = 1; m.last_kind = T.K.FLAT; m.crossed = true
+			var q := m.pl[0]
+			q.charge = 1.0; q.last_q = 1.0; q.err = 0; q.b = Inp.FLAT; q.ax = aim.x; q.az = aim.y
+			m._hit(0)
+			var e := 0
+			while e == 0: e = m.ball.step(T.DT / T.SUB)
+			h.ok(e == Ball.FLOOR, "never out")
+			lo = lo.min(Vector2(m.ball.p.x, m.ball.p.z)); hi = hi.max(Vector2(m.ball.p.x, m.ball.p.z))
+		var d := hi - lo
+		if absf(aim.x) == 1.0 and aim.y == 1.0:
+			h.ok(d.x > 0.25 and d.y > 0.25 and d.x < 0.6 and d.y < 0.6, "loose in the corner: %s" % d)
+		else:
+			h.ok(d.x < 0.15 and d.y < 0.15, "exact elsewhere: %s" % d)
+
 ## Waiting with the racket up is allowed, but it is their hit that starts the clock, at once.
 func test_it_counts_from_their_hit() -> void:
 	var got := []

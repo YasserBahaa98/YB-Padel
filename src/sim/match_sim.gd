@@ -1245,6 +1245,9 @@ func _hit(i: int) -> void:
 	flat = flat.normalized() * maxf(1.0, flat.length() + sgn * sev * T.ERR_DEPTH * (1.0 if sgn > 0 else 0.55))
 	tgt = ball.p + flat
 	tgt.y = T.R
+	if k in T.CORNER_K and not serving:
+		var loose := T.CORNER_LOOSE * smoothstep(T.CORNER_SIDE[0], T.CORNER_SIDE[1], T.half_w - absf(tgt.x)) * smoothstep(T.CORNER_BACK[0], T.CORNER_BACK[1], T.HALF_L - absf(tgt.z))
+		tgt -= Vector3(signf(tgt.x) * Ball._h(tick * 11 + i, rally + 3), 0, signf(tgt.z) * Ball._h(tick * 17 + i, rally + 8)) * loose
 	var clr: float = d[4]
 	if sgn < 0:
 		clr -= sev * T.ERR_NET
