@@ -111,7 +111,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 			# a hard smash at the net mostly ends in the net: let it go by and take it off the floor or the glass
 			var ok := MatchSim.block_ok(m.last_kind, m.bite, (b - m.path_at(k - 1)) * T.HZ, absf(b.z), z) if bn == 0 else T.FREE
 			var risky := ok <= RISKY
-			if risky and ok <= lerpf(RISKY, 1.0, able) and _h(m.traj + 13, i + 83) < 0.95:
+			if ok < 0 or risky and ok <= lerpf(RISKY, 1.0, able) and _h(m.traj + 13, i + 83) < 0.95:
 				continue
 			if risky:
 				cost += 20.0

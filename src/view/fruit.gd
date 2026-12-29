@@ -218,7 +218,7 @@ func drive(d: Dictionary, dt: float) -> void:
 	elif _mood > 0.0:
 		E = _pose
 	var ew := _mood
-	var alert: float = 1.0 if mood == 0 and emote == 0 and d.live else 0.0
+	var alert: float = 1.0 if mood == 0 and emote == 0 and d.live and not d.get("calm", false) else 0.0
 
 	# --- off the ground: overhead jumps peak at contact, split-steps, celebrations
 	var air := 0.0
@@ -537,6 +537,10 @@ func _swing(d: Dictionary, c: Vector3, ch: float, hit_in: float, st: int, over: 
 		else:                                              # racket head floats from side to side
 			o.hand += Vector3(sin(_t * 2.1) * 0.02, sin(_t * 8.4) * 0.010, 0)
 			var up := (1.0 - _ss(spd, 0.4, 1.4)) if d.live and d.mood == 0 and d.emote == 0 and not d.get("calm", false) else 0.0
+			if d.get("calm", false):                       # at ease: the weight wanders slowly, both feet stay down
+				var s := sin(_t * 0.9)
+				o.root = Vector3(s * 0.05, 0, 0); o.tilt = -s * 0.04; o.hip = s * 0.10; o.chest = -s * 0.06
+				o.hand += Vector3(s * 0.03, sin(_t * 1.7) * 0.02, 0); o.left += Vector3(s * 0.03, sin(_t * 1.7 + 0.6) * 0.02, 0)
 			if up > 0.0:                                   # on the toes: weight goes foot to foot, light heel up
 				var s := sin(_t * 4.1) * up
 				o.root = Vector3(s * 0.085, 0, 0); o.tilt = -s * 0.080; o.hip = s * 0.18; o.chest = -s * 0.12

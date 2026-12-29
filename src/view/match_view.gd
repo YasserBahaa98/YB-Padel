@@ -323,7 +323,7 @@ func _live(dt: float) -> void:
 		d.serve = m.ph == MatchSim.Ph.SERVE and i == m.server()
 		d.reach = 1.0 - q.last_q if q.hit_at > 0 and not (m.ph == MatchSim.Ph.TOSS) else 0.0
 		d.live = m.ph in [MatchSim.Ph.SERVE, MatchSim.Ph.TOSS, MatchSim.Ph.RALLY]
-		d.calm = teach and i == 2 and m.ph != MatchSim.Ph.RALLY      # a coach who waits for ever stands, instead of bouncing on his toes for ever
+		d.calm = teach and i == 2      # the coach never bounces on his toes: he does not play
 		d.style = int(who[i].char) + m.pts[0] + m.pts[1] * 3 + m.games[0] + i
 		if d.mood < 0 and m.last_team == tm and m.last_slot != i and m.last_slot >= 0:      # the partner's look
 			d.look = fruits[m.last_slot].position + Vector3(0, 1.3, 0)
@@ -347,7 +347,7 @@ func _live(dt: float) -> void:
 
 ## Split-step as an opponent is about to strike; flinch when a fast ball goes by close.
 func _reflexes(m: MatchSim, i: int, q: Pl, tm: int, b: Vector3, now: float) -> void:
-	if m.ph != MatchSim.Ph.RALLY or q.st != Pl.IDLE:
+	if m.ph != MatchSim.Ph.RALLY or q.st != Pl.IDLE or teach and i == 2:
 		return
 	for j in 4:
 		var o := m.pl[j]
@@ -848,6 +848,8 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			soon = e.err > T.PERFECT if e.exact else e.err + T.LEAD > T.OPEN + 1
 			late = e.err < -T.PERFECT if e.exact else e.err + T.LEAD < T.LEAD_MIN
 		var word := "PERFECT" if e.perfect else ("EARLY" if soon else ("LATE" if late else ""))
+		if e.no_way:
+			word = "LET IT BOUNCE"
 		var c := UI.LEMON if e.pct >= 0.72 else (UI.CREAM if e.pct >= 0.5 or k == T.K.BLOCK else UI.CORAL)      # a tap is never a high number
 		if e.perfect:
 			c = UI.MINT

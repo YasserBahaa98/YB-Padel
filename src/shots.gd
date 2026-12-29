@@ -1178,7 +1178,7 @@ func clip() -> void:
 			["DRIVE", "Left mouse", ground, {"btn": Inp.FLAT}, K.FLAT],
 			["SLICE, BACKHAND", "Right mouse", ground, {"btn": Inp.SLICE, "to": Vector3(-1.0, 0, 5.2)}, K.SLICE],
 			["LOB", "Space", ground, {"btn": Inp.LOB, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.LOB],
-			["CHIQUITA", "Ctrl + E: a soft ball at their feet", ground, {"btn": Inp.TOP | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
+			["CHIQUITA", "Ctrl + left mouse: a soft ball at their feet", ground, {"btn": Inp.FLAT | Inp.TOUCH, "opp": Vector3(-2, 0, -2.5), "opp2": Vector3(2, 0, -2.5)}, K.CHIQUITA],
 			["DROP SHOT", "Ctrl + right mouse", ground, {"btn": Inp.SLICE | Inp.TOUCH}, K.DROP],
 			["BLOCK", "A quick tap", ground, {"btn": Inp.FLAT, "hold": 3}, K.BLOCK],
 			["OFF THE BACK GLASS", "Let it bounce and come off the wall", ground, {"wait": "wall", "btn": Inp.TOP, "to": Vector3(0.6, 0, 6.6), "at": Vector3(0, 0, 8.0), "pace": 16.0, "hold": 20}, K.FLAT],

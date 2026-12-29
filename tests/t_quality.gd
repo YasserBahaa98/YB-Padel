@@ -135,7 +135,7 @@ func test_defending() -> void:
 ## After a bounce a ball at head height is no smash, a waited-out lob gives no pace, and only a bajada stays hard.
 func test_after_the_bounce() -> void:
 	for btn: int in [Inp.FLAT, Inp.TOP]:
-		for x: Array in [[2.1, 1, false, [T.K.FLAT]], [2.5, 1, false, [T.K.SMASH, T.K.KICK]], [2.1, 0, false, [T.K.SMASH, T.K.KICK]], [2.1, 1, true, [T.K.BAJADA]], [1.8, 1, true, [T.K.FLAT]]]:
+		for x: Array in [[2.1, 1, false, [T.K.FLAT]], [2.5, 1, false, [T.K.SMASH, T.K.KICK]], [2.1, 0, false, [T.K.SMASH, T.K.KICK]], [2.1, 1, true, [T.K.BAJADA]], [1.8, 1, true, [T.K.BAJADA]], [1.7, 1, true, [T.K.FLAT]]]:
 			var m := MatchSim.new()
 			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8)})
 			m.ball.p = Vector3(0.3, x[0], 8.0); m.bounces = x[1]; m.walled = x[2]
@@ -159,10 +159,10 @@ func test_backswing() -> void:
 	var v := [0.0, 0.5, 1.0].map(func(c: float) -> float: return strike(Vector3(0.3, 2.6, 5.0), Vector3(0, -2, 8), c, 1.0).kmh)
 	h.ok(v[0] < 65.0 and v[1] > v[0] + 15.0 and v[2] > 115.0, "%s" % [v])
 
-## An easy ball at the net gives a volley its extra only as far as it is prepared; and from half a preparation on it is a vibora.
+## An easy ball at the net gives a volley its extra only as far as it is prepared; and from 60% of a preparation on it is a vibora.
 func test_an_easy_volley_is_prepared() -> void:
 	var v := []
-	for x: Array in [[Inp.FLAT, 0.02, 1.7], [Inp.FLAT, 1.0, 1.7], [Inp.SLICE, 0.49, 2.6], [Inp.SLICE, 0.5, 2.6]]:
+	for x: Array in [[Inp.FLAT, 0.02, 1.7], [Inp.FLAT, 1.0, 1.7], [Inp.SLICE, 0.59, 2.6], [Inp.SLICE, 0.6, 2.6]]:
 		var m := MatchSim.new()
 		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.SLICE; m.rally = 4; m.crossed = true
 		m.ball.p = Vector3(0.6, x[2], 2.5); m.ball.v = Vector3(0, -2, 9)
@@ -171,4 +171,4 @@ func test_an_easy_volley_is_prepared() -> void:
 		m._hit(0)
 		v.append([m.ball.v.length() * 3.6, m.last_kind])
 	h.ok(v[0][0] < 74.0 and v[1][0] > 108.0, "volleys %s" % [v])
-	h.ok(v[2][1] == T.K.BANDEJA and v[3][1] == T.K.VIBORA and v[3][0] > 72.0, "bandeja, vibora %s" % [v])
+	h.ok(v[2][1] == T.K.BANDEJA and v[3][1] == T.K.VIBORA and v[3][0] > v[2][0] + 6.0, "bandeja, vibora %s" % [v])

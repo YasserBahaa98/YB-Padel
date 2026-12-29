@@ -97,7 +97,7 @@ func test_x4_over_the_back() -> void:
 	h.ok(r.x == 2 and r.point.why == MatchSim.Why.X4, "x4: exit %s, %s" % [r.x, r.point])
 
 func test_x3_over_the_side() -> void:
-	var r := _is({"btn": Inp.TOP, "aim": Vector2(0.6, 0.4), "hold": 52}, OVERH, T.K.KICK)
+	var r := _is({"btn": Inp.TOP, "aim": Vector2(0.7, 0.4), "hold": 52}, OVERH, T.K.KICK)
 	h.ok(r.x == 1 and r.point.why == MatchSim.Why.X3, "x3: exit %s, %s" % [r.x, r.point])
 
 func test_x4_needs_skill() -> void:

@@ -117,13 +117,13 @@ const SHOT := {
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,   0.0,  0.0, 0.12, 2.6, 9.4, 0.10, 1.0],
-	K.KICK:     [17.0, 28.0,  11.0,  4.0, 0.30, 2.6, 9.3, 0.56, 1.0],
-	K.BANDEJA:  [13.5, 17.0,  -5.0,  2.0, 0.35, 4.5, 9.0, 0.0, 0.35],
+	K.KICK:     [17.0, 28.0,  11.0,  5.0, 0.30, 2.6, 9.3, 0.56, 1.0],
+	K.BANDEJA:  [11.8, 19.6,  -5.0,  2.0, 0.35, 4.5, 9.0, 0.0, 0.35],
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
 	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 5.0, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one right at the net leaves over the back wall or a side
-	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
+	K.BAJADA:   [17.0, 29.0,  -0.5,  4.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
 ## The numbers of the kick smash and the lob. The shot lab changes them live; everywhere else they are these defaults.
@@ -169,7 +169,8 @@ const SLICE_BOUNCE := -3.0         # ... and dies: Ball.kick is this minus how w
 const SLICE_ON := [0.6, 0.24]       # ... it keeps this share of its way forward, badly hit and perfect ...
 const SLICE_HOP := [3.65, 3.1]     # ... and hops up this fast (m/s)
 
-const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down to keep it from coming back over the net
+const FLAT_LOW := -0.25            # as far as the bounce of a flat smash is held down ...
+const FLAT_OVER := 0.5             # ... so that it comes back no higher than this (m) over the net
 const RULO_AIM := 0.8              # a kick smash aimed this wide goes for the side fence
 const RULO_GOOD := 0.75            # quality it takes; anything less finds the net, or the fence without a bounce
 const RULO_IN := 0.8               # it bounces this far in front of the fence
@@ -207,10 +208,13 @@ const JUMP_REACH := 2.0            # ... from no further off the footprints than
 const JUMP_NEAR := 1.2             # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
 const JUMP_LEAP := 12.0            # m/s
 const JUMP_OK := [3, 2]            # the winner takes a release this many ticks early, and this many late
-const TAP_NEAR := 1.0              # ... with the feet no further from the net than this (m). From further back it only saves the point
+const TAP_NEAR := 1.5              # ... with the feet no further from the net than this (m). From further back it only saves the point
 const TAP_HIGH := 2.9              # m: a ball met higher than this cannot be hammered over their back wall, it leaves over a side ...
-const TAP_SIDE := [2.6, 6.4]       # ... this far from the net at least and at most, depending on where it is aimed
-const TAP_HOP := 1.0               # Ball.kick of it: it stays up long enough for somebody close to that door to run after it
+const TAP_SIDE := [2.8, 6.4]       # ... this far from the net at least and at most, depending on where it is aimed
+const TAP_AT := 0.4                # ... it bounces this share of the way there ...
+const TAP_OUT := [2.0, 9.0]        # ... comes down about this far (m) outside, different every time ...
+const TAP_FLY := [0.85, 0.48]      # ... and takes this many seconds from the bounce to the fence, the quicker the further it goes
+const TAP_GRIP := 0.6              # what the floor leaves of its way forward
 const TAP_AIM := 0.15              # aimed at least this far to one side it goes there, else to the nearer one
 const JUMP_ERR := 5.0              # ticks off at which the touch back is as deep as it gets
 const JUMP_UP := 3.8               # m: the touch back climbs this high, over the racket of whoever waits right at the net
@@ -224,7 +228,8 @@ const HARD := 21.0                 # m/s: a smash or a vibora this fast met with
 const FREE := 99
 ## How precise the moment has to be to stop a real smash or vibora before it is off the glass: [how good a hit it was when it starts to get harder,
 ## when it is as hard as it gets, ticks off allowed at the net, right behind the service line, and far back]. Any other ball never asks for it.
-const DANGER := {K.SMASH: [0.35, 0.8, 0, 1, 5], K.KICK: [0.35, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const DANGER := {K.SMASH: [0.35, 0.8, 0, 1, 5], K.KICK: [0.35, 0.6, 1, 1, 1], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const KICK_STOP := 0.6             # a kick smash this good cannot be stopped in the air in front of the service line at all; behind it, or once it has bounced, any moment will do
 const VIBORA_TIGHT := [0.85, 0.95, 0.5]     # at the net a vibora better than the first asks for more, from the second on only this share of those ticks
 const JUMP_LATE := 6                # a jump takes a release this many ticks late, for a touch back: never the winner
 const JUMP_SOON := 12               # ... and this many ticks early, the same
@@ -241,7 +246,8 @@ const SCOOP := [0.2, 0.35, 0.15]   # m: a ball almost on the floor is only scoop
 const EASY_BALL := [14.0, 22.0]    # ... and only a slow one (m/s) gives itself up like that
 const WITH := 0.08                 # off the own glass it is on its way to them already: this much harder
 const ACROSS := 0.12               # flying fast across the body: this much softer
-const BAJADA_Y := 1.9              # off the glass and higher than this at contact: a bajada
+const VIBORA_FROM := 0.6           # a slice on a high ball prepared this far is a vibora, anything less a bandeja
+const BAJADA_Y := 1.75             # off the glass and higher than this at contact: a bajada
 const BOUNCE_SMASH := 2.3          # m: after a bounce only a ball this high can be smashed, below it is a normal shot
 const SMASH_SWING: Array[float] = [0.52, 0.7, 0.8, 0.8, 1.0]      # the share of its pace a flat smash has after 0, 25, 50, 75 and 100% of the backswing
 const BACKSWING := 0.52            # the same for a kick smash without any ...

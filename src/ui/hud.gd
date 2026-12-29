@@ -338,10 +338,10 @@ func _hint_text(m: MatchSim, s: int) -> String:
 ## The buttons to press (see Binds), then what that does with a low and with a high ball: [shot, its trail (MatchView.TRAIL), a variation of it, its trail].
 const SHOTS := [
 	[["flat"], ["Flat", "plain"], ["Smash", "power"]],
-	[["slice"], ["Slice", "soft"], ["Bandeja", "soft", "hold long: Vibora", "power"]],
+	[["slice"], ["Slice", "soft"], ["Bandeja", "soft", "arc over 60%: Vibora", "power"]],
 	[["top"], ["Flat", "plain"], ["Kick smash", "kick", "aim wide: Rulo", "power"]],
 	[["lob"], ["Lob", "plain"], ["Lob", "plain"]],
-	[["touch", "top"], ["Chiquita", "soft"], ["Drop shot", "soft"]],
+	[["touch", "flat"], ["Chiquita", "soft"], ["Drop shot", "soft"]],
 	[["touch", "slice"], ["Drop shot", "soft"], ["Drop shot", "soft"]]]
 
 func _chips(keys: Array) -> HBoxContainer:

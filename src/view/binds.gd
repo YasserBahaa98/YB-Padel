@@ -12,7 +12,7 @@ const ACTIONS := {
 	"slice": ["Slice / bandeja / vibora", -MOUSE_BUTTON_RIGHT, 0, JOY_BUTTON_B, -1],
 	"top": ["Kick smash", KEY_E, SIDE, JOY_BUTTON_A, -1],
 	"lob": ["Lob", KEY_SPACE, 0, JOY_BUTTON_Y, -1],
-	"touch": ["Touch (with kick or slice)", KEY_CTRL, KEY_Q, JOY_BUTTON_LEFT_SHOULDER, LT],
+	"touch": ["Touch (with flat or slice)", KEY_CTRL, KEY_Q, JOY_BUTTON_LEFT_SHOULDER, LT],
 	"dash": ["Dash", KEY_SHIFT, 0, JOY_BUTTON_RIGHT_SHOULDER, RT],
 	"cam": ["Camera", KEY_C, 0, JOY_BUTTON_RIGHT_STICK, -1],
 }

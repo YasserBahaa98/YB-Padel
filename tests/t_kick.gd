@@ -404,21 +404,21 @@ func test_jump_where_you_stand() -> void:
 			var early := jump(0.78, err, 0.0, Inp.FLAT, 0.2, 0, back)
 			h.ok(not early.hit and early.other == "" and early.why == "TOO EARLY", "%d ticks early, %.1f m back: %s" % [err, back, early])
 
-## The feet decide: within 1 m of the net it wins, a step further back it only saves the point.
-func test_a_tap_wins_only_within_a_metre() -> void:
+## The feet decide: within 1.5 m of the net it wins, a step further back it only saves the point.
+func test_a_tap_wins_only_near_the_net() -> void:
 	for g: float in [0.78, 0.86]:
-		for back: float in [-0.4, 0.0, 0.05, 0.1, 0.15, 0.2, 0.6, 1.5]:      # from about 0.85 m
+		for back: float in [-0.4, 0.0, 0.2, 0.5, 0.6, 0.65, 0.7, 0.8, 1.5]:      # from about 0.85 m
 			var r := jump(g, 0, 0.0, Inp.FLAT, 0.4, 0, back)
-			h.ok(r.hit and (r.gone or r.door) == (r.feet <= 1.0), "%.2f m from the net at %d%%: %s" % [r.feet, g * 100, r])
+			h.ok(r.hit and (r.gone or r.door) == (r.feet <= T.TAP_NEAR), "%.2f m from the net at %d%%: %s" % [r.feet, g * 100, r])
 	for b: int in [Inp.FLAT, Inp.TOP, Inp.SLICE, Inp.LOB]:
 		h.ok(jump(0.78, 0, 0.0, b).gone and jump(0.88, 0, 0.0, b).door, "every button does the same")
 
 ## A jump right at the net, struck: the match goes on from here.
-static func tapped(x: float, y: float, aim: Vector2) -> MatchSim:
+static func tapped(x: float, y: float, aim: Vector2, rally := 4) -> MatchSim:
 	var m := MatchSim.new()
 	m.replays = false
 	m.ph = MatchSim.Ph.RALLY
-	m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.bounces = 1; m.crossed = true; m.rally = 4
+	m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.bounces = 1; m.crossed = true; m.rally = rally
 	m.ball.p = Vector3(x, y, T.JUMP_Z); m.ball.v = Vector3(0, 0, -9)
 	var q := m.pl[0]
 	q.jump = true; q.over = true; q.last_q = 1.0; q.b = Inp.FLAT; q.ax = aim.x; q.az = aim.y; q.p = Vector3(x, 0, 0.7); q.hx = x; q.hy = y; q.hz = T.JUMP_Z
@@ -449,20 +449,41 @@ func test_sideways_tap() -> void:
 					h.ok(absf(at.z) >= last - 0.1, "a deeper aim leaves further back")
 					last = absf(at.z)
 
-## Whoever is near that door and starts at once can save it. From the back of the court nobody can.
+## Hammered down, not dropped: quick to the floor, hardly higher than the fence, and never twice as far outside.
+func test_a_sideways_tap_is_quick() -> void:
+	for x: float in [-3.0, 0.0, 3.0]:
+		var outs := []
+		for n in 8:
+			var b := tapped(x, 3.1, Vector2(0.9, 0.6), 4 + n).ball
+			var bn := 0
+			var down := 0.0
+			var top := 0.0
+			for i in 600:
+				var e := b.step(T.DT / T.SUB)
+				if bn == 1: top = maxf(top, b.p.y)
+				if e == Ball.FLOOR:
+					bn += 1
+					if bn == 2: break
+					down = i * T.DT / T.SUB
+			outs.append(snappedf(absf(b.p.x) - T.half_w, 0.1))
+			h.ok(down < 0.42 and top < 4.3, "%.2f s to the floor, %.1f m high" % [down, top])
+		print("    from x %.0f it lands this far outside: %s" % [x, outs])
+		h.ok(outs.min() > 0.8 and outs.max() < 7.5 and outs.max() - outs.min() > 0.5, "different every time: %s" % [outs])
+
+## Whoever is right at that door and starts at once can save some. From the back of the court nobody can.
 func test_a_sideways_tap_can_be_run_after() -> void:
 	var got := [0, 0]
 	for j in 2:
 		for x: float in [-3.0, -1.0, 1.0, 3.0]:
-			for az: float in [0.26, 0.5, 0.95]:
-				var m := tapped(x, 3.2, Vector2(1.0, az))
+			for n in 9:
+				var m := tapped(x, 3.2, Vector2(1.0, [0.26, 0.5, 0.95][n % 3]), 4 + n)
 				var r := m.pl[2]
 				for i in [1, 3]: m.pl[i].on = false
-				r.p = Vector3(2.5, 0, [-2.5, -8.5][j])
+				r.p = [Vector3(4.3, 0, -1.6), Vector3(2.5, 0, -8.5)][j]
 				for t in 300:
 					var mv := Vector2.ZERO
 					var b := 0
-					if t > 18:
+					if t > 12:
 						var cs := m.chase_spot(2)
 						var to: Vector3 = cs[1] if cs[0] >= 0 and absf(r.p.x) > T.half_w + 0.35 else Vector3(T.half_w + 0.5, 0, -1.2)
 						var d := to - r.p
@@ -474,8 +495,8 @@ func test_a_sideways_tap_can_be_run_after() -> void:
 					got[j] += int(m.last_slot == 2)
 					m.events.clear()
 					if m.last_slot == 2 or m.ph != MatchSim.Ph.RALLY: break
-	print("    saved from near the door %d of 12, from the back %d of 12" % got)
-	h.ok(got[0] >= 6 and got[0] < 12 and got[1] <= 4, "sometimes: %s" % [got])
+	print("    saved from near the door %d of 36, from the back %d of 36" % got)
+	h.ok(got[0] >= 5 and got[0] < 24 and got[1] <= 2, "sometimes: %s" % [got])
 
 ## A perfect x4 is out: neither the jump nor the smash tapped down can be touched on its way, and a rewound match still knows it.
 func test_nobody_touches_an_x4() -> void:
@@ -551,3 +572,97 @@ func test_the_jump_save_goes_over_them() -> void:
 					m.events.clear()
 					if hit or land != Vector3.ZERO: break
 				h.ok(not hit and Ball.inside(land) and land.z < -3.5, "met at %.1f, them %.1f m off, %s: hit %s, lands %s" % [y, oz, ["held", "hammered"][how], hit, land])
+
+## In the air a good kick smash cannot be stopped in front of the service line, whatever the moment. With the feet behind it any moment will do, and it is never more than a block.
+func test_who_stops_a_kick_smash() -> void:
+	for c: Array in [[0.3, 3.0, true], [0.65, 3.0, false], [0.9, 3.0, false], [0.9, 6.4, false], [0.65, 7.4, true], [1.0, 7.4, true]]:
+		for err: int in [-3, 0, 3, 8]:
+			for load: float in [0.0, 1.0]:
+				var m := MatchSim.new()
+				m.replays = false
+				m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.KICK; m.bite = c[0]
+				m.ball.p = Vector3(0.7, 1.2, c[1] - 0.4); m.ball.v = Vector3(0, -3, 19)
+				var q := m.pl[0]
+				q.p = Vector3(0, 0, c[1]); q.charge = load; q.err = err; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.7; q.side = 1
+				m._hit(0)
+				var speed := m.ball.v.length()
+				var over := false
+				for i in 600:
+					var e := m.ball.step(T.DT / T.SUB)
+					if e != Ball.NONE and e != Ball.CORD:
+						over = e == Ball.FLOOR and m.ball.p.z < 0.0
+						break
+				h.ok(over == c[2], "%d%% met %.1f m from the net, %d off, load %.0f: back %s" % [c[0] * 100, c[1], err, load, over])
+				if c[2] and c[0] > 0.4: h.ok(speed < 16.0, "only a block: %.0f m/s" % speed)
+
+## No ring on it, unless it can be stopped with the right moment.
+func test_no_ring_on_a_kick_smash_from_the_back() -> void:
+	for at: float in [3.0, 5.0, 7.8, 8.4]:
+		for bite: float in [0.5, 0.75, 0.95]:
+			var m := MatchSim.new()
+			m.replays = false
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 4; m.last_kind = T.K.KICK; m.bite = bite
+			m.ball.p = Vector3(0, 2.7, -3)
+			var r := Shots.solve(m.ball.p, Vector3(0.75, 0, 6.6), 11.0, 0.0, 20.0, 0.2)
+			m.ball.v = r[0]; m.ball.s = r[1]; m.ball.kick = 0.45; m.traj += 1
+			for i in [1, 3]: m.pl[i].on = false
+			m.pl[0].p = Vector3(0, 0, at)
+			var ring := false
+			while m.bounces < 2 and m.ph == MatchSim.Ph.RALLY and not m.walled:
+				var c := m.cue(0)
+				ring = ring or c.x >= 0.0 and c.z < T.FREE
+				m.step([0, 0, 0, 0])
+			h.ok(ring == (at < T.SERVICE and bite < T.KICK_STOP), "%.1f m, %d%%: ring %s" % [at, bite * 100, ring])
+
+## Everybody is right handed: off their back glass it drifts to the hitter's right, from both ends, and hardly bends before.
+func test_kick_smash_drifts_right() -> void:
+	for z: float in [1.0, -1.0]:
+		for ax: float in [-0.3, 0.0, 0.3]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
+			var i := 0 if z > 0.0 else 2
+			m.last_team = 1 - i / 2; m.bounces = 1
+			m.ball.p = Vector3(0, 2.7, 3.0 * z)
+			var q := m.pl[i]
+			q.p = Vector3(0, 0, 3.0 * z); q.charge = 0.9; q.last_q = 1.0; q.ax = ax; q.az = 0.65; q.b = Inp.TOP; q.over = true
+			m._hit(i)
+			var b := m.ball
+			var way := Vector2(b.v.x, b.v.z).normalized()
+			var bend := 0.0
+			var slope := way.x / absf(way.y)
+			for t in 600:
+				var e := b.step(T.DT / T.SUB)
+				if e == Ball.GLASS: break
+				if e != Ball.FLOOR and b.kick != 0.0: bend = maxf(bend, absf(Vector2(b.p.x, b.p.z - 3.0 * z).cross(way)))
+			h.ok(b.v.x * z / absf(b.v.z) > slope * z + 0.06, "off the glass to the right: %.2f after %.2f" % [b.v.x * z / absf(b.v.z), slope * z])
+			h.ok(bend < 0.3, "straight before: %.2f m" % bend)
+
+## A flat smash may come back over the net, but only just.
+func test_a_flat_smash_comes_back_low() -> void:
+	var n := 0
+	for c: float in [0.5, 0.8, 1.0]:
+		for z: float in [1.5, 2.5, 3.5, 5.0]:
+			for ax: float in [-0.5, 0.0, 0.5]:
+				for az: float in [0.3, 0.45, 0.6, 0.75]:
+					var m := strike(Vector3(0.3, 2.7, z), Inp.FLAT, c, 0, Vector2(ax, az))
+					if m.last_kind != T.K.SMASH: continue
+					var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+					n += int(y > 0.0)
+					h.ok(y <= T.NET_MID + T.FLAT_OVER + 0.01, "%.2f m high" % y)
+	h.ok(n > 0, "some do")
+
+## Any tap stops a bajada, but it only floats back.
+func test_a_tap_blocks_a_bajada() -> void:
+	for err: int in [-3, 0, 5, 10]:
+		for sp: float in [22.0, 27.0, 32.0]:
+			var m := MatchSim.new()
+			m.replays = false
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.BAJADA; m.bite = 1.0
+			m.ball.p = Vector3(0.7, 1.2, 2.2); m.ball.v = Vector3(0, -1, sp)
+			var q := m.pl[0]
+			q.p = Vector3(0, 0, 2.6); q.err = err; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.7; q.side = 1
+			m._hit(0)
+			var v := m.ball.v.length()
+			for t in 600:
+				if m.ball.step(T.DT / T.SUB) == Ball.FLOOR: break
+			h.ok(m.last_kind == T.K.BLOCK and m.ball.p.z < -1.0 and v < 15.5, "%s, %.0f m/s, lands %.1f" % [T.K_NAME[m.last_kind], v, m.ball.p.z])
