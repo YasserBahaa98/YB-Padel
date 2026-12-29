@@ -18,8 +18,8 @@ const HOW := {
 	],
 	"Attack": [
 		["High balls", "Stand on the footprints until they are green. Flat is hardest, slice keeps you at the net."],
-		["Kick smash", "{top}. Straight it comes back over everyone, at an angle it leaves over the side (x3). Wide and short is a rulo into the fence."],
-		["x4", "Right at the net, tap a high ball down under you with flat or kick smash: out over the back."],
+		["Kick smash", "{top}. Straight it comes back over everyone, at an angle it leaves over the side (x3), the deeper the harder. Wide and short is a rulo into the fence."],
+		["x4", "Within 1.5 m of the net, tap a high ball down under you with flat or kick smash: out over the back."],
 		["Jump", "Their kick smash flies home? Wait within 1.5 m of the net, let go as the ring closes. A low ball goes out over their back wall, a high one over the side. From further back it is only a save."],
 	],
 	"Defend": [

@@ -40,8 +40,8 @@ const LESSONS := [
 		"feed": SMASHED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 1},
 	{"t": "FLAT SMASH", "s": "Stand on the footprints until they turn green. Hold {flat} and let go when {go}. The longer you hold, the harder it goes.", "feed": HIGH, "kind": [T.K.SMASH], "key": "flat", "good": true, "charge": 0.4, "n": 1},
 	{"t": "KICK SMASH", "s": "Hold {top} on a high ball and aim at the circle on their side: there it jumps highest. Straight it comes home higher than at an angle.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "n": 1},
-	{"t": "THE X3 CHALLENGE", "s": "The same smash with an angle: from 86% it leaves over the side. It drifts to your right, so that side is a little easier. Too wide and the side glass keeps it in.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "out": true, "side": true, "aim": Vector2(0.6, 0.5), "n": 1},
-	{"t": "THE X4 CHALLENGE", "s": "Get close to the net. Hold {top} or {flat}, aim into the green circle right under you, and let go.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
+	{"t": "THE X3 CHALLENGE", "s": "The same smash with an angle: over the side. In front of their service line 86% is enough. The deeper it lands and the further back you stand, the better it has to be. Too wide and the side glass keeps it in.", "feed": HIGH, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "out": true, "side": true, "aim": Vector2(0.6, 0.5), "n": 1},
+	{"t": "THE X4 CHALLENGE", "s": "Get your feet within 1.5 m of the net. Hold {top} or {flat}, aim into the green circle right under you, and let go.", "feed": GIFT, "kind": [T.K.KICK], "key": "top", "good": true, "charge": 0.8, "zone": [Vector3(0, 0, -1.6)], "out": true, "aim": Vector2(0, 0.16), "n": 1},
 	{"t": "RULO", "s": "Hold {top} and aim wide and short, at their side fence.", "feed": HIGH, "kind": [T.K.RULO], "key": "top", "charge": 0.5, "aim": Vector2(0.95, 0.3), "n": 2},
 	{"t": "READ THE FENCE", "s": "The coach hits your side fence. Wait for the ball to come off it, then return it.",
 		"feed": {"at": Vector3(1.0, 0, 7.0), "from": Vector3(-0.4, 2.7, -2.6), "to": Vector3(4.2, 0, 3.7), "pace": 19.0, "clr": 0.12, "top": 5.0, "k": T.K.RULO}, "mirror": true, "bot": true, "kind": [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.BAJADA, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
@@ -67,15 +67,15 @@ const LESSONS := [
 		"feed": DEEP, "kind": [T.K.LOB, T.K.CHIQUITA], "key": "lob", "n": 2},
 	{"t": "LOB YOUR WAY OUT", "tac": true, "s": "After a hard smash or vibora your best drive comes out slower, a lob does not. Let it come off the glass, prepare {lob}, send it over them and be inside your service line before it lands.",
 		"feed": {"at": Vector3(0, 0, 8.6), "from": Vector3(-0.4, 2.6, -3.5), "to": Vector3(0.4, 0, 8.0), "pace": 21.0, "clr": 0.18, "top": -3.0, "side": 13.0, "k": T.K.VIBORA}, "kind": [T.K.LOB], "key": "lob", "good": true, "charge": 0.5, "net": true, "n": 2},
-	{"t": "WHICH SMASH", "tac": true, "s": "Full arc and green feet: {top}. From 65% it comes back over the net. From 86% you choose: at an angle it leaves over the side, straight and from 93% it flies home over everybody. Less ready: {slice} from 60% of the arc (vibora) still attacks, below that (bandeja) it keeps the net. {flat} is for pace.",
+	{"t": "WHICH SMASH", "tac": true, "s": "Full arc and green feet: {top}. From 65% it comes back over the net. From 86% it can leave over the side, if it does not land too deep. Straight and from 93% it flies home over everybody. Less ready: {slice} from 60% of the arc (vibora) still attacks, below that (bandeja) it keeps the net. {flat} is for pace.",
 		"feed": HIGH, "kind": [T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA], "key": "flat", "n": 2},
 	{"t": "BLOCK OR SWING", "tac": true, "s": "A good smash can only be blocked. The better it is and the closer you are to the net, the shorter the moment: down to one frame. Behind your service line there is more room, a vibora is kinder, and off the glass you can swing freely.",
 		"feed": SMASHED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 1},
 	{"t": "PUNISH A POOR SMASH", "tac": true, "s": "Under 35% a smash is slow and sits up: be ready with {flat} and volley it back. It only goes back hard if the arc had time to fill. A fast one you can only block.", "feed": POOR, "kind": [T.K.VOLLEY], "key": "flat", "good": true, "charge": 0.25, "n": 2},
 	{"t": "PUSH IT BACK", "tac": true, "s": "At your feet near the net, anything hard goes up into their hands. {slice} takes the pace out and pushes it back low, so the net stays yours. It works on drop shots too.",
 		"feed": {"at": Vector3(0, 0, 2.7), "from": Vector3(0.2, 0.9, -8), "to": Vector3(0.75, 0, 3.6), "pace": 11.0, "clr": 0.12, "top": 5.0, "k": T.K.CHIQUITA, "dip": true}, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 2},
-	{"t": "POP IT UP", "tac": true, "s": "A great kick smash still going up can only be popped up: slow, any height, any depth, often theirs to smash again. In the air it takes the exact moment, so let it bounce, and let {flat} go when the ball lights up.",
-		"feed": KICKED, "kind": [T.K.LOB], "key": "flat", "n": 2},
+	{"t": "POP IT UP", "tac": true, "s": "A great kick smash still going up can only be popped up: slow, any height, any depth. With less than 40% of the arc it goes into the net, so hold {flat} as soon as they hit it, let it bounce, and let go when the ball lights up.",
+		"feed": KICKED, "kind": [T.K.LOB], "key": "flat", "charge": T.POP_PREP, "n": 2},
 	{"t": "ONE PRESS ONLY", "note": true, "s": "Miss, and you cannot swing for {miss}. Every extra quick press takes {mash} off your next shot, and makes a miss {longer} longer. Return three balls with a single press each.",
 		"feed": NETTED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 3},
 	{"t": "RUN FIRST, THEN HOLD", "note": true, "s": "While you hold a shot you run at only {slow} of your speed, and a dash takes {dashed} off the arc. So get there first, then prepare.",
@@ -529,12 +529,14 @@ func _on(e: Dictionary) -> void:
 ## Why a smash that landed well did not leave over the wall it should have.
 func _why_in(l: Dictionary) -> String:
 	if l.has("side") and T.K.KICK in l.kind:
-		if hit.grade < T.tune.kick_finish:
-			return "Only %d%%. It takes %d%%: the arc full, both feet on the marker, and not too short." % [roundi(hit.grade * 100.0), roundi(T.tune.kick_finish * 100.0)]
+		if hit.need > 1.0:
+			return "Too deep from back here. Aim shorter, in front of their service line."
+		if hit.grade < hit.need:
+			return "Only %d%%. Aimed there it takes %d%%: the arc full, both feet on the marker, and not deeper than their service line." % [floori(hit.grade * 100.0), ceili(hit.need * 100.0)]
 		return "Strong enough, but into the side glass. Aim a little straighter." if hit.corner else "Strong enough, but too straight. Aim a little wider."
 	if T.K.JUMP in l.kind:
 		return "Only a touch: " + ("get to the marker, within 1.5 m of the net." if hit.foot < 1.0 else "you let go %d ms %s." % [roundi(absi(hit.err) * 16.67), "early" if hit.err > 0 else "late"] if hit.err != 0 else "almost.")
-	if absf(hit.p.z) > T.X4_FROM or hit.far_net > 0.08:
+	if hit.stand > T.X4_FROM or hit.far_net > 0.08:
 		return "Too far from the net. Get right up to it, then tap it down."
 	if hit.aimed > T.X4_DEEP:
 		return "Too deep. Right under you, into the green circle just behind the net."

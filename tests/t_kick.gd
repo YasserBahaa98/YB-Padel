@@ -281,7 +281,7 @@ func test_side_glass_keeps_it_in() -> void:
 
 ## The x4: from right at the net, tapped down right under you, and a great one. Nothing else leaves over the back.
 func test_x4_is_tapped_down_at_the_net() -> void:
-	for z in [1.2, 1.6, 2.0, 2.35, 2.6, 4.0, 6.0]:
+	for z in [0.7, 1.0, 1.3, 1.45, 1.6, 2.4, 4.0, 6.0]:
 		for d in [0.5, 1.4, 1.8, 2.2, 2.5, 3.2, 4.4, 5.7, 7.0]:
 			for g in [0.6, 0.8, 0.9, 1.0]:
 				var b := strike(Vector3(0.3, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, d / 10.0), g).ball
@@ -293,7 +293,7 @@ func test_x4_is_tapped_down_at_the_net() -> void:
 	h.ok(strike(Vector3(0.3, 2.7, 1.0), Inp.TOP, 1.0, 0, Vector2(0.05, 0.16)).events[-1].grade > 0.99, "full marks right under you")
 
 func test_x4_with_the_flat_button_too() -> void:
-	for z in [0.8, 1.6, 2.6, 4.0]:
+	for z in [0.8, 1.4, 1.6, 4.0]:
 		for d in [1.6, 2.4, 3.2, 6.0]:
 			var out := []
 			for btn in [Inp.FLAT, Inp.TOP]:
@@ -305,12 +305,12 @@ func test_x4_with_the_flat_button_too() -> void:
 ## An x4 is at its best right at the net and gets worse with every step away from it.
 func test_x4_wants_the_net() -> void:
 	var g := []
-	for z in [0.5, 1.0, 1.5, 1.9, 2.3]:
+	for z in [0.5, 1.0, 1.4, 1.6, 2.3]:
 		var m := strike(Vector3(0.2, 2.7, z), Inp.TOP, 1.0, 0, Vector2(0.0, 0.16))
 		g.append(m.events.back().grade)
-		h.ok((Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) > 0.0 and Shots.over_back) == (z < 2.0), "%.1f m from the net: %.2f" % [z, g[-1]])
+		h.ok((Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) > 0.0 and Shots.over_back) == (z <= T.X4_FROM), "%.1f m from the net: %.2f" % [z, g[-1]])
 	print("    ", g)
-	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2] and g[4] < g[3], "%s" % [g])
+	h.ok(g[0] == 1.0 and g[1] == 1.0 and g[2] < 1.0 and g[3] < g[2], "%s" % [g])
 
 ## Their kick smash of quality g flies home; slot 0 stands under it at the net and lets go `err` ticks off.
 ## `after`: it holds on this many ticks longer still.
@@ -625,8 +625,8 @@ func test_a_kick_smash_flies_as_it_must() -> void:
 				row.append(y)
 			print("    from %.1f m, %d%%, left to right: %s" % [z, g * 100, " ".join(row.map(func(y: float) -> String: return "rulo" if y < 0.0 else ("x3" if y >= Shots.OUT else ("-" if y == 0.0 else "%.1f" % y))))])
 			h.ok(row[8] > 0.8 and row[8] < 7.0, "straight it comes home")
-			h.ok(row[4] < row[8] - 0.15, "to the left it comes home lower: %.1f, straight %.1f" % [row[4], row[8]])
-			h.ok(row.has(Shots.OUT) == (g >= 0.86), "over the side from 86%")
+			h.ok(row[4] < row[8] - 0.1, "to the left it comes home lower: %.1f, straight %.1f" % [row[4], row[8]])
+			h.ok(row.has(Shots.OUT) == (g >= MatchSim.side_need(MatchSim.kick_best(z), z)), "over the side from %.3f" % MatchSim.side_need(MatchSim.kick_best(z), z))
 	for i in 600:
 		var g := 0.66 + 0.26 * fmod(i * 0.618, 1.0)
 		var m := strike(Vector3(-3.0 + 0.01 * i, 2.7, 0.8 + fmod(i * 0.37, 6.0)), Inp.TOP, 1.0, 0, Vector2(sin(i * 1.7) * 0.78, 0.3 + 0.6 * fmod(i * 0.77, 1.0)), g)
@@ -688,7 +688,7 @@ func test_kick_smash_drifts_right() -> void:
 				var e := b.step(T.DT / T.SUB)
 				if e == Ball.GLASS: break
 				if e != Ball.FLOOR and b.kick != 0.0: bend = maxf(bend, absf(Vector2(b.p.x, b.p.z - 3.0 * z).cross(way)))
-			h.ok(b.v.x * z / absf(b.v.z) > slope * z + 0.06, "off the glass to the right: %.2f after %.2f" % [b.v.x * z / absf(b.v.z), slope * z])
+			h.ok(b.v.x * z / absf(b.v.z) > slope * z + 0.02, "off the glass to the right: %.2f after %.2f" % [b.v.x * z / absf(b.v.z), slope * z])
 			h.ok(bend < 0.3, "straight before: %.2f m" % bend)
 
 ## A flat smash may come back over the net, but only just.
@@ -731,7 +731,7 @@ func test_a_pop_up_is_a_lottery() -> void:
 		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5 + n % 7; m.last_kind = T.K.KICK; m.bite = 0.8; m.bounces = 1
 		m.ball.p = Vector3(0.3, 1.0 + 0.1 * (n % 8), 5.0 + n % 5); m.ball.v = Vector3(0, 3, 6)
 		var q := m.pl[0]
-		q.p = Vector3(-0.4, 0, m.ball.p.z + 0.4); q.charge = 0.2 * (n % 6); q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.75; q.side = 1
+		q.p = Vector3(-0.4, 0, m.ball.p.z + 0.4); q.charge = 0.4 + 0.12 * (n % 6); q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.75; q.side = 1
 		m._hit(0)
 		var top := 0.0
 		while m.ball.step(T.DT / T.SUB) != Ball.FLOOR: top = maxf(top, m.ball.p.y)
@@ -740,6 +740,55 @@ func test_a_pop_up_is_a_lottery() -> void:
 	print("    %.1f to %.1f m high, lands %.1f to %.1f m deep" % [tops[0], tops[-1], deep[0], deep[-1]])
 	h.ok(tops[0] > 3.2 and tops[0] < 4.2 and tops[-1] > 5.8 and tops[-1] < 6.8, "any height")
 	h.ok(deep[0] > 3.0 and deep[0] < 4.5 and deep[-1] > 7.0 and deep[-1] < 8.5, "any depth")
+
+## Pushed at without preparation it ends in the net, whoever does it and wherever they stand.
+func test_a_pop_up_wants_preparation() -> void:
+	for n in 40:
+		var m := MatchSim.new()
+		m.replays = false; m.tick = 500 + n * 37
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.KICK; m.bite = 0.8; m.bounces = 1
+		m.ball.p = Vector3(-2.0 + 0.1 * n, 0.8 + 0.15 * (n % 9), 2.0 + n % 7); m.ball.v = Vector3(0, 3, 6)
+		var q := m.pl[0]
+		q.p = m.ball.p * Vector3(1, 0, 1) + Vector3(-0.7, 0, 0.4); q.charge = [0.0, 0.2, 0.39, 0.41, 1.0][n % 5]; q.last_q = 1.0; q.b = [Inp.FLAT, Inp.LOB, Inp.SLICE][n % 3]; q.az = 0.75; q.side = 1
+		m._hit(0)
+		var e := Ball.NONE
+		while e not in [Ball.NET, Ball.CORD, Ball.FLOOR]: e = m.ball.step(T.DT / T.SUB)
+		h.ok((e == Ball.FLOOR and m.ball.p.z < 0.0) == (q.charge >= T.POP_PREP), "%d%% from %.0f m: %d at %.1f" % [q.charge * 100, m.pl[0].p.z, e, m.ball.p.z])
+
+## Idea B: the deeper it lands and the further back it is struck, the better it has to be to leave over the side; the same smash a little worse stays in.
+func test_over_the_side_wants_more_when_deep() -> void:
+	h.ok(is_equal_approx(MatchSim.side_need(5.0, 6.0), 0.86) and is_equal_approx(MatchSim.side_need(6.95, 2.6), 0.93) and MatchSim.side_need(8.0, 2.6) > 0.96 and MatchSim.side_need(6.95, 5.0) > 0.97, "the rule")
+	var seen := 0
+	for z: float in [2.6, 4.0]:
+		for d: float in [5.0, 6.0, 6.5, 7.0, 7.5]:
+			for ax: float in [-0.5, -0.4, 0.3, 0.4, 0.5]:
+				var need := MatchSim.side_need(d, z)
+				for g: float in [need - 0.01, need + 0.005]:
+					if g > 1.0: continue
+					var m := strike(Vector3(1.0, 2.7, z), Inp.TOP, 1.0, 0, Vector2(ax, d / 10.0), g)
+					if m.last_kind != T.K.KICK: continue
+					var out: bool = Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) == Shots.OUT
+					h.ok(not out or g > need, "%.0f%% from %.1f to %.1f deep" % [g * 100, z, d])
+					seen += int(out)
+	h.ok(seen > 15, "and good enough it does leave: %d" % seen)
+
+## Idea A, only in the lab for now: the same smash jumps the same wherever it goes, less after a longer flight; what a quality can never do holds here too.
+func test_the_other_idea_flies_free() -> void:
+	T.tune.kick_idea = 0.0
+	h.ok(MatchSim.jump_of(0.9, 10.0) > MatchSim.jump_of(0.9, 12.0) and MatchSim.jump_of(1.0, 11.0) > MatchSim.jump_of(0.93, 11.0) and MatchSim.jump_of(0.93, 11.0) > MatchSim.jump_of(0.86, 11.0), "better jumps higher, further lower")
+	var side := {}
+	for i in 900:
+		var g := 0.5 + 0.5 * fmod(i * 0.618, 1.0)
+		var m := strike(Vector3(-3.0 + 6.0 * fmod(i * 0.31, 1.0), 2.7, 1.8 + fmod(i * 0.37, 5.0)), Inp.TOP, 1.0, 0, Vector2(sin(i * 1.7) * 0.6, 0.45 + 0.45 * fmod(i * 0.77, 1.0)), g)
+		if m.last_kind != T.K.KICK: continue
+		var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+		var what := "%d %s" % [int(g * 10) * 10, "side" if y >= Shots.OUT and not Shots.over_back else ("back" if y >= Shots.OUT else ("home" if y > 0.0 else "stays"))]
+		side[what] = side.get(what, 0) + 1
+		h.ok(y < Shots.OUT or g >= 0.86 and not Shots.over_back, "%d%% never leaves" % (g * 100))
+		h.ok(y >= Shots.OUT or y < T.JUMP_TOP or g >= T.tune.kick_high, "%d%% comes home %.1f m high" % [g * 100, y])
+	print("    ", side)
+	h.ok(side.get("90 side", 0) > 5, "over the side is there: %s" % side)
+	T.tune = T.defaults()
 
 ## A flat smash climbs higher than it did by its bounce alone.
 func test_a_flat_smash_bounces_up() -> void:

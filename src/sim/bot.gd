@@ -4,6 +4,7 @@ class_name Bot
 const LEVELS: Array[String] = ["Normal", "Hard", "Insane"]
 const SKILL := [0.72, 0.87, 0.98]
 const RISKY := 5                   # ticks of room to block a ball: with no more than this they would rather not
+const POP_T := 28                  # ticks to hold for a pop-up: enough for T.POP_PREP and a little more
 const KICK_IN := 7.6               # m from the net up to which an easy lob gets a kick smash
 
 static func _h(a: int, b: int) -> float:       # deterministic 0..1 hash
@@ -115,7 +116,9 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 				continue
 			if risky:
 				cost += 20.0
-			if bn == 1 and m.great_kick() and b.y > m.path_at(k - 1).y:      # still going up: only good for a pop-up
+			if _rises(m, k):      # still going up: only good for a pop-up, and only prepared
+				if q.charge < T.POP_PREP and k < POP_T:
+					continue
 				cost += 10.0
 			if cost < ease:
 				ease = cost
@@ -173,12 +176,18 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	if kind == Inp.LOB:                     # and nobody lobs perfectly every time
 		off += roundi((_h(m.traj + 3, i + 77) - 0.5) * 7.0)
 	if q.st == Pl.CHARGE:
-		btn = kind if best > T.LEAD + off else 0
-	elif slack and best <= pick + 14 and best >= pick - 14 and best <= T.LEAD + (int(q.need * lerpf(0.72, 1.0, able)) - 4 + int(r2 * 6.0) if (smart or pb.y > T.OVER_MIN and ready > 0.6) and (stand - q.p).length() < 0.5 else (18 if pb.y > T.OVER_MIN else 9) + int(r2 * 28.0)):
+		btn = kind if best > T.LEAD + off or _rises(m, best) and q.charge < T.POP_PREP else 0      # not enough for a pop-up yet: hold on, or let it go by
+	elif _rises(m, best) and best < POP_T:
+		btn = 0
+	elif slack and best <= pick + 14 and best >= pick - 14 and best <= T.LEAD + maxi(POP_T if _rises(m, pick) else 0, int(q.need * lerpf(0.72, 1.0, able)) - 4 + int(r2 * 6.0) if (smart or pb.y > T.OVER_MIN and ready > 0.6) and (stand - q.p).length() < 0.5 else (18 if pb.y > T.OVER_MIN else 9) + int(r2 * 28.0)):
 		btn = kind
 	if q.dash_cd == 0 and q.st == Pl.IDLE and (go - q.p).length() > 2.5:
 		btn |= Inp.DASH
 	return Inp.pack(_to(q.p, go), aim, btn)
+
+## Will their great kick smash still be going up k ticks from now, after its bounce? Then it can only be popped up.
+static func _rises(m: MatchSim, k: int) -> bool:
+	return m.great_kick() and k > 0 and m.path_bounces(k) == 1 and m.path_at(k).y > m.path_at(k - 1).y
 
 ## Whose ball is it? Both of a pair get the same answer, so that one of them goes and the other one stays away.
 static func _mine(m: MatchSim, i: int) -> bool:
@@ -263,7 +272,7 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, high: bool, r: 
 		if ready > 0.6 and near < KICK_IN and r < kick_share(near, able):              # an easy lob is there to be finished
 			if r < 0.12:
 				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
-			if near < T.X4_FROM and MatchSim.x4_loss(near) < 0.1 and r < 0.4:
+			if near + 0.4 < T.X4_FROM and r < 0.4:      # the feet are a little behind the ball
 				return [Inp.TOP, Vector2(gap * 0.2, T.X4_AIM / T.HALF_L)]
 			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)]
 		if ready > 0.6 and near < T.KICK_FROM - 0.6:

@@ -3,6 +3,7 @@ class_name Lab extends Tutor
 ## the ball did in figures. The kick smash is all machine: click where it is struck and where it lands, then hit it as often as you like. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
 
 static var file := "user://lab.cfg"
+const ONLY_B := ["kick_aim", "kick_h0", "kick_h1", "kick_jump"]      # idea A has no use for these sliders
 const TABS := [["Kick smash", "KICK SMASH", "kick_"], ["Lob", "THE LOB", "lob_"]]
 
 var _tab := 0
@@ -94,8 +95,19 @@ func _build() -> void:
 		top.add_child(_button(TABS[i][0], _open.bind(i), UI.MINT if i == _tab else UI.LEMON))
 		(top.get_child(i) as Button).modulate.a = 1.0 if i == _tab else 0.6
 	_box.add_child(top)
+	if _tab == 0:
+		var two := UI.hbox(10)
+		for i in 2:
+			var b := _button(["Side: idea A", "Side: idea B"][i], func() -> void:
+				T.tune.kick_idea = float(i)
+				_save()
+				_build(), UI.MINT if roundi(T.tune.kick_idea) == i else UI.LEMON)
+			b.modulate.a = 1.0 if roundi(T.tune.kick_idea) == i else 0.6
+			two.add_child(b)
+		_box.add_child(two)
+		_box.add_child(UI.label("Quality and the length of the flight decide." if T.tune.kick_idea < 0.5 else "Matches use this one. Deeper and further back needs more.", 19, UI.CREAM, 500, 90))
 	for k: String in T.TUNE:
-		if k.begins_with(TABS[_tab][2]):
+		if k.begins_with(TABS[_tab][2]) and k != "kick_idea" and not (T.tune.kick_idea < 0.5 and k in ONLY_B):
 			var e: Array = T.TUNE[k]
 			_row(e[0], e[2], e[3], T.tune[k], func(x: float) -> String: return "%.2f" % x if e[3] < 10.0 else "%.1f" % x, func(x: float) -> void:
 				T.tune[k] = x
@@ -181,7 +193,7 @@ func _point(at_: Vector2, first: bool) -> void:
 		_from = Vector3(clampf(g.x, 0.5 - T.half_w, T.half_w - 0.5), T.Y_OVER, clampf(g.z, 1.0, 8.5))
 	else:
 		_to = Vector3(clampf(g.x, -T.half_w * 0.93, T.half_w * 0.93), 0, g.z)
-	_to.z = -clampf(-_to.z, MatchSim.kick_min(_from.z), T.SHOT[T.K.KICK][6])      # the shortest one that clears the net
+	_to.z = -clampf(-_to.z, MatchSim.kick_min(_from.z, _feet().z), T.SHOT[T.K.KICK][6])      # the shortest one that clears the net
 
 func _process(dt: float) -> void:
 	if _tab == 0 and phase in ["home", "place", "feed"]:      # nobody feeds here: it waits for the button
@@ -221,6 +233,8 @@ func _on(e: Dictionary) -> void:
 	if e.type == "hit" and e.slot == 0 and e.kind in [T.K.KICK, T.K.LOB]:
 		_say.add_theme_color_override("font_color", UI.LEMON)
 		_say.text = report(m.ball, e.kind, e.grade)
+		if e.kind == T.K.KICK and T.tune.kick_idea > 0.5 and e.aimed > T.X4_DEEP:
+			_say.text += " Over the side needs " + ("%d%% at this depth." % ceili(e.need * 100.0) if e.need <= 1.0 else "a shorter one from here.")
 
 ## What this ball is about to do, in figures.
 static func report(ball: Ball, kind: int, grade: float) -> String:

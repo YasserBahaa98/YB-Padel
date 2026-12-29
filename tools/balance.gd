@@ -87,7 +87,7 @@ func contact(k: int, mode: int, narrow: bool) -> Array:
 			if k == T.K.BANDEJA: charge = [0.0, 0.25, 0.45][rng.randi() % 3]
 			if k == T.K.VIBORA: charge = [0.55, 0.8, 1.0][rng.randi() % 3]
 			if k == T.K.KICK and rng.randf() < 0.6:      # half of them aimed where they are best
-				q.az = MatchSim.kick_best(p.z, 1.5 if rng.randf() < 0.4 else 9.0) / T.HALF_L
+				q.az = MatchSim.kick_best(p.z, rng.randf() < 0.4 and p.z <= T.X4_FROM) / T.HALF_L
 				if q.az < 0.3: q.ax *= 0.25
 			if k == T.K.RULO:
 				q.ax = sgn * rng.randf_range(0.8, 1.0)

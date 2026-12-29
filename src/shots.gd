@@ -1816,7 +1816,7 @@ func lab() -> void:
 	var l: Lab = app.find_children("*", "Lab", true, false)[0]
 	T.tune.kick_h0 = 2.0
 	# real clicks on the court choose the two spots
-	for g: Vector3 in [Vector3(-1.5, 0, 2.0), Vector3(-2.0, 0, -6.0)]:
+	for g: Vector3 in [Vector3(-1.5, 0, 1.1), Vector3(-2.0, 0, -6.0)]:
 		await _frames(60)
 		for down: bool in [true, false]:
 			var e := InputEventMouseButton.new()
@@ -1827,7 +1827,7 @@ func lab() -> void:
 			Input.parse_input_event(e)
 			await _frames(3)
 	print("    from ", l._from, " to ", l._to)
-	_want(l._from.distance_to(Vector3(-1.5, T.Y_OVER, 2.0)) < 0.3 and l._to.distance_to(Vector3(-2.0, 0, -6.0)) < 0.4, "a click on either half sets the spot")
+	_want(l._from.distance_to(Vector3(-1.5, T.Y_OVER, 1.1)) < 0.3 and l._to.distance_to(Vector3(-2.0, 0, -6.0)) < 0.4, "a click on either half sets the spot")
 	await _frames(20)
 	await snap("lab_idle")
 	for c: Array in [[0.5, Vector3(-2, 0, -6)], [0.66, Vector3(0.5, 0, -7)], [0.8, Vector3(3, 0, -5)], [1.0, Vector3(-1.4, 0, -1.8)], [1.0, Vector3(4.5, 0, -7)]]:
@@ -1846,6 +1846,22 @@ func lab() -> void:
 		await _till(func() -> bool: return l.phase == "idle", 700)
 		_want(l.phase == "idle", "ready for the next one")
 	T.tune.kick_h0 = T.TUNE.kick_h0[1]
+	# the same smash by both ideas, switched with the two buttons
+	l._from = Vector3(0, T.Y_OVER, 4.0)
+	l._to = Vector3(-3.0, 0, -7.0)
+	l._quality = 0.9
+	for i in 2:
+		for b: Button in l._box.find_children("*", "Button", true, false):
+			if b.text == ["Side: idea A", "Side: idea B"][i]:
+				b.pressed.emit()
+				break
+		_want(roundi(T.tune.kick_idea) == i, "the button chooses the idea")
+		l.fire()
+		await _till(func() -> bool: return l._landed, 200)
+		await _frames(15)
+		print("    idea %s: %s" % ["AB"[i], l._say.text])
+		await snap("lab_idea_%d" % i)
+		await _till(func() -> bool: return l.phase == "idle", 700)
 	l._open(1)
 	for q: float in [0.0, 0.5, 1.0]:
 		l._quality = q

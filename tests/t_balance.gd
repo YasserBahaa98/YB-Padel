@@ -88,7 +88,7 @@ func test_only_a_decent_kick_smash_escapes_from_the_back() -> void:
 						for az: float in [0.3, 0.6, 0.9]:
 							var r := hit(Vector3(0.3, 2.6, z), btn, c, err, Vector2(ax, az), 10.0, 1.0, 0, false)      # without the luck of the fence
 							if r.escaped:
-								var ok: bool = btn == Inp.TOP and MatchSim.quality(c, 1.0, MatchSim.edge(err + T.LEAD)) - MatchSim.aim_loss(az * T.HALF_L - MatchSim.kick_best(z)) >= T.tune.kick_cross or btn == Inp.FLAT and c == 1.0 and z < T.KICK_FROM
+								var ok: bool = btn == Inp.TOP and MatchSim.quality(c, 1.0, MatchSim.edge(err + T.LEAD)) - MatchSim.aim_loss(minf(0.0, az * T.HALF_L - MatchSim.kick_best(z))) >= T.tune.kick_cross or btn == Inp.FLAT and c == 1.0 and z < T.KICK_FROM
 								n[ok] = n.get(ok, 0) + 1
 	h.ok(n.get(true, 0) > 10, "a decent kick smash can: %s" % n)
 	h.ok(n.get(false, 0) == 0, "nothing else can: %s" % n)

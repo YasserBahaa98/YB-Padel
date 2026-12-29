@@ -116,7 +116,7 @@ const SHOT := {
 	K.CHIQUITA: [ 9.0, 11.5,   5.0,  0.0, 0.12, 2.2, 4.8, 0.0, 0.35],
 	K.DROP:     [ 6.5,  7.5, -10.0,  0.0, 0.18, 1.2, 2.8, 0.0, 0.35],
 	K.SMASH:    [21.0, 38.0,   0.0,  0.0, 0.12, 2.6, 9.4, 0.10, 1.0],
-	K.KICK:     [17.0, 28.0,  11.0,  5.0, 0.30, 2.6, 9.3, 0.56, 1.0],
+	K.KICK:     [17.0, 28.0,  11.0,  3.5, 0.30, 2.6, 9.3, 0.56, 1.0],
 	K.BANDEJA:  [11.8, 19.6,  -5.0,  2.0, 0.35, 4.5, 9.0, 0.0, 0.35],
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
@@ -137,6 +137,7 @@ const TUNE := {
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
+	"kick_idea": ["Over the side: 0 is idea A, 1 idea B", 1.0, 0.0, 1.0],      # two buttons in the lab, until one of them is chosen
 	"lob_t0": ["Flight of a bad one, s", 2.55, 1.0, 3.0],
 	"lob_t1": ["Flight of a clean one, s", 1.5, 0.9, 2.5],
 	"lob_top": ["Dive (topspin)", 40.0, 0.0, 60.0],
@@ -190,7 +191,13 @@ const KICK_FROM := 5.2             # m from the net: from further back no flat s
 const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
 const KICK_DRIFT := 0.25           # share by which the spin that makes it drift off the glass is more or less every time
 const KICK_AIM_OK := 1.25          # m off the best depth that cost nothing
-const X4_FROM := 2.4               # only a kick smash struck this close to the net can leave over their back wall ...
+## Over the side, idea A: only the flight decides. [quality, jump off the floor], a straight line in between ...
+const KICK_JUMPS := [[0.0, -0.42], [0.65, -0.3], [0.86, 0.0], [0.93, 0.15], [1.0, 0.3]]
+const KICK_TIRED := [10.6, 0.04]   # ... and this much less for every m it flies beyond the first (more, if it is shorter)
+## Over the side, idea B: the deeper it lands the better it has to be. Up to the first depth kick_finish is enough, at the second (their service line) it takes the third more,
+## then so much more for every m deeper, and beyond the service line for every m it is struck further from the net than the last
+const KICK_DEEP := [5.9, 6.95, 0.07, 0.03, 0.02, 2.6]
+const X4_FROM := 1.5               # only a kick smash struck with the feet this close to the net (m) can leave over their back wall ...
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...
 const X4_DEEP := 2.6               # ... and no deeper than this
@@ -233,6 +240,7 @@ const FREE := 99
 ## How precise the moment has to be to stop a real smash or vibora before it is off the glass: [how good a hit it was when it starts to get harder,
 ## when it is as hard as it gets, ticks off allowed at the net, right behind the service line, and far back]. Any other ball never asks for it.
 const DANGER := {K.SMASH: [0.35, 0.8, 0, 1, 5], K.KICK: [0.35, 0.8, 0, 1, 5], K.VIBORA: [0.6, 0.85, 4, 10, 10]}
+const POP_PREP := 0.4              # of the arc: with less a great kick smash still going up is pushed into the net
 const POP_UP := [3.5, 6.5]         # m: a great kick smash met while still going up pops up to anywhere between these ...
 const POP_DEEP := [3.5, 8.0]       # ... and lands anywhere between these, m behind the net
 const VIBORA_TIGHT := [0.85, 0.95, 0.5]     # at the net a vibora better than the first asks for more, from the second on only this share of those ticks

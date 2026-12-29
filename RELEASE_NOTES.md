@@ -2,6 +2,22 @@
 
 What changed for players in each version, newest first. Everyone in a match needs the same version.
 
+## 2.2
+
+**Kick smash**
+- Over the side it now takes more quality when it lands deep. It went out too easily behind the service line.
+  - Before: 86% almost anywhere
+  - Now: 86% up to 6 m deep, 93% at the service line, then 3% more per metre deeper and 2% more per metre you stand back
+- Aiming too deep no longer costs quality. The rule above replaces it. Straight and too deep it still comes home lower.
+- It drifts 30% less to the right.
+- Distance to the net for the x4, measured from your feet. You should have to get there.
+  - Before: up to 2.4 m
+  - Now: up to 1.5 m
+- Popping up a great kick smash needs preparation. It was too easy.
+  - Before: none
+  - Now: 40% of the arc, with less it goes into the net
+- Shot lab: two buttons switch between idea A and idea B for the side. Matches use idea B.
+
 ## 2.1
 
 **New players**

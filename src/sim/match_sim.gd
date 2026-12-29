@@ -886,7 +886,7 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 			return T.K.BAJADA
 		if q.b & Inp.TOP:
 			return T.K.RULO if machine < 0.0 and rulo_depth(ball.p, zs(tm), Vector2(q.ax, q.az)) > 0.0 else T.K.KICK
-		return T.K.KICK if machine < 0.0 and flat_x4(absf(ball.p.z), q.az * T.HALF_L) else T.K.SMASH
+		return T.K.KICK if machine < 0.0 and is_x4(absf(q.p.z), q.az * T.HALF_L) else T.K.SMASH
 	if q.b & Inp.LOB:
 		return T.K.LOB
 	if touch:
@@ -980,23 +980,36 @@ static func prep_time(kind: int, b: Vector3, v: Vector3, p: Vector3) -> int:
 	return roundi(lerpf(clampf(flight * T.QUICK, T.QUICK_T, T.CHARGE_T), T.CHARGE_T, smoothstep(T.SERVICE - 2.0, T.SERVICE + 2.0, absf(p.z))))
 
 ## How deep a kick smash struck this far from the net should land to jump highest: the further back, the closer to their glass.
-## Right at the net there is a second way: aimed (`dep`) straight down under you, for the x4.
-static func kick_best(dist: float, dep := 9.0) -> float:
-	if dist <= T.X4_FROM and dep <= T.X4_DEEP:
+## Right at the net there is a second way: tapped straight down under you, for the x4.
+static func kick_best(dist: float, x4 := false) -> float:
+	if x4:
 		return T.X4_AIM
 	return remap(clampf(dist, T.KICK_AIM[0], T.KICK_AIM[2]), T.KICK_AIM[0], T.KICK_AIM[2], T.KICK_AIM[1], T.KICK_AIM[3])
 
-## Right at the net and aimed straight down, the flat button taps it out over the back just like the kick smash button.
-static func flat_x4(dist: float, dep: float) -> bool:
-	return dist <= T.X4_FROM and dep <= T.X4_DEEP
+## With the feet right at the net and aimed straight down it can leave over the back, with the flat button just like with the kick smash button.
+static func is_x4(feet: float, dep: float) -> bool:
+	return feet <= T.X4_FROM and dep <= T.X4_DEEP
 
 ## Quality an x4 loses when it is struck this far from the net: none right at it, then a little more with every step.
 static func x4_loss(dist: float) -> float:
 	return maxf(0.0, dist - T.X4_NEAR[0]) * T.X4_NEAR[1]
 
 ## The shortest a kick smash struck this far from the net can land and still clear it at full pace.
-static func kick_min(dist: float) -> float:
-	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if dist <= T.X4_FROM else float(T.SHOT[T.K.KICK][5])
+static func kick_min(dist: float, feet: float) -> float:
+	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if feet <= T.X4_FROM else float(T.SHOT[T.K.KICK][5])
+
+## Idea B: the quality a kick smash needs to leave over the side, landing this deep and struck this far from the net.
+static func side_need(dep: float, dist: float) -> float:
+	var past := smoothstep(T.KICK_DEEP[0], T.KICK_DEEP[1], dep)
+	return T.tune.kick_finish + past * (T.KICK_DEEP[2] + maxf(0.0, dist - T.KICK_DEEP[5]) * T.KICK_DEEP[4]) + maxf(0.0, dep - T.KICK_DEEP[1]) * T.KICK_DEEP[3]
+
+## Idea A: how hard a kick smash of this quality jumps off the floor after flying this far, wherever it is going.
+static func jump_of(grade: float, flown: float) -> float:
+	var j: Array = T.KICK_JUMPS
+	var n := 1
+	while n < j.size() - 1 and grade > j[n][0]:
+		n += 1
+	return remap(grade, j[n - 1][0], j[n][0], j[n - 1][1], j[n][1]) - (flown - T.KICK_TIRED[0]) * T.KICK_TIRED[1]
 
 ## Quality lost by aiming `off` metres deeper (+) or shorter (-) than that.
 static func aim_loss(off: float) -> float:
@@ -1104,17 +1117,20 @@ func _hit(i: int) -> void:
 	if pop:
 		perfect = false
 	var from := ball.p.z * z
-	var dep := clampf(q.az * T.HALF_L, kick_min(from) if k == T.K.KICK else float(d[5]), d[6])
+	var dep := clampf(q.az * T.HALF_L, kick_min(from, q.p.z * z) if k == T.K.KICK else float(d[5]), d[6])
 	if over_there:
 		dep = clampf(q.az * T.HALF_L, T.SAVE_MIN, 9.0)
 	var aimed := dep
-	var x4 := k == T.K.KICK and from <= T.X4_FROM and dep <= T.X4_DEEP
-	var aim_off := dep - kick_best(from, dep) if k == T.K.KICK else 0.0
+	var x4 := k == T.K.KICK and is_x4(q.p.z * z, dep)
+	var flight: bool = k == T.K.KICK and not x4 and T.tune.kick_idea < 0.5      # idea A
+	var aim_off := dep - kick_best(from, x4) if k == T.K.KICK else 0.0
+	var cost := 0.0 if flight else aim_loss(aim_off if k == T.K.RULO or x4 else minf(aim_off, 0.0))
 	var far_net := x4_loss(from) if x4 else 0.0
-	var grade := maxf(0.0, c - aim_loss(aim_off) - far_net) if k in [T.K.KICK, T.K.RULO] else -1.0
+	var grade := maxf(0.0, c - cost - far_net) if k in [T.K.KICK, T.K.RULO] else -1.0
 	if grade >= 0.0 and machine >= 0.0:
 		grade = machine
 	var full: bool = k == T.K.KICK and grade >= T.tune.kick_finish      # leaves the court, or comes home for good
+	var need: float = side_need(dep, from) if k == T.K.KICK and not x4 and not flight else T.tune.kick_finish      # and over the side from here
 	# a hard ball met without much preparation only pops up. A real volley holds better.
 	var heat := 0.0
 	if k == T.K.BLOCK or k == T.K.VOLLEY:
@@ -1191,7 +1207,7 @@ func _hit(i: int) -> void:
 		pace = maxf(4.0, flat.length() / (lerpf(T.tune.lob_t0, T.tune.lob_t1, clean)))
 		top = lerpf(top, T.tune.lob_top, clean)
 	elif k == T.K.KICK:
-		pace = lerpf(T.tune.kick_p0, T.tune.kick_p1, grade) * (1.05 if full else 1.0)
+		pace = lerpf(T.tune.kick_p0, T.tune.kick_p1, grade) * (1.05 if full or flight else 1.0)
 	elif k == T.K.RULO:
 		pace = lerpf(d[0], d[1], grade)
 	# a good chiquita or drop shot is at their feet: whoever takes it in the air has to get under it, or push it back with slice
@@ -1251,6 +1267,13 @@ func _hit(i: int) -> void:
 		var way := Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length()
 		pace = way / maxf(way / lerpf(T.HARD_PACE[0], T.HARD_PACE[1], Ball._h(tick * 5 + i, rally + 9)), sqrt(2.0 * (up - ball.p.y) / T.G) + sqrt(2.0 * up / T.G))
 		clr = 0.2
+		air = 99.0
+		top = 0.0
+		lob = false
+	elif pop and q.charge < T.POP_PREP:      # nothing behind it: the ball pushes the racket back
+		tgt = ball.p.lerp(tgt, ball.p.z / (ball.p.z - tgt.z)) * Vector3(1, 0, 1) + Vector3(0, 0.4, z * 0.1)
+		pace = 12.0
+		clr = -9.0
 		air = 99.0
 		top = 0.0
 		lob = false
@@ -1338,15 +1361,18 @@ func _hit(i: int) -> void:
 		ball.kick = lerpf(-0.5, ball.kick, grade)
 		while ball.kick > -0.85 and Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
 			ball.kick -= 0.05
-	elif k == T.K.KICK and not x4 and not (full and _leaves_wide(T.tune.kick_jump * (0.35 + 0.65 * c) * good)):
-		var jump := _straight(grade, tgt.z, top, pace, clr, T.tune.kick_jump * (0.35 + 0.65 * c) * good)
+	elif flight:
+		ball.kick = jump_of(grade, Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length())
+		_kick_limits(grade, need)
+	elif k == T.K.KICK and not x4 and not (grade >= need and _leaves_wide(T.tune.kick_jump * (0.35 + 0.65 * c) * good)):
+		var jump := _straight(grade - aim_loss(maxf(aim_off, 0.0)), tgt.z, top, pace, clr, T.tune.kick_jump * (0.35 + 0.65 * c) * good)
 		if jump[1] != tgt.z:
 			tgt.z = jump[1]
 			r = Shots.solve(ball.p, tgt, top, side, pace, clr, air)
 			ball.v = r[0]
 			ball.s = r[1]
 		ball.kick = jump[0]
-		_kick_limits(grade)
+		_kick_limits(grade, need)
 	var corner := false
 	if k == T.K.KICK:                # into the side glass: two walls take the jump out of it, however good it was
 		Shots.back(ball.p, ball.v, ball.s, ball.kick)
@@ -1416,7 +1442,7 @@ func _hit(i: int) -> void:
 			pl[j].dash = 0
 			ev("flat", {"slot": j})
 	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": q.charge, "q": c, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "corner": corner, "dig": dig, "pct": grade if grade >= 0.0 else (good if k == T.K.JUMP else c), "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash, "pop": pop})
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "need": need, "stand": q.p.z * z, "corner": corner, "dig": dig, "pct": grade if grade >= 0.0 else (good if k == T.K.JUMP else c), "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash, "pop": pop})
 
 ## Does this serve meet the fence right after its bounce?
 func _wires(p: Vector3, v: Vector3, s: Vector3) -> bool:
@@ -1529,12 +1555,12 @@ func _leaves_wide(most: float) -> bool:
 	ball.kick = most
 	return Shots.back(ball.p, ball.v, ball.s, most) >= Shots.OUT and not Shots.over_back
 
-## What a quality can never do, however it is aimed: under kick_cross it stays over there, under kick_finish it does not leave the court, under kick_high it does not
+## What a quality can never do, however it is aimed: under kick_cross it stays over there, under `need` it does not leave the court, under kick_high it does not
 ## fly home over everybody, and over the back wall goes only the x4.
-func _kick_limits(grade: float) -> void:
+func _kick_limits(grade: float, need: float) -> void:
 	for n in 30:
 		var y := Shots.back(ball.p, ball.v, ball.s, ball.kick)
-		if not (y > 0.0 and grade < T.tune.kick_cross or y >= Shots.OUT and (grade < T.tune.kick_finish or Shots.over_back) \
+		if not (y > 0.0 and grade < T.tune.kick_cross or y >= Shots.OUT and (grade < need or Shots.over_back) \
 				or y < Shots.OUT and y > T.tune.kick_h1 + 0.3 and grade < T.tune.kick_high):
 			return
 		ball.kick -= 0.05
