@@ -150,6 +150,15 @@ const TUNE := {
 }
 static var tune := defaults()
 
+## The normal value of a number, which depends on the version of the kick smash.
+static func normal(k: String, idea: int) -> float:
+	return MIXED_TUNE[k] if idea == Idea.MIXED and k in MIXED_TUNE else TUNE[k][1]
+
+static func pick_idea(idea: int) -> void:
+	tune.kick_idea = float(idea)
+	for k: String in MIXED_TUNE:
+		tune[k] = normal(k, idea)
+
 static func defaults() -> Dictionary:
 	var d := {}
 	for k: String in TUNE:
@@ -203,8 +212,9 @@ const KICK_DEEP := [5.9, 6.95, 0.07, 0.03, 0.02, 2.6]
 const ZONES_HOME := [[3.5, 4.9, 6.3, 8.8], [4.3, 6.3, 6.9, 8.5], [5.5, 6.9, 7.3, 8.3], [6.5, 7.3, 7.8, 8.8], [7.0, 7.8, 10.0, 11.0]]
 const ZONES_SIDE := [[3.3, 4.1, 5.8, 8.0], [3.8, 4.8, 6.0, 8.0], [5.6, 6.4, 7.7, 8.5], [6.4, 7.2, 8.4, 9.2], [6.2, 7.0, 10.0, 11.0]]
 const ZONE_LOSS := 0.14            # ... at the edge of the wider one this much, and so on beyond it ...
-const ZONE_DEEP := 0.07            # ... but straight and too deep never more than this: a perfect one still goes over everybody
-const ZONE_NEED := [0.86, 0.87, 0.90, 0.93, 0.96]      # the quality an x3 takes from there
+const ZONE_DEEP := 0.05            # ... but straight and too deep never more than this: a perfect one still goes over everybody
+const ZONE_NEED := [0.0, 0.01, 0.02, 0.04, 0.06]      # an x3 from there takes this much more than kick_finish
+const MIXED_TUNE := {"kick_finish": 0.90, "kick_high": 0.945}      # mixed asks for more than the others
 const ZONE_WIDE := [1.2, 2.2]      # m from the middle where its line meets the back glass: up to the first it is a straight one, from the second on one for the side
 ## Like 2.0: the x4 from further off, more drift, always the same and to the side it is aimed at
 const OLD_X4 := 2.7

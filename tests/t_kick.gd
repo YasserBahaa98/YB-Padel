@@ -805,7 +805,8 @@ func test_a_flat_smash_bounces_up() -> void:
 
 ## Mixed, only in the lab for now: inside the zones of the pictures a smash is worth all it has, outside less and less; it lands where it was aimed.
 func test_the_mixed_version_follows_the_pictures() -> void:
-	T.tune.kick_idea = float(T.Idea.MIXED)
+	T.pick_idea(T.Idea.MIXED)
+	h.ok(is_equal_approx(T.tune.kick_finish, 0.9) and roundi(T.tune.kick_high * 100.0) == 95, "it asks for 90% and 95%")
 	for i in 5:
 		var d := 1.0 + 2.0 * i
 		for wide: float in [0.0, 1.0]:
@@ -818,9 +819,11 @@ func test_the_mixed_version_follows_the_pictures() -> void:
 			var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
 			h.ok(y >= c[2] and y <= c[3], "%.0f%% from %.0f m to %.1f comes home %.1f m high" % [c[1] * 100, d, c[0], y])
 			h.ok(absf(-Shots.lands(m.ball.p, m.ball.v, m.ball.s).z - c[0]) < 0.25, "and lands where it was aimed")
+		var low := strike(Vector3(0, 2.7, d), Inp.TOP, 1.0, 0, Vector2(0, mid / 10.0), 0.93)
+		h.ok(Shots.back(low.ball.p, low.ball.v, low.ball.s, low.ball.kick) < T.JUMP_TOP, "93%% from %.0f m can still be reached" % d)
 		var dep: float = minf((T.ZONES_SIDE[i][1] + T.ZONES_SIDE[i][2]) * 0.5, 9.0)
 		var need := MatchSim.x3_need(dep, d)
-		h.ok(is_equal_approx(need, T.ZONE_NEED[i]), "the x3 takes %.0f%% from %.0f m" % [need * 100, d])
+		h.ok(is_equal_approx(need, [0.9, 0.91, 0.92, 0.94, 0.96][i]), "the x3 takes %.0f%% from %.0f m" % [need * 100, d])
 		for dir: float in [-1.0, 1.0]:
 			var out := [0, 0]
 			for g in 2:
@@ -832,7 +835,7 @@ func test_the_mixed_version_follows_the_pictures() -> void:
 
 ## Like 2.0, only in the lab: 86% leaves over the side from anywhere, the x4 from further off.
 func test_the_old_version_is_still_there() -> void:
-	T.tune.kick_idea = float(T.Idea.OLD)
+	T.pick_idea(T.Idea.OLD)
 	h.ok(MatchSim.is_x4(2.6, 1.6) and not MatchSim.is_x4(2.8, 1.6), "x4 up to 2.4 m from the net, the feet a little behind")
 	var out := [0, 0]
 	for i in 300:

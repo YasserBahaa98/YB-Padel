@@ -17,6 +17,9 @@ What changed for players in each version, newest first. Everyone in a match need
   - Before: none
   - Now: 40% of the arc, with less it goes into the net
 - Shot lab: four buttons switch between the kick smash of 2.0, idea A, idea B and mixed (it has a best spot to land for every distance). Matches use idea B.
+- Mixed is harder than the others, they were too easy.
+  - x3 and x4: 90% instead of 86%, and an x3 up to 96% from the back
+  - Over everybody: 95% instead of 93%
 - Shot lab: a bad landing spot now costs quality there too, as in a match.
 
 **Players**

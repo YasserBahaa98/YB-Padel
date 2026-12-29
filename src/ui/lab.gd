@@ -29,6 +29,8 @@ func _ready() -> void:
 	if c.load(file) == OK:
 		for k: String in T.TUNE:
 			T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
+	if T.MIXED_TUNE.keys().all(func(k: String) -> bool: return is_equal_approx(T.tune[k], T.TUNE[k][1])):      # saved before mixed had its own
+		T.pick_idea(roundi(T.tune.kick_idea))
 	_side = UI.panel(0.88, 20)
 	_side.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_side.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -105,7 +107,7 @@ func _build() -> void:
 		for one: Array in IDEAS:
 			var on: bool = roundi(T.tune.kick_idea) == one[0]
 			var b := _button(one[1], func() -> void:
-				T.tune.kick_idea = float(one[0])
+				T.pick_idea(one[0])
 				_save()
 				_build(), UI.MINT if on else UI.LEMON)
 			b.modulate.a = 1.0 if on else 0.6
@@ -123,13 +125,13 @@ func _build() -> void:
 	low.add_child(_button("Back to normal", func() -> void:      # the numbers, not the version
 		for k: String in T.TUNE:
 			if k.begins_with(TABS[_tab][2]) and k != "kick_idea":
-				T.tune[k] = T.TUNE[k][1]
+				T.tune[k] = T.normal(k, roundi(T.tune.kick_idea))
 		_save()
 		_build(), UI.CORAL))
 	low.add_child(_button("Copy numbers", func() -> void:
 		var s := "YB Padel shot lab"
 		for k: String in T.TUNE:
-			s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.TUNE[k][1]]
+			s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.normal(k, roundi(T.tune.kick_idea))]
 		DisplayServer.clipboard_set(s)
 		hud.toast("Copied. Paste it anywhere."), UI.MINT))
 	_box.add_child(low)

@@ -1041,7 +1041,7 @@ static func x3_need(dep: float, dist: float) -> float:
 		T.Idea.MIXED:
 			var t := clampf((dist - 1.0) / 2.0, 0.0, 4.0)
 			var i := mini(int(t), 3)
-			return lerpf(T.ZONE_NEED[i], T.ZONE_NEED[i + 1], t - i)
+			return T.tune.kick_finish + lerpf(T.ZONE_NEED[i], T.ZONE_NEED[i + 1], t - i)
 	return T.tune.kick_finish
 
 ## Quality lost by aiming `off` metres deeper (+) or shorter (-) than that.
