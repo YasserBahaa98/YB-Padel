@@ -412,7 +412,7 @@ func _marker(p: Vector3, size_: float, feet := false) -> void:
 	_mark.scale = Vector3.ONE * size_ * (1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.006))
 	var mt := _mark.material_override as ShaderMaterial
 	mt.set_shader_parameter("mode", 2)
-	mt.set_shader_parameter("col", UI.CREAM if feet and m.pl[0].p.distance_to(p) > T.LIT else UI.MINT)      # it lights up under you
+	mt.set_shader_parameter("col", UI.CREAM if feet and m.pl[0].p.distance_to(p) > T.LIT and (m.cue(0).x < 1.0 or m.pl[0].p.distance_to(p) > T.REACH) else UI.MINT)      # it lights up under you
 	mt.set_shader_parameter("amount", 1.0)
 
 func _wind_up(f: Dictionary) -> void:

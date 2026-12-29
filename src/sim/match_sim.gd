@@ -1809,6 +1809,21 @@ func lit(s: int, more := 0.0) -> bool:
 	var at := chase_spot(s) if leaving() > 0 else smash_spot(s)
 	return at[0] >= 0 and _off_spot(pl[s], at[1]) < T.LIT + more
 
+## Would the footwork be perfect from here? Only for the colour of the footprints, so it asks what _plan() will: the last small step into the ball counts too.
+func well_placed(s: int) -> bool:
+	if lit(s, 0.1):
+		return true
+	if ph != Ph.RALLY or team(s) == last_team:
+		return false
+	var out := leaving() > 0
+	var at := chase_spot(s) if out else smash_spot(s)
+	if at[0] < 0 or _off_spot(pl[s], at[1]) > T.REACH_OVER:
+		return false
+	var k := best_contact(s, 90)
+	var b := path_at(k - 1 if k > 0 else at[0])      # the button is read before the ball moves on: the tick before
+	var high := b.y > T.OVER_MIN
+	return (high or out) and feet_at(pl[s].p, b, T.STEP_T, zs(team(s)), high) >= 1.0
+
 ## Settles when this player meets the ball, T.SHOW ticks before it is time to let go.
 func _settle(i: int) -> void:
 	var q := pl[i]

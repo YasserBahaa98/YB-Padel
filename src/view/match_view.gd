@@ -539,7 +539,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 	var way_to := (sp[1] as Vector3) - m.pl[s].p if mine else Vector3.ZERO
 	_smash = sp[0] >= 0 and way_to.length() < T.SPEED * (T.BACKPEDAL if way_to.z * MatchSim.zs(MatchSim.team(s)) > 0.0 else 1.0) * sp[0] * T.DT + (0.9 if _smash else 0.5)
 	if _smash:
-		var there := m.lit(s)
+		var there := m.well_placed(s)
 		fx.land.visible = false
 		fx.stand.visible = true
 		fx.stand.position = Vector3(sp[1].x, 0.018, sp[1].z)
@@ -629,7 +629,7 @@ func _aids(m: MatchSim, dt: float, b: Vector3) -> void:
 			var st: Vector3 = at[1]
 			fx.stand.visible = true
 			fx.stand.position = Vector3(st.x, 0.02, st.z)
-			var there := m.lit(s)
+			var there := m.well_placed(s)
 			fx.stand.scale = Vector3.ONE * (1.3 if there else 1.3 + 0.08 * sin(_t * 9.0))
 			var sm := fx.stand.material_override as ShaderMaterial
 			sm.set_shader_parameter("col", UI.MINT if there else UI.CREAM)

@@ -228,6 +228,34 @@ func test_lit_is_perfect() -> void:
 		n += int(r.hit != null and not r.hit.is_empty() and r.hit.foot == 1.0)
 	h.ok(n == 40, "%d of 40" % n)
 
+## Green footprints and perfect footwork are the same thing, under every lob and from every side of them.
+func test_green_feet_are_perfect_feet() -> void:
+	var green := 0
+	var dull := 0
+	var wrong := []
+	for i in 180:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0.3, 0, 4.6 + (i % 3) * 1.4), "from": Vector3(0, 1, -8), "pace": 6.0 + (i % 3) * 0.6, "clr": 3.0, "at": Vector3(0, 0, 3), "fk": T.K.LOB, "kick": T.LOB_BOUNCE})
+		m.traj += 1
+		var a := i * 0.7
+		var d := 0.9 * fmod(i * 0.618, 1.0)
+		m.pl[0].p = m.smash_spot(0)[1] + Vector3(sin(a), 0, cos(a)) * d
+		var was := false
+		for t in 160:
+			var best := m.best_contact(0, 90)
+			var hold := m.pl[0].hit_at == 0 and (best > T.LEAD or best < 0)
+			if m.pl[0].hit_at == 0: was = m.well_placed(0)
+			m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.62), [Inp.TOP, Inp.FLAT, Inp.SLICE][i / 3 % 3] if hold else 0), 0, 0, 0])
+			var hit: Array = m.events.filter(func(e: Dictionary) -> bool: return e.type == "hit" and e.slot == 0)
+			m.events.clear()
+			if not hit.is_empty():
+				green += int(was)
+				dull += int(not was)
+				if was != (hit[0].foot >= 0.995): wrong.append([snappedf(d, 0.01), was, snappedf(hit[0].foot, 0.001)])
+				break
+	print("    %d green, %d not, wrong: %s" % [green, dull, wrong])
+	h.ok(green > 60 and dull > 40 and wrong.size() <= 2, "the light and the score say the same")
+
 ## The light posts bend out of the way: above the fence there is only air.
 func test_nothing_above_the_fence() -> void:
 	for i in 40:

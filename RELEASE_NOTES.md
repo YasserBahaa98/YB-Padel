@@ -21,6 +21,11 @@ What changed for players in each version, newest first. Everyone in a match need
   - Yellow: costs a little
   - Dark: even a perfect hit does not win from there
 
+**Footprints**
+- They turn green wherever your feet count as perfect. You could get 100% while they were not green. The shots themselves do not change.
+  - Before: green within 36 cm of the spot
+  - Now: about 45 to 60 cm, depending on the side
+
 **Shot lab**
 - Only the new kick smash is left. Version 2.2 still has all four to compare.
 - It shows the same heat map, for the spot you picked.
