@@ -802,3 +802,44 @@ func test_a_flat_smash_bounces_up() -> void:
 	tops.sort()
 	print("    a full one climbs %.1f m in the middle, %.1f at most" % [tops[tops.size() / 2], tops[-1]])
 	h.ok(tops[tops.size() / 2] > 2.4 and tops[-1] < 6.5, "%s" % [tops])
+
+## Mixed, only in the lab for now: inside the zones of the pictures a smash is worth all it has, outside less and less; it lands where it was aimed.
+func test_the_mixed_version_follows_the_pictures() -> void:
+	T.tune.kick_idea = float(T.Idea.MIXED)
+	for i in 5:
+		var d := 1.0 + 2.0 * i
+		for wide: float in [0.0, 1.0]:
+			var z: Array = (T.ZONES_SIDE if wide > 0.5 else T.ZONES_HOME)[i]
+			h.ok(MatchSim.zone_loss(d, z[1], wide) == 0.0 and MatchSim.zone_loss(d, z[2], wide) == 0.0, "nothing lost in the zone from %.0f m" % d)
+			h.ok(is_equal_approx(MatchSim.zone_loss(d, z[0], wide), T.ZONE_LOSS) and MatchSim.zone_loss(d, z[0] - 1.0, wide) > T.ZONE_LOSS, "too short from %.0f m" % d)
+		var mid: float = minf((T.ZONES_HOME[i][1] + T.ZONES_HOME[i][2]) * 0.5, 9.0)
+		for c: Array in [[mid, 0.6, 0.0, 0.1], [mid, 0.7, 0.8, 2.6], [mid, 1.0, T.JUMP_TOP, 7.0], [9.25, 1.0, T.JUMP_TOP, 7.0]]:      # in front of the glass a perfect one still goes over everybody
+			var m := strike(Vector3(0, 2.7, d), Inp.TOP, 1.0, 0, Vector2(0, c[0] / 10.0), c[1])
+			var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+			h.ok(y >= c[2] and y <= c[3], "%.0f%% from %.0f m to %.1f comes home %.1f m high" % [c[1] * 100, d, c[0], y])
+			h.ok(absf(-Shots.lands(m.ball.p, m.ball.v, m.ball.s).z - c[0]) < 0.25, "and lands where it was aimed")
+		var dep: float = minf((T.ZONES_SIDE[i][1] + T.ZONES_SIDE[i][2]) * 0.5, 9.0)
+		var need := MatchSim.x3_need(dep, d)
+		h.ok(is_equal_approx(need, T.ZONE_NEED[i]), "the x3 takes %.0f%% from %.0f m" % [need * 100, d])
+		for dir: float in [-1.0, 1.0]:
+			var out := [0, 0]
+			for g in 2:
+				for xg: float in [2.5, 2.9, 3.3, 3.7]:
+					var m := strike(Vector3(-2.0 * dir, 2.7, d), Inp.TOP, 1.0, 0, Vector2(lerpf(-2.0, xg, (d + dep) / (d + 10.0)) * dir / (T.half_w * 0.93), dep / 10.0), need + [-0.01, 0.01][g])
+					out[g] += int(Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) >= Shots.OUT)
+			h.ok(out[0] == 0 and out[1] > 0, "across the court from %.0f m: %s" % [d, out])
+	T.tune = T.defaults()
+
+## Like 2.0, only in the lab: 86% leaves over the side from anywhere, the x4 from further off.
+func test_the_old_version_is_still_there() -> void:
+	T.tune.kick_idea = float(T.Idea.OLD)
+	h.ok(MatchSim.is_x4(2.6, 1.6) and not MatchSim.is_x4(2.8, 1.6), "x4 up to 2.4 m from the net, the feet a little behind")
+	var out := [0, 0]
+	for i in 300:
+		var g: float = [0.85, 0.87][i % 2]
+		var z := 1.8 + fmod(i * 0.37, 5.0)
+		var m := strike(Vector3(-3.0 + 6.0 * fmod(i * 0.31, 1.0), 2.7, z), Inp.TOP, 1.0, 0, Vector2(sin(i * 1.7) * 0.6, MatchSim.kick_best(z) / 10.0), g)
+		out[i % 2] += int(m.last_kind == T.K.KICK and Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) >= Shots.OUT)
+	h.ok(out[0] == 0 and out[1] > 20, "over the side: %s" % [out])
+	T.tune = T.defaults()
+	h.ok(roundi(T.tune.kick_idea) == T.Idea.B, "matches use idea B")

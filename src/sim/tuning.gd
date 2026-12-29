@@ -125,6 +125,8 @@ const SHOT := {
 	K.BAJADA:   [17.0, 29.0,  -0.5,  4.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
+enum Idea { A, B, MIXED, OLD }      # what decides over a kick smash: T.tune.kick_idea
+
 ## The numbers of the kick smash and the lob. The shot lab changes them live; everywhere else they are these defaults.
 ## name: [what the slider says, value, from, to]
 const TUNE := {
@@ -137,7 +139,7 @@ const TUNE := {
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
-	"kick_idea": ["Over the side: 0 is idea A, 1 idea B", 1.0, 0.0, 1.0],      # two buttons in the lab, until one of them is chosen
+	"kick_idea": ["Version: 0 idea A, 1 idea B, 2 mixed, 3 like 2.0", 1.0, 0.0, 3.0],      # Idea: four buttons in the lab, until one of them is chosen
 	"lob_t0": ["Flight of a bad one, s", 2.55, 1.0, 3.0],
 	"lob_t1": ["Flight of a clean one, s", 1.5, 0.9, 2.5],
 	"lob_top": ["Dive (topspin)", 40.0, 0.0, 60.0],
@@ -197,6 +199,16 @@ const KICK_TIRED := [10.6, 0.04]   # ... and this much less for every m it flies
 ## Over the side, idea B: the deeper it lands the better it has to be. Up to the first depth kick_finish is enough, at the second (their service line) it takes the third more,
 ## then so much more for every m deeper, and beyond the service line for every m it is struck further from the net than the last
 const KICK_DEEP := [5.9, 6.95, 0.07, 0.03, 0.02, 2.6]
+## Mixed: where it should land, struck 1, 3, 5, 7 and 9 m from the net: [nearly as good from, best from, best to, nearly as good to]. In the best zone it loses nothing ...
+const ZONES_HOME := [[3.5, 4.9, 6.3, 8.8], [4.3, 6.3, 6.9, 8.5], [5.5, 6.9, 7.3, 8.3], [6.5, 7.3, 7.8, 8.8], [7.0, 7.8, 10.0, 11.0]]
+const ZONES_SIDE := [[3.3, 4.1, 5.8, 8.0], [3.8, 4.8, 6.0, 8.0], [5.6, 6.4, 7.7, 8.5], [6.4, 7.2, 8.4, 9.2], [6.2, 7.0, 10.0, 11.0]]
+const ZONE_LOSS := 0.14            # ... at the edge of the wider one this much, and so on beyond it ...
+const ZONE_DEEP := 0.07            # ... but straight and too deep never more than this: a perfect one still goes over everybody
+const ZONE_NEED := [0.86, 0.87, 0.90, 0.93, 0.96]      # the quality an x3 takes from there
+const ZONE_WIDE := [1.2, 2.2]      # m from the middle where its line meets the back glass: up to the first it is a straight one, from the second on one for the side
+## Like 2.0: the x4 from further off, more drift, always the same and to the side it is aimed at
+const OLD_X4 := 2.7
+const OLD_DRIFT := 4.0
 const X4_FROM := 1.5               # only a kick smash struck with the feet this close to the net (m) can leave over their back wall ...
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...

@@ -1837,7 +1837,7 @@ func lab() -> void:
 		l.fire()
 		var b := l.m.ball
 		var d := Shots.lands(b.p, b.v, b.s)
-		_want(l.m.last_kind == T.K.KICK and is_equal_approx(l.hit.get("grade", c[0]), c[0]), "a kick smash of %d%%" % (c[0] * 100))
+		_want(l.m.last_kind == T.K.KICK and is_equal_approx(l.hit.get("grade", c[0]) + l.hit.get("cost", 0.0), c[0]), "a kick smash of %d%%" % (c[0] * 100))
 		await _till(func() -> bool: return l._landed, 200)
 		_want(Vector2(d.x - c[1].x, d.z - c[1].z).length() < 0.15, "lands on the spot: %s for %s" % [d, c[1]])
 		await _frames(15)
@@ -1846,21 +1846,21 @@ func lab() -> void:
 		await _till(func() -> bool: return l.phase == "idle", 700)
 		_want(l.phase == "idle", "ready for the next one")
 	T.tune.kick_h0 = T.TUNE.kick_h0[1]
-	# the same smash by both ideas, switched with the two buttons
+	# the same smash by every version, switched with the buttons
 	l._from = Vector3(0, T.Y_OVER, 4.0)
 	l._to = Vector3(-3.0, 0, -7.0)
 	l._quality = 0.9
-	for i in 2:
+	for one: Array in Lab.IDEAS:
 		for b: Button in l._box.find_children("*", "Button", true, false):
-			if b.text == ["Side: idea A", "Side: idea B"][i]:
+			if b.text == one[1]:
 				b.pressed.emit()
 				break
-		_want(roundi(T.tune.kick_idea) == i, "the button chooses the idea")
+		_want(roundi(T.tune.kick_idea) == one[0], "the button chooses the version")
 		l.fire()
 		await _till(func() -> bool: return l._landed, 200)
 		await _frames(15)
-		print("    idea %s: %s" % ["AB"[i], l._say.text])
-		await snap("lab_idea_%d" % i)
+		print("    %s: %s" % [one[1], l._say.text])
+		await snap("lab_idea_%d" % one[0])
 		await _till(func() -> bool: return l.phase == "idle", 700)
 	l._open(1)
 	for q: float in [0.0, 0.5, 1.0]:

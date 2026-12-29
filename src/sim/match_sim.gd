@@ -988,7 +988,13 @@ static func kick_best(dist: float, x4 := false) -> float:
 
 ## With the feet right at the net and aimed straight down it can leave over the back, with the flat button just like with the kick smash button.
 static func is_x4(feet: float, dep: float) -> bool:
-	return feet <= T.X4_FROM and dep <= T.X4_DEEP
+	return feet <= x4_from() and dep <= T.X4_DEEP
+
+static func x4_from() -> float:
+	return T.OLD_X4 if _idea() == T.Idea.OLD else T.X4_FROM
+
+static func _idea() -> int:
+	return roundi(T.tune.kick_idea)
 
 ## Quality an x4 loses when it is struck this far from the net: none right at it, then a little more with every step.
 static func x4_loss(dist: float) -> float:
@@ -996,7 +1002,7 @@ static func x4_loss(dist: float) -> float:
 
 ## The shortest a kick smash struck this far from the net can land and still clear it at full pace.
 static func kick_min(dist: float, feet: float) -> float:
-	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if feet <= T.X4_FROM else float(T.SHOT[T.K.KICK][5])
+	return 1.2 + 0.7 * maxf(0.0, dist - 1.4) if feet <= x4_from() else float(T.SHOT[T.K.KICK][5])
 
 ## Idea B: the quality a kick smash needs to leave over the side, landing this deep and struck this far from the net.
 static func side_need(dep: float, dist: float) -> float:
@@ -1010,6 +1016,33 @@ static func jump_of(grade: float, flown: float) -> float:
 	while n < j.size() - 1 and grade > j[n][0]:
 		n += 1
 	return remap(grade, j[n - 1][0], j[n][0], j[n - 1][1], j[n][1]) - (flown - T.KICK_TIRED[0]) * T.KICK_TIRED[1]
+
+## Mixed: one row of a table with a line for 1, 3, 5, 7 and 9 m from the net.
+static func _zone(tab: Array, dist: float) -> Array:
+	var t := clampf((dist - 1.0) / 2.0, 0.0, 4.0)
+	var i := mini(int(t), 3)
+	return range(4).map(func(k: int) -> float: return lerpf(tab[i][k], tab[i + 1][k], t - i))
+
+## Mixed: the quality lost by landing this deep, struck this far from the net. `wide` is 0 for a straight one, 1 for one that goes for the side.
+static func zone_loss(dist: float, dep: float, wide: float) -> float:
+	var lost := []
+	for tab: Array in [T.ZONES_HOME, T.ZONES_SIDE]:
+		var z := _zone(tab, dist)
+		if dep > z[2] and tab == T.ZONES_HOME:
+			lost.append(T.ZONE_DEEP * minf(1.0, (dep - z[2]) / (z[3] - z[2])))
+		else:
+			lost.append(T.ZONE_LOSS * maxf(0.0, maxf((z[1] - dep) / (z[1] - z[0]), (dep - z[2]) / (z[3] - z[2]))))
+	return lerpf(lost[0], lost[1], wide)
+
+## The quality a kick smash needs to leave over the side, landing this deep and struck this far from the net.
+static func x3_need(dep: float, dist: float) -> float:
+	match _idea():
+		T.Idea.B: return side_need(dep, dist)
+		T.Idea.MIXED:
+			var t := clampf((dist - 1.0) / 2.0, 0.0, 4.0)
+			var i := mini(int(t), 3)
+			return lerpf(T.ZONE_NEED[i], T.ZONE_NEED[i + 1], t - i)
+	return T.tune.kick_finish
 
 ## Quality lost by aiming `off` metres deeper (+) or shorter (-) than that.
 static func aim_loss(off: float) -> float:
@@ -1122,15 +1155,19 @@ func _hit(i: int) -> void:
 		dep = clampf(q.az * T.HALF_L, T.SAVE_MIN, 9.0)
 	var aimed := dep
 	var x4 := k == T.K.KICK and is_x4(q.p.z * z, dep)
-	var flight: bool = k == T.K.KICK and not x4 and T.tune.kick_idea < 0.5      # idea A
+	var idea := _idea() if k == T.K.KICK and not x4 else -1
+	var flight := idea == T.Idea.A
 	var aim_off := dep - kick_best(from, x4) if k == T.K.KICK else 0.0
-	var cost := 0.0 if flight else aim_loss(aim_off if k == T.K.RULO or x4 else minf(aim_off, 0.0))
+	var cost := 0.0 if flight else aim_loss(minf(aim_off, 0.0) if idea == T.Idea.B else aim_off)
+	if idea == T.Idea.MIXED:
+		var line := lerpf(ball.p.x, q.ax * T.half_w * 0.93, (from + T.HALF_L) / (from + dep))      # where it meets their back glass
+		cost = zone_loss(from, dep, smoothstep(T.ZONE_WIDE[0], T.ZONE_WIDE[1], absf(line)))
 	var far_net := x4_loss(from) if x4 else 0.0
 	var grade := maxf(0.0, c - cost - far_net) if k in [T.K.KICK, T.K.RULO] else -1.0
 	if grade >= 0.0 and machine >= 0.0:
-		grade = machine
+		grade = machine if x4 else maxf(0.0, machine - cost)      # the spot counts in the lab too
 	var full: bool = k == T.K.KICK and grade >= T.tune.kick_finish      # leaves the court, or comes home for good
-	var need: float = side_need(dep, from) if k == T.K.KICK and not x4 and not flight else T.tune.kick_finish      # and over the side from here
+	var need: float = x3_need(dep, from) if idea >= 0 else T.tune.kick_finish      # and over the side from here
 	# a hard ball met without much preparation only pops up. A real volley holds better.
 	var heat := 0.0
 	if k == T.K.BLOCK or k == T.K.VOLLEY:
@@ -1219,7 +1256,7 @@ func _hit(i: int) -> void:
 		clr += T.PUSH[3] - d[4]
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
 	if k == T.K.KICK:                # a right hander always brushes it the same way: off the glass it drifts to the hitter's right
-		side = d[3] * lerpf(1.0 - T.KICK_DRIFT, 1.0 + T.KICK_DRIFT, Ball._h(tick * 11 + i, rally + 3))
+		side = side / d[3] * T.OLD_DRIFT if _idea() == T.Idea.OLD else d[3] * lerpf(1.0 - T.KICK_DRIFT, 1.0 + T.KICK_DRIFT, Ball._h(tick * 11 + i, rally + 3))
 	if k == T.K.SMASH or k == T.K.KICK:      # a really bad one is a present: slow, and it sits up
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], c if k == T.K.SMASH else grade)
 		pace *= minf(lerpf(1.0, T.SITTER[2], bad), lerpf(T.BACKSWING, 1.0, minf(q.charge / T.KICK_SWING, 1.0)) if k == T.K.KICK else swing_pace(q.charge))
@@ -1364,7 +1401,26 @@ func _hit(i: int) -> void:
 	elif flight:
 		ball.kick = jump_of(grade, Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length())
 		_kick_limits(grade, need)
-	elif k == T.K.KICK and not x4 and not (grade >= need and _leaves_wide(T.tune.kick_jump * (0.35 + 0.65 * c) * good)):
+	elif idea == T.Idea.OLD:
+		if not (full and _home_for_good(grade)):
+			for n in 5:              # aimed too short to come back: it bounces deeper, as far as it has to
+				if _kick_back(grade) or machine >= 0.0:      # the lab wants it exactly there
+					break
+				tgt.z -= z * 0.8
+				if absf(tgt.z) > T.HALF_L - 0.8:
+					break
+				r = Shots.solve(ball.p, tgt, top, side, pace, clr, air)
+				ball.v = r[0]
+				ball.s = r[1]
+	elif idea == T.Idea.MIXED and not (grade >= need and range(8).any(func(n: int) -> bool: return _leaves_wide(T.tune.kick_jump - 0.07 * n))):      # from close up all the jump there is would take it over the back
+		var way := _soft_home(grade, tgt.z, top, pace, clr)
+		if way[1] != pace:
+			r = Shots.solve(ball.p, tgt, top, side, way[1], clr, air)
+			ball.v = r[0]
+			ball.s = r[1]
+		ball.kick = way[0]
+		_kick_limits(grade, need)
+	elif idea == T.Idea.B and not (grade >= need and _leaves_wide(T.tune.kick_jump * (0.35 + 0.65 * c) * good)):
 		var jump := _straight(grade - aim_loss(maxf(aim_off, 0.0)), tgt.z, top, pace, clr, T.tune.kick_jump * (0.35 + 0.65 * c) * good)
 		if jump[1] != tgt.z:
 			tgt.z = jump[1]
@@ -1442,7 +1498,7 @@ func _hit(i: int) -> void:
 			pl[j].dash = 0
 			ev("flat", {"slot": j})
 	ev("hit", {"slot": i, "kind": k, "err": q.err, "perfect": perfect, "power": pace, "charge": q.charge, "load": q.charge, "q": c, "foot": q.last_q, "heat": heat,
-		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "aimed": aimed, "need": need, "stand": q.p.z * z, "corner": corner, "dig": dig, "pct": grade if grade >= 0.0 else (good if k == T.K.JUMP else c), "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash, "pop": pop})
+		"p": ball.p, "wall": off_wall, "over": q.over, "side": q.side, "btn": q.b, "grade": grade, "aim_off": aim_off, "far_net": far_net, "cost": cost, "aimed": aimed, "need": need, "stand": q.p.z * z, "corner": corner, "dig": dig, "pct": grade if grade >= 0.0 else (good if k == T.K.JUMP else c), "hard": hard, "beaten": beaten, "exact": serving or k == T.K.JUMP or ok < T.FREE, "in": in_speed, "mash": mash, "pop": pop})
 
 ## Does this serve meet the fence right after its bounce?
 func _wires(p: Vector3, v: Vector3, s: Vector3) -> bool:
@@ -1549,6 +1605,72 @@ func _straight(grade: float, deep: float, top: float, pace: float, clr: float, m
 			break
 		deep -= z * 0.8
 	return [pick, deep]
+
+## Mixed: the jump that brings a straight one home at the height it has earned, landing where it was aimed. Too close to the net for that height it is hit softer.
+## Returns [Ball.kick, pace].
+## shortcut: up to 130 look-aheads in one tick, fine for the lab; make it cheaper before matches use it, a rollback may repeat it.
+func _soft_home(grade: float, deep: float, top: float, pace: float, clr: float) -> Array:
+	var lo: float = T.tune.kick_cross
+	if grade < lo:
+		return [-0.2 + 0.25 * grade / maxf(lo, 0.01), pace]
+	var p := Vector3(0, ball.p.y, ball.p.z)
+	var up := (grade - lo) / maxf(T.tune.kick_high - lo, 0.01)
+	var want: float = lerpf(T.tune.kick_h0, T.tune.kick_h1, minf(up, 1.0)) + (1.2 if up >= 1.0 else 0.0)
+	var pick := [0.3, pace]
+	var best := 99.0
+	for m in 8:
+		var r := Shots.solve(p, Vector3(0, T.R, deep), top, T.SHOT[T.K.KICK][3], pace, clr)
+		var mid := 0.0
+		for n in 16:                 # every 0.1 first, then closer around the best one
+			if n == 12:
+				if pick[1] != pace: break
+				mid = pick[0]
+			var k: float = -0.6 + 0.1 * n if n < 12 else mid + [-0.066, -0.033, 0.033, 0.066][n - 12]
+			var y := Shots.back(p, r[0], r[1], k)
+			if y > 0.0 and y < Shots.OUT and absf(y - want) < best:
+				best = absf(y - want)
+				pick = [k, pace]
+		if best < 0.5:
+			break
+		pace *= 0.94
+	return pick
+
+## Like 2.0: a finisher left as it flies, over the side or home so high that nobody jumps to it.
+func _home_for_good(grade: float) -> bool:
+	var y := Shots.back(ball.p, ball.v, ball.s, ball.kick)
+	return y > 0.0 and not Shots.over_back and (y >= Shots.OUT or grade >= T.tune.kick_high)
+
+## Like 2.0: any other comes home as high as it has earned on whatever line it was aimed, a poor one stays over there. False if it cannot from there.
+func _kick_back(grade: float) -> bool:
+	var lo: float = T.tune.kick_cross
+	if grade < lo:
+		ball.kick = -0.2 + 0.25 * grade / maxf(lo, 0.01)
+		for n in 14:
+			if not Shots.escapes(ball.p, ball.v, ball.s, ball.kick):
+				break
+			ball.kick -= 0.06
+		return true
+	var up := (grade - lo) / maxf(T.tune.kick_high - lo, 0.01)
+	var want: float = lerpf(T.tune.kick_h0, T.tune.kick_h1, minf(up, 1.0)) + (1.2 if up >= 1.0 else 0.0)
+	var by := 0.3
+	var best := 99.0
+	var pick := 0.3
+	var k := 0.35
+	for n in 10:
+		var y := Shots.back(ball.p, ball.v, ball.s, k)
+		if y > 0.0 and y < Shots.OUT and absf(y - want) < best:
+			best = absf(y - want)
+			pick = k
+		if best < 0.12:
+			break
+		k += by if y < want else -by
+		by *= 0.7
+	ball.kick = pick
+	for n in 8:                      # a wide one must not sneak out over the side
+		if Shots.back(ball.p, ball.v, ball.s, ball.kick) < Shots.OUT:
+			break
+		ball.kick -= 0.12
+	return best < 0.6
 
 ## From kick_finish on a line that is wide enough for it goes out over the side, with all the jump there is and the drift on top.
 func _leaves_wide(most: float) -> bool:
