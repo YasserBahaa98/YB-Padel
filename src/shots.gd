@@ -1596,6 +1596,8 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		mv = Vector2(under.x, under.z) * 4.0 if under.length() > 0.1 else Vector2.ZERO
 		hold = 12
 	var best := m.best_contact(0, 90)
+	if T.K.SAVE in l.kind and m.exited > 0:      # wait for it to come down to where the footprints are meant for
+		best = m.chase_spot(0)[0]
 	var early: bool = l.get("wall", false) and l.has("charge") and not m.walled      # ready from the start, let go only after the glass
 	var may: bool = (not l.get("wall", false) or m.walled or early) and (T.K.SAVE not in l.kind or m.exited > 0) and (T.K.JUMP not in l.kind or m.bounces == 1)
 	var on := early or best > T.LEAD + int(T.K.JUMP in l.kind) if q.st == Pl.CHARGE else (may and q.st == Pl.IDLE and t.hit.is_empty() and best >= 0 and best <= T.LEAD + hold)

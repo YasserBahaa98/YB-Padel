@@ -371,7 +371,8 @@ func test_jump_smash() -> void:
 			elif r.spot and err == 0: h.ok(r.gone and r.won == 0, "perfect is an x4: %s" % r)
 			if err >= 14: h.ok(not r.hit, "far too early is a miss")
 			if err in [6, 10] and r.spot and g < T.tune.kick_high: h.ok(r.hit and r["in"], "0.2 s early and less is still a touch: %d" % err)
-			if absi(err) in [3, 4, 6, 10]: h.ok(not r.gone, "only perfect leaves")
+			if err > T.JUMP_OK[0] or err < -T.JUMP_OK[1]: h.ok(not r.gone, "only a well timed one leaves")
+			elif r.spot and g < T.tune.kick_high: h.ok(r.gone, "%d off still leaves: %s" % [err, r])
 		print("    %d%%, comes at %.1f m: %s" % [g * 100, jump(g, 0).y, " ".join(row)])
 	for err in [-6, -5, -4]:              # 0.1 s late and less: only just, and only a touch
 		var late := jump(0.78, err)
@@ -452,3 +453,30 @@ func test_only_a_great_drop_shot_leaves_by_the_door() -> void:
 					h.ok(m.last_kind == T.K.DROP and (pct >= 95 or not door), "%d%% from %.0f, %.1f aimed %.1f stays in" % [pct, x, z, ax])
 					h.ok(Shots.lands(m.ball.p, m.ball.v, m.ball.s).z < 0.0, "and still gets over")
 	h.ok(great > 5, "great ones still leave: %d" % great)
+
+## The touch back goes over whoever waits right at the net, however long they held or how fast they press.
+func test_the_jump_save_goes_over_them() -> void:
+	for y: float in [2.0, 2.3, 2.8, 3.4]:
+		for oz: float in [1.0, 1.5]:
+			for how in 2:
+				var m := MatchSim.new()
+				m.replays = false
+				m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.KICK; m.rally = 5; m.crossed = true; m.bounces = 1
+				m.pl[1].on = false; m.pl[3].on = false
+				var o := m.pl[2]
+				o.p = Vector3(0.2, 0, -oz); o.st = Pl.CHARGE; o.b = Inp.FLAT; o.charge = 1.0; o.t = 60
+				m.ball.p = Vector3(0, y, 0.6); m.ball.v = Vector3(0, -1, -6)
+				var q := m.pl[0]
+				q.p = Vector3(0, 0, 0.9); q.jump = true; q.over = true; q.last_q = 1.0; q.err = 5; q.az = 0.6; q.b = Inp.LOB
+				m._hit(0)
+				var hit := false
+				var land := Vector3.ZERO
+				for k in 140:
+					var c := m.best_contact(2, 90)
+					m.step([0, 0, Inp.pack(Vector2.ZERO, Vector2(0.1, 0.7), Inp.FLAT if (c < 0 or c > T.LEAD if how == 0 else k % 6 < 3) else 0), 0])
+					for e in m.events:
+						hit = hit or e.type == "hit" and e.slot == 2
+						if e.type == "ball" and e.hit == Ball.FLOOR and land == Vector3.ZERO: land = e.p
+					m.events.clear()
+					if hit or land != Vector3.ZERO: break
+				h.ok(not hit and Ball.inside(land) and land.z < -3.5, "met at %.1f, them %.1f m off, %s: hit %s, lands %s" % [y, oz, ["held", "hammered"][how], hit, land])

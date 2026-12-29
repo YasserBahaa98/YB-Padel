@@ -68,7 +68,7 @@ func test_it_fills_a_little_slower_towards_the_end() -> void:
 
 func test_quick_at_the_net() -> void:
 	var net := MatchSim.prep_time(T.K.VOLLEY, Vector3(0, 1, -3), Vector3(0, 0, 20), Vector3(0, 0, 3))
-	h.ok(net <= 16, "a volley between net players: %d ticks" % net)
+	h.ok(net <= T.QUICK_T, "a volley between net players: %d ticks" % net)
 	for x: Array in [[T.K.SMASH, 3.0], [T.K.VIBORA, 3.0], [T.K.FLAT, 9.2]]:
 		h.ok(MatchSim.prep_time(x[0], Vector3(0, 1, -3), Vector3(0, 0, 20), Vector3(0, 0, x[1])) == T.CHARGE_T, "but not for %s" % T.K_NAME[x[0]])
 
@@ -81,7 +81,7 @@ func test_height_and_direction() -> void:
 	h.ok(up.kmh > low.kmh * 1.2 and up.kmh > 95.0, "head height is a chance")
 	var poor := strike(Vector3(0.7, 1.6, 3.0), Vector3(0, -1, 10), 0.05, 0.3)
 	h.ok(poor.kmh < up.kmh * 0.7, "if you are ready for it: %.0f" % poor.kmh)
-	var glass := strike(Vector3(0.7, 1.7, 7.5), Vector3(0, -1, -7), 1.0, 1.0, Inp.FLAT, true)
+	var glass := strike(Vector3(0.7, 1.93, 7.5), Vector3(0, -1, -7), 1.0, 1.0, Inp.FLAT, true)
 	var drive := strike(Vector3(0.7, 0.9, 7.5), Vector3(0, -1, 7), 1.0, 1.0)
 	print("    off the glass at head height %s %.0f km/h, a drive %.0f" % [T.K_NAME[glass.kind], glass.kmh, drive.kmh])
 	h.ok(glass.kind == T.K.BAJADA and glass.kmh > 100.0, "a lob off the back glass is a bajada")
@@ -131,3 +131,44 @@ func test_defending() -> void:
 	for y: float in [0.2, 0.7]:
 		h.ok(absf(out.call(1.0, y, 8.0, true, Inp.LOB) - out.call(0.0, y, 8.0, true, Inp.LOB)) < 0.1, "a lob loses nothing")
 	h.ok(MatchSim.pressing(24.0, 3.0) == 1.0 and MatchSim.pressing(17.0, 3.0) == 0.0 and MatchSim.pressing(28.0, 8.0) == 0.0, "only a hard ball from the net is an attack")
+
+## After a bounce a ball at head height is no smash, a waited-out lob gives no pace, and only a bajada stays hard.
+func test_after_the_bounce() -> void:
+	for btn: int in [Inp.FLAT, Inp.TOP]:
+		for x: Array in [[2.1, 1, false, [T.K.FLAT]], [2.5, 1, false, [T.K.SMASH, T.K.KICK]], [2.1, 0, false, [T.K.SMASH, T.K.KICK]], [2.1, 1, true, [T.K.BAJADA]], [1.8, 1, true, [T.K.FLAT]]]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8)})
+			m.ball.p = Vector3(0.3, x[0], 8.0); m.bounces = x[1]; m.walled = x[2]
+			var q := m.pl[0]
+			q.charge = 1.0; q.last_q = 1.0; q.b = btn; q.az = 0.8; q.over = x[0] > T.OVER_MIN
+			h.ok(m.shot_kind(q, 0, false) in x[3], "%.1f m, bounced %d, glass %s" % x.slice(0, 3))
+	var v := []
+	for bite: float in [0.0, 0.5, 1.0]:
+		for walled: bool in [false, true]:
+			var m := MatchSim.new()
+			S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8)})
+			m.ball.p = Vector3(0.3, 1.93 if walled else 1.4, 8.0); m.ball.v = Vector3(0, 0, -2); m.bounces = 1; m.walled = walled; m.last_kind = T.K.LOB; m.bite = bite
+			var q := m.pl[0]
+			q.charge = 1.0; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.8
+			m._hit(0)
+			v.append(m.ball.v.length())
+	h.ok(v[0] > v[2] and v[2] > v[4] and v[1] > v[4] * 1.2 and absf(v[1] - v[5]) < 0.5, "drives slower the better the lob, bajadas not: %s" % [v])
+
+## A smash gets its pace from the backswing.
+func test_backswing() -> void:
+	var v := [0.0, 0.5, 1.0].map(func(c: float) -> float: return strike(Vector3(0.3, 2.6, 5.0), Vector3(0, -2, 8), c, 1.0).kmh)
+	h.ok(v[0] < 65.0 and v[1] > v[0] + 15.0 and v[2] > 115.0, "%s" % [v])
+
+## An easy ball at the net gives a volley its extra only as far as it is prepared; and from half a preparation on it is a vibora.
+func test_an_easy_volley_is_prepared() -> void:
+	var v := []
+	for x: Array in [[Inp.FLAT, 0.02, 1.7], [Inp.FLAT, 1.0, 1.7], [Inp.SLICE, 0.49, 2.6], [Inp.SLICE, 0.5, 2.6]]:
+		var m := MatchSim.new()
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.SLICE; m.rally = 4; m.crossed = true
+		m.ball.p = Vector3(0.6, x[2], 2.5); m.ball.v = Vector3(0, -2, 9)
+		var q := m.pl[0]
+		q.p = Vector3(0, 0, 2.9); q.charge = x[1]; q.last_q = 1.0; q.az = 0.7; q.b = x[0]; q.over = x[2] > T.OVER_MIN
+		m._hit(0)
+		v.append([m.ball.v.length() * 3.6, m.last_kind])
+	h.ok(v[0][0] < 74.0 and v[1][0] > 108.0, "volleys %s" % [v])
+	h.ok(v[2][1] == T.K.BANDEJA and v[3][1] == T.K.VIBORA and v[3][0] > 72.0, "bandeja, vibora %s" % [v])

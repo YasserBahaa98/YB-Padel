@@ -194,3 +194,38 @@ func test_the_moment_stays() -> void:
 				s.at = q.meet
 	print("    moved on %d of %d shots, fastest ball %.0f km/h" % [moved, shots, fast * 3.6])
 	h.ok(shots > 40 and moved < shots * 0.2 and fast < T.TOP + 0.5, "it stays where it was")
+
+## Three quick presses at the net and the swing finds nothing; one is enough, and further back it still only gets worse.
+func test_spamming_at_the_net_misses() -> void:
+	for x: Array in [[3.0, 6, 0], [3.0, 12, 0], [3.0, 0, 1], [8.0, 6, 1]]:
+		var hits := 0
+		for ph: int in 12:
+			var m := MatchSim.new()
+			m.replays = false
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.FLAT; m.rally = 5; m.crossed = false
+			m.pl[1].on = false
+			var r := Shots.solve(Vector3(0, 1.0, -8), Vector3(0.7, T.R, 9.0), 0.0, 0.0, 13.0, 0.9)
+			m.ball.p = Vector3(0, 1.0, -8); m.ball.v = r[0]; m.traj += 1
+			m.pl[0].p = Vector3(0, 0, x[0])
+			for k in 160:
+				var c := m.best_contact(0, 90)
+				var on: bool = k >= ph and (k - ph) % x[1] < x[1] / 2 if x[1] > 0 else k >= 8 + ph and (c < 0 or c > T.LEAD)
+				m.step([Inp.pack(Vector2.ZERO, Vector2(0, 0.7), Inp.FLAT if on else 0), 0, 0, 0])
+				if m.last_team == 0 or m.ph != MatchSim.Ph.RALLY: break
+			hits += int(m.last_team == 0)
+		print("    %.0f m from the net, a press every %d ticks: hit %d of 12" % [x[0], x[1], hits])
+		h.ok(hits > 5 if x[2] else hits == 0, "%s: %d" % [x, hits])
+
+## More preparation is never a slower smash.
+func test_a_smash_gets_faster() -> void:
+	for z: float in [3.0, 5.0, 7.0]:
+		var was := 0.0
+		for c in 11:
+			var m := MatchSim.new()
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.last_kind = T.K.LOB; m.crossed = true
+			m.ball.p = Vector3(0.3, 2.6, z); m.ball.v = Vector3(0, -8, 5)
+			var q := m.pl[0]
+			q.p = Vector3(0, 0, z + 0.3); q.charge = c * 0.1; q.last_q = 1.0; q.az = 0.7; q.b = Inp.FLAT; q.over = true
+			m._hit(0)
+			h.ok(m.ball.v.length() > was - 0.15, "%.0f m, %d0%%: %.1f after %.1f" % [z, c, m.ball.v.length(), was])
+			was = m.ball.v.length()

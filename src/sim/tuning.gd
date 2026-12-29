@@ -66,7 +66,7 @@ const GOOD := 4
 const SHOW := 36                   # the moment to let go is settled this many ticks ahead, and from then on it stays where it is
 const TIMING := 0.9                # share of a timing error that counts, on a jump at the net
 const CHARGE_T := 55               # ticks to a full preparation, counted from the moment the other side hits the ball
-const QUICK_T := 16                # in a fast rally at the net less will do, never less than this
+const QUICK_T := 24                # in a fast rally at the net less will do, never less than this
 const QUICK := 0.64                # there it takes this share of the ball's flight
 const PREP_0 := 0.4                # quality without any preparation, from perfect feet
 const FEET_0 := 0.55               # what the worst feet leave of the quality ...
@@ -95,6 +95,8 @@ const RECOVER := 9
 const RECOVER_BIG := 17
 const MASH_T := 30                 # a press this soon after the last one, with no shot of your own in between, is mashing ...
 const MASH := 0.15                 # ... each of them takes this share of the quality of the next shot ...
+const MASH_NET := 4.0              # m: this close to the net it is worse ...
+const MASH_MISS := 2               # ... a swing after this many presses too many finds nothing
 const MASH_REC := 5                # ... and makes a missed swing take this many ticks longer
 
 const ERR_ANGLE := 0.26            # rad of pull/push at worst timing
@@ -107,7 +109,7 @@ const K_NAME: Array[String] = ["SERVE", "DRIVE", "SLICE", "LOB", "BLOCK", "VOLLE
 # pace0, pace1 (avg m/s at no/full charge), topspin, sidespin, net clearance, depth min, depth max, kick, power weight
 const SHOT := {
 	K.SERVE:    [13.0, 24.0,   8.0,  0.0, 0.10, 4.2, 6.6, 0.0, 0.7],      # flat; the other two are in SERVES
-	K.FLAT:     [15.0, 27.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
+	K.FLAT:     [15.0, 25.0,   2.0,  0.0, 0.18, 4.0, 9.5, 0.0, 1.0],
 	K.SLICE:    [11.0, 16.0,  -6.0,  1.0, 0.28, 3.0, 9.4, 0.0, 0.45],
 	K.LOB:      [ 6.2,  6.2,   1.0,  0.0, 2.2,  6.4, 9.0, 0.0, 0.5],      # the rest is in TUNE
 	K.BLOCK:    [10.5, 10.5,  -2.0,  0.0, 0.35, 4.0, 9.0, 0.0, 0.2],
@@ -120,7 +122,7 @@ const SHOT := {
 	K.VIBORA:   [16.0, 22.0,  -3.0, 13.0, 0.18, 4.5, 9.4,  0.0, 0.75],
 	K.SAVE:     [13.0, 22.0,   2.0,  0.0, 0.25, 3.0, 9.0, 0.0, 0.8],
 	K.RULO:     [18.0, 23.0,   5.0,  0.0, 0.12, 2.4, 4.8, 0.0, 0.5],
-	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 2.4, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one leaves over the back wall, or tapped through a side door
+	K.JUMP:     [ 7.5,  7.5,  -2.0,  0.0, 0.35, 5.0, 5.0, 0.0, 0.0],      # the touch that only saves the point; a perfect one leaves over the back wall, or tapped through a side door
 	K.BAJADA:   [17.0, 29.0,   5.0,  0.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
@@ -204,10 +206,11 @@ const JUMP_BACK := 2.6             # ... to this far
 const JUMP_REACH := 2.0            # ... from no further off the footprints than this: they leap the rest of the way ...
 const JUMP_NEAR := 1.2             # ... and up to here it costs nothing; beyond, the touch gets weaker and wilder with every step
 const JUMP_LEAP := 12.0            # m/s
-const JUMP_HARD := 2.5             # up to this height the perfect moment is 3 ticks long as for any shot, above it 2
-const DOOR_ERR := 1                # tapped sideways out of the door instead: this many ticks off at most, whatever the height
+const JUMP_OK := [3, 2]            # the winner takes a release this many ticks early, and this many late
+const DOOR_ERR := 3                # tapped sideways out of the door instead: this many ticks off at most, whatever the height
 const DOOR_AIM := 0.15             # aimed at least this far to one side it goes for that door, else for the nearer one
 const JUMP_ERR := 5.0              # ticks off at which the touch back is as deep as it gets
+const JUMP_UP := 3.8               # m: the touch back climbs this high, over the racket of whoever waits right at the net
 const JUMP_REC := 34               # ticks until the feet are back and ready
 const FLAT_T := 30                 # ticks a perfect lob holds the net players on their heels ...
 const FLAT_NET := 5.0              # ... those closer to the net than this ...
@@ -235,7 +238,12 @@ const SCOOP := [0.2, 0.35, 0.15]   # m: a ball almost on the floor is only scoop
 const EASY_BALL := [14.0, 22.0]    # ... and only a slow one (m/s) gives itself up like that
 const WITH := 0.08                 # off the own glass it is on its way to them already: this much harder
 const ACROSS := 0.12               # flying fast across the body: this much softer
-const BAJADA_Y := 1.5              # off the glass and higher than this at contact: a bajada
+const BAJADA_Y := 1.9              # off the glass and higher than this at contact: a bajada
+const BOUNCE_SMASH := 2.3          # m: after a bounce only a ball this high can be smashed, below it is a normal shot
+const SMASH_SWING: Array[float] = [0.52, 0.7, 0.8, 0.8, 1.0]      # the share of its pace a flat smash has after 0, 25, 50, 75 and 100% of the backswing
+const BACKSWING := 0.52            # the same for a kick smash without any ...
+const KICK_SWING := 0.42           # ... which has all of it from this much on: that is a 65% one, which has to come home
+const LOB_SOFT := 0.25             # a perfect lob, once it has bounced, takes this share of the pace out of any return but a bajada, a poor one less
 const HARD_BACK := 9.5             # m from the net where "far behind" begins
 const HARD_UP := [1.3, 4.4]        # m: a block goes up to anywhere between these, more often low than high ...
 const HARD_PACE := [8.0, 14.0]     # ... no faster along the ground than anywhere between these, m/s ...

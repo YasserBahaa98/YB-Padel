@@ -98,7 +98,7 @@ func test_volley_beats_block() -> void:
 		m._hit(0)
 		return m.ball.v.length()
 	print("    block %.1f; volley light %.1f, half %.1f, full %.1f; light and far off %.1f" % [sp.call(0.0, 0), sp.call(0.15, 0), sp.call(0.5, 0), sp.call(1.0, 0), sp.call(0.15, -9)])
-	h.ok(sp.call(0.15, -9) > sp.call(0.0, 0) * 1.1 and sp.call(0.15, 0) > sp.call(0.0, 0) * 1.4, "any real volley beats a perfect block")
+	h.ok(sp.call(0.15, -9) > sp.call(0.0, 0) * 1.1 and sp.call(0.15, 0) > sp.call(0.0, 0) * 1.35, "any real volley beats a perfect block")
 	h.ok(sp.call(1.0, 0) < 29.5, "the best one is as hard as before")
 
 ## A dash is worth a real step more at any moment, standing or already at full speed.

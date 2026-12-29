@@ -491,7 +491,7 @@ func _player(i: int, inp: int) -> void:
 				_plan(i)
 		Pl.SWING:
 			if q.hit_at > 0 and tick == q.hit_at:
-				if _reachable(q) and (playable(i) or (serving and ph == Ph.TOSS)):
+				if not _wild(q) and _reachable(q) and (playable(i) or (serving and ph == Ph.TOSS)):
 					_hit(i)
 					q.rec = T.RECOVER_BIG if q.over else (4 if q.charge <= 0.0 else T.RECOVER)
 				else:
@@ -674,6 +674,16 @@ static func feet_at(p: Vector3, b: Vector3, k: int, z: float, over: bool) -> flo
 	step_ = T.GLIDE * T.STEP_T * T.DT                                # the perfect spot stays the same size until the ball is there, so the light never goes out under them
 	return clampf(1.0 - (gap.length() - step_ - set_) / ((T.REACH - set_) * (0.7 if over else 1.0)), 0.0, 1.0)
 
+## The share of its pace a flat smash gets from the backswing.
+static func swing_pace(charge: float) -> float:
+	var x := clampf(charge, 0.0, 1.0) * 4.0
+	var n := mini(int(x), 3)
+	return lerpf(T.SMASH_SWING[n], T.SMASH_SWING[n + 1], x - n)
+
+## Hammering the button at the net: this swing finds nothing.
+func _wild(q: Pl) -> bool:
+	return ph == Ph.RALLY and q.mash >= T.MASH_MISS and absf(q.p.z) < T.MASH_NET
+
 ## The button was released: look ahead along the ball's real path and commit to a contact tick.
 func _plan(i: int) -> void:
 	var q := pl[i]
@@ -687,7 +697,8 @@ func _plan(i: int) -> void:
 		_plan_serve(q)
 		ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": false})
 		return
-	var ok := ph == Ph.RALLY and team(i) != last_team and (not must_bounce or i == receiver())
+	var wild := _wild(q)
+	var ok := not wild and ph == Ph.RALLY and team(i) != last_team and (not must_bounce or i == receiver())
 	if ok and _plan_jump(i):
 		return
 	_tmp.copy_from(ball)
@@ -721,7 +732,7 @@ func _plan(i: int) -> void:
 			if costs[k] < 99.0 and costs[k] <= bc + 0.05 and (best < 0 or absi(k - T.LEAD) < absi(best - T.LEAD)):
 				best = k
 	var due := best                  # the moment they were shown; the timing is measured by it
-	if ph == Ph.RALLY:
+	if ph == Ph.RALLY and not wild:
 		var k := best_contact(i, 90)
 		due = k if k >= 0 and k < tr.size() else best
 		if q.meet > 0 and q.meet_tr == traj:
@@ -751,7 +762,7 @@ func _plan(i: int) -> void:
 	var why := ""
 	if q.hit_at == 0:
 		q.hx = q.p.x + 0.7 * z; q.hy = 1.0; q.hz = q.p.z - 0.4 * z
-		why = _why_missed(i)
+		why = "TOO MANY PRESSES" if wild else _why_missed(i)
 	ev("swing", {"slot": i, "ok": q.hit_at > 0, "over": q.over, "why": why})
 
 ## Why a swing finds nothing: a ball still on its way, one already going away from them, or one they cannot get to.
@@ -849,13 +860,14 @@ func shot_kind(q: Pl, tm: int, serving: bool) -> int:
 		return T.K.JUMP
 	if absf(q.p.x) > T.half_w:
 		return T.K.SAVE
-	if q.over:
+	var low := bounces > 0 and not walled and ball.p.y < T.BOUNCE_SMASH and not q.b & (Inp.LOB | Inp.SLICE | Inp.TOUCH)      # it only came up to the head: nothing to smash
+	if q.over and not low:
 		if q.b & Inp.LOB:
 			return T.K.LOB
 		if touch:
 			return T.K.DROP
 		if q.b & Inp.SLICE:
-			return T.K.VIBORA if c > 0.5 else T.K.BANDEJA
+			return T.K.VIBORA if c >= 0.5 else T.K.BANDEJA
 		if walled and bounces > 0:
 			return T.K.BAJADA
 		if q.b & Inp.TOP:
@@ -1010,7 +1022,7 @@ func cue(i: int, ahead := 0.0) -> Vector3:
 		var js := jump_spot(i) if bounces == 1 else [-1]
 		if js[0] == k:
 			foot = 1.0 if _jump_off(q, js) < T.JUMP_NEAR else 0.4
-			ok = 1
+			ok = T.JUMP_OK[1]
 		else:
 			var b := path_at(k)
 			foot = 1.0 if lit(i, 0.1) else feet_at(q.p, b, k, zs(team(i)), b.y > T.OVER_MIN)
@@ -1091,7 +1103,8 @@ func _hit(i: int) -> void:
 		heat = smoothstep(T.HOT[0], T.HOT[1], in_speed) * (1.0 if k == T.K.BLOCK else 0.7 - 0.4 * c)
 	# a poor ground shot or volley floats back short and soft
 	var weak := 0.0
-	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA]:
+	var under := not q.over or k in [T.K.FLAT, T.K.BLOCK]      # not struck as an overhead
+	if under and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA]:
 		weak = 0.5 * (1.0 - q.last_q) if k == T.K.BLOCK else clampf((0.65 - c) * 1.3, 0.0, 1.0)      # a tap is short on pace as it is
 
 	# target
@@ -1145,8 +1158,14 @@ func _hit(i: int) -> void:
 	if k == T.K.BLOCK or k == T.K.VOLLEY or k == T.K.CHIQUITA:
 		pace += minf(in_speed, 25.0) * 0.12
 	pace *= 1.0 - (0.1 if k == T.K.VOLLEY else 0.3) * weak - 0.35 * heat
-	if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.VOLLEY, T.K.BAJADA]:
-		pace *= ease_of(ball.p.y, ball.v, z)
+	var lobbed := last_kind == T.K.LOB and bounces > 0 and k in [T.K.FLAT, T.K.SLICE, T.K.BANDEJA, T.K.VIBORA, T.K.SMASH]      # waited out: there is no pace in it to use
+	if lobbed:
+		pace *= 1.0 - T.LOB_SOFT * bite
+	if under and k in [T.K.FLAT, T.K.SLICE, T.K.VOLLEY, T.K.BAJADA]:
+		var ease := ease_of(ball.p.y, ball.v, z)
+		if lobbed or k == T.K.VOLLEY and ease > 1.0:
+			ease = lerpf(1.0, ease, q.charge) if k == T.K.VOLLEY else minf(1.0, ease)      # an easy ball only helps a volley as far as it is prepared
+		pace *= ease
 		if k != T.K.SLICE:
 			pace *= saved(attack, ball.p.y, from, off_wall)
 	var top: float = d[2]
@@ -1167,12 +1186,12 @@ func _hit(i: int) -> void:
 	var side: float = d[3] * -z * signf(tx if absf(tx) > 0.3 else -z * q.side)
 	if k == T.K.SMASH or k == T.K.KICK:      # a really bad one is a present: slow, and it sits up
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], c if k == T.K.SMASH else grade)
-		pace *= lerpf(1.0, T.SITTER[2], bad)
+		pace *= minf(lerpf(1.0, T.SITTER[2], bad), lerpf(T.BACKSWING, 1.0, minf(q.charge / T.KICK_SWING, 1.0)) if k == T.K.KICK else swing_pace(q.charge))
 		clr += T.SITTER[3] * bad
 	if k == T.K.VOLLEY and last_kind in [T.K.SMASH, T.K.KICK]:      # a sitter leaves nothing to volley back hard: what pace there is, you prepare
 		var bad := 1.0 - smoothstep(T.SITTER[0], T.SITTER[1], bite)
 		pace *= lerpf(1.0, lerpf(T.SITTER_VOLLEY[0], T.SITTER_VOLLEY[1], q.charge), bad)
-	var air := T.AIR if not q.over and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
+	var air := T.AIR if under and k in [T.K.FLAT, T.K.SLICE, T.K.BLOCK, T.K.VOLLEY, T.K.BAJADA] else (T.DROP_AIR[0] if k == T.K.DROP else (T.DROP_AIR[1] if k == T.K.CHIQUITA else 99.0))
 	if kill:
 		sev = 1.0 - c
 		var into := Vector3(q.ax * T.half_w * 0.93, 0.45, z * 0.1)
@@ -1215,7 +1234,7 @@ func _hit(i: int) -> void:
 		top = 0.0
 		lob = false
 	var tap := k == T.K.JUMP and q.b & Inp.SLICE != 0         # sideways through the door instead of over the back wall
-	var gone := k == T.K.JUMP and q.last_q >= 1.0 and absi(q.err) <= T.DOOR_ERR if tap else k == T.K.JUMP and q.last_q >= 1.0 and q.err <= T.PERFECT and q.err >= (-T.PERFECT if ball.p.y <= T.JUMP_HARD else 0)
+	var gone := k == T.K.JUMP and q.last_q >= 1.0 and absi(q.err) <= T.DOOR_ERR if tap else k == T.K.JUMP and q.last_q >= 1.0 and q.err <= T.JUMP_OK[0] and q.err >= -T.JUMP_OK[1]
 	if k == T.K.JUMP:                # hammered down so hard that it leaves over their back wall, or just touched back over
 		perfect = gone
 		if gone:
@@ -1226,7 +1245,16 @@ func _hit(i: int) -> void:
 		else:
 			tgt = Vector3(q.ax * T.half_w * 0.6, T.R, -z * lerpf(d[5], d[6], minf(absf(q.err) / T.JUMP_ERR, 1.0)))
 			tgt.x = clampf(tgt.x + (Ball._h(tick * 3 + i, rally + 5) - 0.5) * 7.0 * far, 0.8 - T.half_w, T.half_w - 0.8)      # a leap from far off only just gets there
-			pace *= 1.0 - 0.3 * far
+			var up := maxf(T.JUMP_UP, ball.p.y + 0.3)      # over them, not into their racket
+			for n in 25:                 # one met low has to climb steeper to be over their racket as it crosses the net
+				var rise := sqrt(2.0 * T.G * (up - ball.p.y))
+				var fly := rise / T.G + sqrt(2.0 * up / T.G)
+				var t := fly * (absf(ball.p.z) + 0.05) / absf(tgt.z - ball.p.z)
+				pace = Vector2(tgt.x - ball.p.x, tgt.z - ball.p.z).length() / fly
+				if t > rise / T.G or ball.p.y + rise * t - 0.5 * T.G * t * t > T.Y_MAX + 0.1:
+					break
+				up += 0.1
+			top = 0.0
 	if k == T.K.SAVE and absf(ball.p.x) > T.half_w:
 		top = minf(top, 4.0)
 		if lob:                                  # still a lob: up there for a while
@@ -1337,7 +1365,7 @@ func _hit(i: int) -> void:
 	last_team = tm
 	last_slot = i
 	last_kind = k
-	bite = grade if k == T.K.KICK else c
+	bite = grade if k == T.K.KICK or last_kind == T.K.LOB else c
 	attack = pressing(ball.v.length(), from) if not serving else 0.0
 	bounces = 0
 	walled = false

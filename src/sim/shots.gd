@@ -89,7 +89,7 @@ static func solve(p: Vector3, target: Vector3, top: float, side: float, pace: fl
 		hit_net_y = r[1]
 		if r[1] >= clearance and v.length() <= T.TOP or tf >= air or tf > 3.0:
 			break
-		var tf2 := minf(tf * 1.07, air)
+		var tf2 := minf(tf * (1.07 if r[1] < clearance else clampf(v.length() / T.TOP * 1.001, 1.002, 1.07)), air)      # only just as much slower as the speed limit asks for
 		v = Vector3(v.x * tf / tf2, v.y + 0.5 * T.G * (tf2 - tf), v.z * tf / tf2)
 		tf = tf2
 	return [v, s, tf]

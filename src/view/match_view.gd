@@ -837,9 +837,9 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 	if mine:                               # the timing, if there is something to say about it, and how good the shot was
 		var soon: bool = e.err > 0
 		var late: bool = e.err < 0
-		if k == T.K.JUMP:                  # as the winner is judged: up high it takes nothing late
-			soon = e.err > T.PERFECT
-			late = e.err < (-T.PERFECT if e.p.y <= T.JUMP_HARD else 0)
+		if k == T.K.JUMP:                  # as the winner is judged
+			soon = e.err > T.JUMP_OK[0]
+			late = e.err < -T.JUMP_OK[1]
 		elif k != T.K.SERVE and not e.beaten:
 			soon = e.err > T.PERFECT if e.exact else e.err + T.LEAD > T.OPEN + 1
 			late = e.err < -T.PERFECT if e.exact else e.err + T.LEAD < T.LEAD_MIN

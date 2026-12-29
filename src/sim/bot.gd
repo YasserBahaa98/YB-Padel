@@ -60,7 +60,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if not goes and (js[3] - q.p).length() <= T.JUMP_REACH and m.bounces == 1 and m.ball.v.z * z < 0.0:      # from here any swing is a jump: not going up, leave it
 			return Inp.pack(Vector2.ZERO, aim, q.b if q.st == Pl.CHARGE else 0)
 		if goes:
-			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (2.4 + 9.0 * (1.0 - skill)))
+			var miss := roundi((_h(m.traj + 5, i + 43) - 0.5) * 2.0 * (5.0 + 9.0 * (1.0 - skill)))
 			var b := 0
 			var how := Inp.SLICE if _h(m.traj + 9, i + 61) < 0.4 else Inp.FLAT      # through the door, or over the back wall
 			if q.st == Pl.CHARGE:
@@ -149,7 +149,8 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 	var full := float(q.need - T.TAP)
 	var ready := (pick - T.LEAD - maxi(0, T.TAP - q.t)) / full + q.charge if q.st == Pl.CHARGE else (pick - T.LEAD - T.TAP - maxf(0.0, (stand - q.p).length() - 0.5) / T.SPEED * T.HZ) / full
 	var kind := Inp.TOP
-	if pb.y > T.OVER_MIN:
+	var high := pb.y > T.OVER_MIN and (m.path_bounces(pick) == 0 or pb.y >= T.BOUNCE_SMASH)      # off the floor it takes more to smash it
+	if high:
 		kind = [Inp.SLICE, Inp.SLICE, Inp.FLAT, Inp.TOP][int(r2 * 3.99)]
 		if ready > 0.6 and absf(pb.z) < KICK_IN and r2 < kick_share(absf(pb.z), able):      # an easy lob: everybody knows what to do with it
 			kind = Inp.TOP
@@ -161,7 +162,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		if r2 > 0.9:
 			kind |= Inp.TOUCH
 	if smart:
-		var c := _choose(m, tm, pb, m.path_bounces(pick) == 0, r, r2, ready, able)
+		var c := _choose(m, tm, pb, m.path_bounces(pick) == 0, high, r, r2, ready, able)
 		kind = c[0]
 		aim = c[1]
 	var slack := (stand - q.p).length() < 1.2
@@ -236,7 +237,7 @@ static func lob_share(near: float, attack: float, ready: float) -> float:
 	return lerpf(0.15, 0.3, smoothstep(4.0, 8.0, near)) + 0.2 * attack + (0.1 if ready > 0.7 else 0.0)
 
 ## The shot for a ball met at b: [buttons, aim]. `ready`: how far it will be prepared, 0..1.
-static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: float, ready: float, able: float) -> Array:
+static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, high: bool, r: float, r2: float, ready: float, able: float) -> Array:
 	var z := MatchSim.zs(tm)
 	var gap := 0.0                              # the lane that is furthest from both of them
 	var room := -1.0
@@ -255,7 +256,7 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, r: float, r2: f
 	var foes := _foes(m, tm, 5.5)
 	if absf(b.x) > T.half_w:
 		return [Inp.LOB if r < 0.6 else Inp.FLAT, Vector2(gap, 0.7)]
-	if b.y > T.OVER_MIN:
+	if high:
 		if ready > 0.6 and near < KICK_IN and r < kick_share(near, able):              # an easy lob is there to be finished
 			if r < 0.12:
 				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
