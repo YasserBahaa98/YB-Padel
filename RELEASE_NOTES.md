@@ -2,6 +2,15 @@
 
 What changed for players in each version, newest first. Everyone in a match needs the same version.
 
+## 2.5
+
+**Volleys**
+- A volley comes up a little higher off the floor, so a good one no longer dies at the glass so often. Its speed is the same.
+  - Backspin before: 3
+  - Backspin now: 2
+  - Extra bounce before: none
+  - Extra bounce now: up to 6%
+
 ## 2.4
 
 **Dash**

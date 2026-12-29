@@ -5,7 +5,7 @@ Windows only, Godot 4.7. No accounts and no paid services.
 
 ## Play
 
-1. Unzip `YB-Padel 2.4.zip` and keep the `.exe` and the `.dll` in the same folder.
+1. Unzip `YB-Padel 2.5.zip` and keep the `.exe` and the `.dll` in the same folder.
 2. Run `YB Padel.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The game is not signed.
 3. One person picks **Open the club** and shares the four-letter code. The host's PC runs the match, so pick whoever has the steadiest connection.
 4. Everyone else picks **Join with a code**.
@@ -114,7 +114,7 @@ At 40-40 the next point wins the game. The receivers can change sides with the l
 ./t.sh traffic            messages per second, and how far players and ball are from the truth (SEEDS=6 for averages)
 ./net_test.sh relay 60     the same with the direct line forbidden
 ./clip.sh                  films a labelled tour of the mechanics to build/mechanics.mp4 (needs ffmpeg)
-./build.sh                 build/YB-Padel 2.4.zip
+./build.sh                 build/YB-Padel 2.5.zip
 "Godot.exe" -- bench 2     frame rate on High (1 Medium, 0 Low)
 "Godot.exe" --fixed-fps 60 -- shot menu rally smash save lineup strips      pictures in shots/
 "Godot.exe" --fixed-fps 60 -- shot walk      plays through every menu and a match with real key, mouse and gamepad events

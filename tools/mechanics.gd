@@ -150,6 +150,7 @@ func _net() -> void:
 		{"as": "ranges", "max": 0.35, "unit": " s", "rows": [["Wins the point: early to late", 0.0, snappedf((T.JUMP_OK[0] + T.JUMP_OK[1]) * T.DT, 0.01)], ["Saves the point: early to late", 0.0, snappedf((T.JUMP_SOON + T.JUMP_LATE) * T.DT, 0.01)]]},
 		facts([["Wins", "%s early to %s late" % [s(T.JUMP_OK[0]), s(T.JUMP_OK[1])]], ["Saves", "%s early to %s late" % [s(T.JUMP_SOON), s(T.JUMP_LATE)]], ["Beside the ball", "up to %s for the win, %s for the save" % [m(T.JUMP_NEAR), m(T.JUMP_REACH)]],
 			["Ball up to %s high" % m(T.TAP_HIGH), "out over their back wall"], ["Ball from %s to %s" % [m(T.TAP_HIGH), m(T.JUMP_TOP)], "out over a side"], ["Higher", "nobody reaches it"]])])
+	card("At the net", "Bounce of a volley", "no", "Backspin keeps it low off the floor, so it reaches the glass low and dies there soon.", [facts([["Backspin", "%.0f (a slice has %.0f)" % [-T.SHOT[T.K.VOLLEY][2], -T.SHOT[T.K.SLICE][2]]], ["Extra bounce, up to", pc(T.SHOT[T.K.VOLLEY][7])]])])
 	card("At the net", "Volley off a poor smash", "no", "A sitter leaves no pace to use. What there is, you prepare.", [facts([["Without preparation", pc(T.SITTER_VOLLEY[0]) + " of a normal volley"], ["Fully prepared", pc(T.SITTER_VOLLEY[1])]])])
 
 func _defence() -> void:
