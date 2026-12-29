@@ -433,6 +433,7 @@ func _draw_arc() -> void:
 		_arc.draw_line(o + n * (r - 10.0), o + n * (r + 10.0), Color(1, 1, 1, _arc_a), 4.0, true)
 	elif _arc_p > 0.02:
 		bar.call(0.0, minf(_arc_p, 1.0), GREEN if _arc_p >= 0.99 else Color(ARC_COL, 0.95))
+		bar.call(0.492, 0.508, Color(UI.INK, 0.85))      # half way
 
 ## A ring that closes on the ball, for the balls that want the exact moment.
 func _draw_ring() -> void:

@@ -18,13 +18,13 @@ const HOW := {
 	],
 	"Attack": [
 		["High balls", "Stand on the footprints until they are green. Flat is hardest, slice keeps you at the net."],
-		["Kick smash", "{top}. Done well it comes back to your side, or leaves over the side (x3). Wide and short is a rulo into the fence."],
+		["Kick smash", "{top}. Straight it comes back over everyone, at an angle it leaves over the side (x3). Wide and short is a rulo into the fence."],
 		["x4", "Right at the net, tap a high ball down under you with flat or kick smash: out over the back."],
 		["Jump", "Their kick smash flies home? Wait within 1.5 m of the net, let go as the ring closes. A low ball goes out over their back wall, a high one over the side. From further back it is only a save."],
 	],
 	"Defend": [
 		["Glass", "Let it bounce, let it come off the glass, then play it."],
-		["Smashes", "At the net tap exactly when the ring closes, or let it go by and play it off the glass. Only a poor one can be hit back hard."],
+		["Smashes", "At the net tap exactly when the ball lights up, or let it go by and play it off the glass. Only a poor one can be hit back hard."],
 		["Lob", "After a hard attack your drives from the back are slower, a lob is not. Prepare it well, then run to the net."],
 		["Touch", "{touch} with {flat} is a chiquita, with slice a drop shot. Answer both with slice, or you lift them."],
 		["Exit save", "The ball left the cage? Run out of the side door and play it before it bounces twice."],
@@ -714,10 +714,10 @@ func _lessons() -> void:
 	v.add_child(top)
 	var first: Button
 	if lesson >= 0:
-		first = UI.btn("Keep going: " + str(Tutor.LESSONS[lesson].t).capitalize().replace("X 4", "X4"), show_page.bind(""), UI.MINT)
+		first = UI.btn("Keep going: " + str(Tutor.LESSONS[lesson].t).capitalize().replace("X 4", "X4").replace("X 3", "X3"), show_page.bind(""), UI.MINT)
 		top.add_child(first)
 		if lesson + 1 < Tutor.LESSONS.size():
-			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize().replace("X 4", "X4"), tutorial.emit.bind(lesson + 1), UI.MINT))
+			top.add_child(UI.btn("Next: " + str(Tutor.LESSONS[lesson + 1].t).capitalize().replace("X 4", "X4").replace("X 3", "X3"), tutorial.emit.bind(lesson + 1), UI.MINT))
 	else:
 		first = UI.btn("Start from the beginning", tutorial.emit.bind(-1), UI.MINT)
 		top.add_child(first)
@@ -732,7 +732,7 @@ func _lessons() -> void:
 		g.add_theme_constant_override("v_separation", 8)
 		v.add_child(g)
 		for i in range(part[1], part[2]):
-			var b := UI.btn("%d   %s" % [i + 1 - part[1], str(Tutor.LESSONS[i].t).capitalize().replace("X 4", "X4")], tutorial.emit.bind(i), UI.LEMON, 24)
+			var b := UI.btn("%d   %s" % [i + 1 - part[1], str(Tutor.LESSONS[i].t).capitalize().replace("X 4", "X4").replace("X 3", "X3")], tutorial.emit.bind(i), UI.LEMON, 24)
 			b.custom_minimum_size.x = 340
 			g.add_child(b)
 	var out := UI.btn("Back", back, UI.CORAL)

@@ -447,7 +447,7 @@ func _ball_at(p: Vector3, v: Vector3, spin: Vector3, dt: float) -> void:
 # ------------------------------------------------------------------ reading aids
 
 ## The ball itself says it: its own colour until the moment to let go, then it turns white in a small disc of green light.
-## A ball that wants the exact moment (a jump, a well hit smash or vibora) gets a ring on top that closes on it: closed is that moment,
+## A ball that wants the exact moment (a jump or a well hit vibora; a smash is too fast to read one) gets a ring on top that closes on it: closed is that moment,
 ## and it goes on closing at the same speed, inside the ball, for as long as it can still be hit late.
 func _signal(m: MatchSim, s: int, dt: float) -> void:
 	var c := Vector3(-1, 0, 0)
@@ -455,7 +455,7 @@ func _signal(m: MatchSim, s: int, dt: float) -> void:
 		c = m.cue(s, roll.alpha + SEE)
 	var was := green
 	_light(float(c.x >= 0.0 and c.y >= 0.98))      # from a bad spot it stays as it is: it can be hit, but not well
-	var on := c.x >= 0.0 and c.z < T.FREE
+	var on := c.x >= 0.0 and c.z < T.FREE and m.last_kind != T.K.SMASH and not (m.last_kind == T.K.KICK and m.bounces == 0)
 	_fair = on and (_fair or c.z > 6.0)
 	ring = c.z / RING if on and (c.z > 0.0 or green > 0.0 or _fair) else NO_RING
 	if green > was:
@@ -848,8 +848,6 @@ func _on_hit(e: Dictionary, rp: bool) -> void:
 			soon = e.err > T.PERFECT if e.exact else e.err + T.LEAD > T.OPEN + 1
 			late = e.err < -T.PERFECT if e.exact else e.err + T.LEAD < T.LEAD_MIN
 		var word := "PERFECT" if e.perfect else ("EARLY" if soon else ("LATE" if late else ""))
-		if e.no_way:
-			word = "LET IT BOUNCE"
 		var c := UI.LEMON if e.pct >= 0.72 else (UI.CREAM if e.pct >= 0.5 or k == T.K.BLOCK else UI.CORAL)      # a tap is never a high number
 		if e.perfect:
 			c = UI.MINT

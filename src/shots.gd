@@ -1191,7 +1191,7 @@ func clip() -> void:
 			["SMASH", "Left mouse on a high ball", over, {"btn": Inp.FLAT, "aim": Vector2(0.5, 0.9)}, K.SMASH],
 			["", "", 3, 2],
 			["KICK SMASH x4", "Right at the net, tapped straight down: out over the back wall", X4, {}, K.KICK, 2],
-			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.4), "opp": Vector3(-4, 0, -1), "opp2": Vector3(-3.4, 0, -4)}, K.KICK, 1],
+			["KICK SMASH x3", "E on a high ball, aimed wide: out over the side", over, {"btn": Inp.TOP, "aim": Vector2(0.6, 0.5), "opp": Vector3(-4, 0, -1), "opp2": Vector3(-3.4, 0, -4)}, K.KICK, 1],
 			["", "", 0, 1],
 			["EXIT SAVE", "Dash out of the side door and bring it back", SAVE, {}, K.SAVE, 1]]:
 		if e[0] == "":

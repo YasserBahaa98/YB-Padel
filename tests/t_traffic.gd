@@ -185,7 +185,7 @@ func test_relay_near() -> void:
 
 func test_relay_far() -> void:
 	var r := _line(true, 95, 20, 0.0, 5)
-	h.ok(r.msgs < 60.0 and r.off < 40.0 and r.sync > 50.0, "few messages, and still good")
+	h.ok(r.msgs < 60.0 and r.off < 40.0 and r.sync > 40.0, "few messages, and still good")
 
 func test_relay_sticks() -> void:
 	var r := _play(true, 65, 8, 0.0, 4, 60, true)

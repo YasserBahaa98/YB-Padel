@@ -16,4 +16,5 @@ YB PADEL
 Do not pass this zip outside the group: it holds our key to the rooms.
 T
 powershell -NoProfile -Command "Compress-Archive -Force -Path 'build/YB-Padel' -DestinationPath 'build/YB-Padel 2.1.zip'"
+"$G" --headless -s tools/mechanics.gd 2>&1 | grep "hidden mechanics\|ERROR"      # the owner's page of rules nobody sees, next to the build and not in the zip
 ls -la "build/YB-Padel 2.1.zip"

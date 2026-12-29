@@ -33,7 +33,7 @@ func test_kick_smash_scale() -> void:
 			h.ok(top < 3.4, "a poor one stays low: %.1f m" % top)
 			print("    from %s aim %.2f: %s" % [p, az, ys])
 			h.ok(ys[0] == 0.0 and ys[1] == 0.0 and ys[2] == 0.0, "a poor one stays over there: %s" % [ys])
-			h.ok(ys[3] > 0.8 and ys[3] < 2.3 and ys[5] > 2.3 and ys[5] < 3.4, "a decent one comes back, higher the better: %s" % [ys])
+			h.ok(ys[3] > 0.8 and ys[3] < 2.3 and ys[5] > 2.0 and ys[5] < 3.4, "a decent one comes back, higher the better: %s" % [ys])
 			h.ok(ys[6] > 3.0, "a perfect one is over everybody: %s" % [ys])
 	for i in 200:
 		var b := strike(Vector3(-4 + 0.04 * i, 2.7, 1.5 + 0.02 * i), Inp.TOP, 1.0, 0, Vector2(sin(i * 1.7) * 0.79, 0.3 + 0.003 * i), 0.4 + 0.002 * i).ball
@@ -215,7 +215,7 @@ func test_second_glass_costs_more() -> void:
 			b.p.y = 0.03
 			b.v.y = -2.0
 			h.ok(b.step(T.DT / T.SUB) == Ball.FLOOR and not b.tired, "fresh after the floor")
-		h.ok(out[1] < out[0] * (0.96 if sp < 8.0 else 0.75), "%.0f m/s in: %s out" % [sp, out])
+		h.ok(out[1] < out[0] * (0.96 if sp < 8.0 else 0.82), "%.0f m/s in: %s out" % [sp, out])
 
 ## Aimed at the side glass it is a normal kick smash and meets the glass, aimed at the fence in front of it a rulo.
 func test_rulo_only_into_the_fence() -> void:
@@ -255,7 +255,7 @@ func test_a_rising_great_kick_only_pops_up() -> void:
 			if m.ball.step(T.DT / T.SUB) == Ball.FLOOR: break
 		h.ok((q.last_k == T.K.LOB) == c[2], "bite %.1f vy %.0f: %s" % [c[0], c[1], T.K_NAME[q.last_k]])
 		if c[2]:
-			h.ok(apex > 4.0 and up.length() < 16.0 and m.ball.p.z < -3.0, "high %.1f m, slow %.0f km/h, lands at %.1f" % [apex, up.length() * 3.6, m.ball.p.z])
+			h.ok(apex > T.POP_UP[0] - 0.4 and apex < T.POP_UP[1] + 0.4 and up.length() < 16.0 and m.ball.p.z < -3.0, "high %.1f m, slow %.0f km/h, lands at %.1f" % [apex, up.length() * 3.6, m.ball.p.z])
 
 ## Two walls take the jump out of it: into the side glass no kick smash comes home, leaves or climbs.
 func test_side_glass_keeps_it_in() -> void:
@@ -425,14 +425,16 @@ static func tapped(x: float, y: float, aim: Vector2, rally := 4) -> MatchSim:
 	m._hit(0)
 	return m
 
-## Too high to hammer down it leaves over the side it is aimed at, the further back the deeper the aim, and nobody inside touches it.
+## Too high to hammer down it leaves over the side it is aimed at, anywhere between the doorway and the last side glass, and nobody inside touches it.
 func test_sideways_tap() -> void:
+	var ats := []
+	var n := 4
 	for x: float in [-4.6, -3.0, 0.0, 1.0, 4.6]:
 		for y: float in [2.95, 3.25, T.JUMP_TOP]:
 			for ax: float in [-1.0, -0.4, 0.0, 0.4, 1.0]:
-				var last := 0.0
-				for az: float in [0.26, 0.6, 0.95]:
-					var m := tapped(x, y, Vector2(ax, az))
+				for rep in 3:
+					n += 1
+					var m := tapped(x, y, Vector2(ax, 0.6), n)
 					var at := Vector3.ZERO
 					var kind := 0
 					for t in 400:
@@ -444,31 +446,43 @@ func test_sideways_tap() -> void:
 							h.ok(e.type != "hit" or m.exited > 0 or e.slot != 2, "touched inside the court")
 						m.events.clear()
 						if m.ph != MatchSim.Ph.RALLY or kind > 0: break
-					h.ok(kind == 1 and absf(at.z) > T.TAP_SIDE[0] - 0.1 and absf(at.z) < T.TAP_SIDE[1] + 0.3 and at.z < 0.0, "from %.1f, %.1f m high, aimed %.1f %.2f: kind %d at %s" % [x, y, ax, az, kind, at])
+					h.ok(kind == 1 and at.z < -T.DOOR and at.z > -T.HALF_L, "from %.1f, %.1f m high, aimed %.1f: kind %d at %s" % [x, y, ax, kind, at])
 					h.ok(signf(at.x) == (signf(ax) if ax != 0.0 else (1.0 if x >= 0.0 else -1.0)), "over the wrong side")
-					h.ok(absf(at.z) >= last - 0.1, "a deeper aim leaves further back")
-					last = absf(at.z)
+					ats.append(-at.z)
+	ats.sort()
+	print("    leaves %.1f to %.1f m from the net, middle %.1f" % [ats[0], ats[-1], ats[ats.size() / 2]])
+	h.ok(ats[0] < 3.0 and ats[-1] > 8.5, "anywhere along the side")
 
-## Hammered down, not dropped: quick to the floor, hardly higher than the fence, and never twice as far outside.
+## Hammered down, not dropped: quick to the floor, from just over the fence to 3 m above it, and never twice as far outside.
 func test_a_sideways_tap_is_quick() -> void:
+	var overs := []
 	for x: float in [-3.0, 0.0, 3.0]:
 		var outs := []
-		for n in 8:
+		var pace := []
+		for n in 40:
 			var b := tapped(x, 3.1, Vector2(0.9, 0.6), 4 + n).ball
+			pace.append(b.v.length() * 3.6)
 			var bn := 0
 			var down := 0.0
 			var top := 0.0
+			var wall := 3.0
 			for i in 600:
 				var e := b.step(T.DT / T.SUB)
 				if bn == 1: top = maxf(top, b.p.y)
+				if e == Ball.EXIT: wall = Ball.wall_h(b.p.z)
 				if e == Ball.FLOOR:
 					bn += 1
 					if bn == 2: break
 					down = i * T.DT / T.SUB
 			outs.append(snappedf(absf(b.p.x) - T.half_w, 0.1))
-			h.ok(down < 0.42 and top < 4.3, "%.2f s to the floor, %.1f m high" % [down, top])
-		print("    from x %.0f it lands this far outside: %s" % [x, outs])
-		h.ok(outs.min() > 0.8 and outs.max() < 7.5 and outs.max() - outs.min() > 0.5, "different every time: %s" % [outs])
+			overs.append(top - wall)
+			h.ok(down < 0.42 and top - wall < T.TAP_OVER + 0.6, "%.2f s to the floor, %.1f m high" % [down, top])
+		outs.sort(); pace.sort()
+		print("    from x %.0f it lands %.1f to %.1f m outside, tapped at %.0f / %.0f / %.0f km/h" % [x, outs[0], outs[-1], pace[0], pace[20], pace[-1]])
+		h.ok(outs[0] > 0.5 and outs[-1] < 9.5 and outs[-1] - outs[0] > 0.5, "different every time: %s" % [outs])
+	overs.sort()
+	print("    climbs %.1f to %.1f m above the fence, middle %.1f" % [overs[0], overs[-1], overs[60]])
+	h.ok(overs[0] < 0.8 and overs[-1] > 2.2, "low and high ones")
 
 ## Whoever is right at that door and starts at once can save some. From the back of the court nobody can.
 func test_a_sideways_tap_can_be_run_after() -> void:
@@ -496,7 +510,7 @@ func test_a_sideways_tap_can_be_run_after() -> void:
 					m.events.clear()
 					if m.last_slot == 2 or m.ph != MatchSim.Ph.RALLY: break
 	print("    saved from near the door %d of 36, from the back %d of 36" % got)
-	h.ok(got[0] >= 5 and got[0] < 24 and got[1] <= 2, "sometimes: %s" % [got])
+	h.ok(got[0] >= 4 and got[0] < 26 and got[1] <= 4, "sometimes: %s" % [got])
 
 ## A perfect x4 is out: neither the jump nor the smash tapped down can be touched on its way, and a rewound match still knows it.
 func test_nobody_touches_an_x4() -> void:
@@ -573,46 +587,86 @@ func test_the_jump_save_goes_over_them() -> void:
 					if hit or land != Vector3.ZERO: break
 				h.ok(not hit and Ball.inside(land) and land.z < -3.5, "met at %.1f, them %.1f m off, %s: hit %s, lands %s" % [y, oz, ["held", "hammered"][how], hit, land])
 
-## In the air a good kick smash cannot be stopped in front of the service line, whatever the moment. With the feet behind it any moment will do, and it is never more than a block.
+## In the air a kick smash wants the same moment as a flat one, everywhere on the court, and goes back slowly. Once it has bounced any moment will do.
 func test_who_stops_a_kick_smash() -> void:
-	for c: Array in [[0.3, 3.0, true], [0.65, 3.0, false], [0.9, 3.0, false], [0.9, 6.4, false], [0.65, 7.4, true], [1.0, 7.4, true]]:
-		for err: int in [-3, 0, 3, 8]:
-			for load: float in [0.0, 1.0]:
-				var m := MatchSim.new()
-				m.replays = false
-				m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.KICK; m.bite = c[0]
-				m.ball.p = Vector3(0.7, 1.2, c[1] - 0.4); m.ball.v = Vector3(0, -3, 19)
-				var q := m.pl[0]
-				q.p = Vector3(0, 0, c[1]); q.charge = load; q.err = err; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.7; q.side = 1
-				m._hit(0)
-				var speed := m.ball.v.length()
-				var over := false
-				for i in 600:
-					var e := m.ball.step(T.DT / T.SUB)
-					if e != Ball.NONE and e != Ball.CORD:
-						over = e == Ball.FLOOR and m.ball.p.z < 0.0
-						break
-				h.ok(over == c[2], "%d%% met %.1f m from the net, %d off, load %.0f: back %s" % [c[0] * 100, c[1], err, load, over])
-				if c[2] and c[0] > 0.4: h.ok(speed < 16.0, "only a block: %.0f m/s" % speed)
-
-## No ring on it, unless it can be stopped with the right moment.
-func test_no_ring_on_a_kick_smash_from_the_back() -> void:
-	for at: float in [3.0, 5.0, 7.8, 8.4]:
-		for bite: float in [0.5, 0.75, 0.95]:
+	for z: float in [1.5, 3.0, 6.5, 7.6, 9.0, 9.8]:
+		for g: float in [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]:
+			var v := Vector3(0, -2, 24)
+			h.ok(MatchSim.block_ok(T.K.KICK, g, v, z, 1.0) == MatchSim.block_ok(T.K.SMASH, g, v, z, 1.0), "%.0f%% at %.1f m" % [g * 100, z])
+			h.ok(MatchSim.block_ok(T.K.KICK, g, v, z, 1.0, true) == T.FREE, "after the bounce")
+	for c: Array in [[0.3, 3.0, 8, true], [0.9, 3.0, 0, true], [0.9, 3.0, 1, false], [0.9, 3.0, -1, false], [0.9, 9.4, 3, true]]:
+		for load: float in [0.0, 1.0]:
 			var m := MatchSim.new()
 			m.replays = false
-			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 4; m.last_kind = T.K.KICK; m.bite = bite
-			m.ball.p = Vector3(0, 2.7, -3)
-			var r := Shots.solve(m.ball.p, Vector3(0.75, 0, 6.6), 11.0, 0.0, 20.0, 0.2)
-			m.ball.v = r[0]; m.ball.s = r[1]; m.ball.kick = 0.45; m.traj += 1
-			for i in [1, 3]: m.pl[i].on = false
-			m.pl[0].p = Vector3(0, 0, at)
-			var ring := false
-			while m.bounces < 2 and m.ph == MatchSim.Ph.RALLY and not m.walled:
-				var c := m.cue(0)
-				ring = ring or c.x >= 0.0 and c.z < T.FREE
-				m.step([0, 0, 0, 0])
-			h.ok(ring == (at < T.SERVICE and bite < T.KICK_STOP), "%.1f m, %d%%: ring %s" % [at, bite * 100, ring])
+			m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5; m.last_kind = T.K.KICK; m.bite = c[0]
+			m.ball.p = Vector3(0.7, 1.2, c[1] - 0.4); m.ball.v = Vector3(0, -3, 19)
+			var q := m.pl[0]
+			q.p = Vector3(0, 0, c[1]); q.charge = load; q.err = c[2]; q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.7; q.side = 1
+			m._hit(0)
+			var speed := m.ball.v.length()
+			var over := false
+			for i in 600:
+				var e := m.ball.step(T.DT / T.SUB)
+				if e != Ball.NONE and e != Ball.CORD:
+					over = e == Ball.FLOOR and m.ball.p.z < 0.0
+					break
+			h.ok(over == c[3], "%d%% met %.1f m from the net, %d off, load %.0f: back %s" % [c[0] * 100, c[1], c[2], load, over])
+			if c[3] and c[0] > 0.4: h.ok(speed < 16.0, "only a block: %.0f m/s" % speed)
+
+## The jump goes by the quality, the rest is flight: straight home as high as it has earned, lower and lower on a wider line, then out over the side.
+## Nothing under 93% ever flies home out of reach, nothing under 86% ever leaves.
+func test_a_kick_smash_flies_as_it_must() -> void:
+	for z: float in [2.8, 4.0, 5.5]:
+		for g: float in [0.7, 0.8, 0.86, 0.9, 0.93, 1.0]:
+			var row := []
+			for i in range(-8, 9):
+				var m := strike(Vector3(0, 2.7, z), Inp.TOP, 1.0, 0, Vector2(i * 0.1, MatchSim.kick_best(z) / 10.0), g)
+				var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick) if m.last_kind == T.K.KICK else -1.0
+				row.append(y)
+			print("    from %.1f m, %d%%, left to right: %s" % [z, g * 100, " ".join(row.map(func(y: float) -> String: return "rulo" if y < 0.0 else ("x3" if y >= Shots.OUT else ("-" if y == 0.0 else "%.1f" % y))))])
+			h.ok(row[8] > 0.8 and row[8] < 7.0, "straight it comes home")
+			h.ok(row[4] < row[8] - 0.15, "to the left it comes home lower: %.1f, straight %.1f" % [row[4], row[8]])
+			h.ok(row.has(Shots.OUT) == (g >= 0.86), "over the side from 86%")
+	for i in 600:
+		var g := 0.66 + 0.26 * fmod(i * 0.618, 1.0)
+		var m := strike(Vector3(-3.0 + 0.01 * i, 2.7, 0.8 + fmod(i * 0.37, 6.0)), Inp.TOP, 1.0, 0, Vector2(sin(i * 1.7) * 0.78, 0.3 + 0.6 * fmod(i * 0.77, 1.0)), g)
+		var y := Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+		if m.last_kind == T.K.KICK and y < Shots.OUT:
+			h.ok(y < T.JUMP_TOP, "%d%% from %.1f m aimed %.1f comes home %.1f m high" % [g * 100, m.pl[0].p.z, m.pl[0].az * 10, y])
+
+## A little more or a little less drift every time.
+func test_the_drift_is_never_the_same() -> void:
+	var xs := []
+	for n in 60:
+		var m := MatchSim.new()
+		S.setup(m, {"to": Vector3(0, 0, 5), "at": Vector3(0, 0, 8.4)})
+		m.bounces = 1; m.tick = 100 + n * 7
+		m.ball.p = Vector3(0, 2.7, 3.5)
+		var q := m.pl[0]
+		q.p = Vector3(0, 0, 3.5); q.charge = 0.8; q.last_q = 1.0; q.az = 0.6; q.b = Inp.TOP; q.over = true
+		m._hit(0)
+		var gone := 0
+		while gone < 2 and m.ball.p.z <= 3.6 and (gone == 0 or m.ball.p.z < 0.0): gone += int(m.ball.step(T.DT / T.SUB) == Ball.FLOOR)
+		xs.append(m.ball.p.x)
+	xs.sort()
+	print("    drifts %.1f to %.1f m to the right on its way to the net, middle %.1f" % [xs[0], xs[-1], xs[30]])
+	h.ok(xs[0] > 0.2 and xs[-1] - xs[0] > 0.3 and xs[-1] < xs[30] * 1.6, "a slight range")
+
+## A missed swing is over after 0.4 s, every quick press more makes it longer, and none of them misses by itself.
+func test_a_miss_takes_time() -> void:
+	for late in 2:
+		var m := MatchSim.new()
+		m.replays = false
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 4
+		m.ball.p = Vector3(0, 30, -8)
+		m.step([Inp.pack(Vector2.ZERO, Vector2.ZERO, Inp.FLAT), 0, 0, 0])
+		if late: m.pl[0].mash = 2
+		var n := 0
+		for i in 80:
+			m.step([0, 0, 0, 0])
+			n += 1
+			if m.pl[0].st == Pl.IDLE: break
+		h.ok(absi(n - (24 + late * 10)) <= 1, "ready again after %d ticks" % n)
 
 ## Everybody is right handed: off their back glass it drifts to the hitter's right, from both ends, and hardly bends before.
 func test_kick_smash_drifts_right() -> void:
@@ -666,3 +720,36 @@ func test_a_tap_blocks_a_bajada() -> void:
 			for t in 600:
 				if m.ball.step(T.DT / T.SUB) == Ball.FLOOR: break
 			h.ok(m.last_kind == T.K.BLOCK and m.ball.p.z < -1.0 and v < 15.5, "%s, %.0f m/s, lands %.1f" % [T.K_NAME[m.last_kind], v, m.ball.p.z])
+
+## How high and how deep a pop-up goes nobody can tell.
+func test_a_pop_up_is_a_lottery() -> void:
+	var tops := []
+	var deep := []
+	for n in 60:
+		var m := MatchSim.new()
+		m.replays = false; m.tick = 500 + n * 37
+		m.ph = MatchSim.Ph.RALLY; m.last_team = 1; m.last_slot = 2; m.rally = 5 + n % 7; m.last_kind = T.K.KICK; m.bite = 0.8; m.bounces = 1
+		m.ball.p = Vector3(0.3, 1.0 + 0.1 * (n % 8), 5.0 + n % 5); m.ball.v = Vector3(0, 3, 6)
+		var q := m.pl[0]
+		q.p = Vector3(-0.4, 0, m.ball.p.z + 0.4); q.charge = 0.2 * (n % 6); q.last_q = 1.0; q.b = Inp.FLAT; q.az = 0.75; q.side = 1
+		m._hit(0)
+		var top := 0.0
+		while m.ball.step(T.DT / T.SUB) != Ball.FLOOR: top = maxf(top, m.ball.p.y)
+		tops.append(top); deep.append(-m.ball.p.z)
+	tops.sort(); deep.sort()
+	print("    %.1f to %.1f m high, lands %.1f to %.1f m deep" % [tops[0], tops[-1], deep[0], deep[-1]])
+	h.ok(tops[0] > 3.2 and tops[0] < 4.2 and tops[-1] > 5.8 and tops[-1] < 6.8, "any height")
+	h.ok(deep[0] > 3.0 and deep[0] < 4.5 and deep[-1] > 7.0 and deep[-1] < 8.5, "any depth")
+
+## A flat smash climbs higher than it did by its bounce alone.
+func test_a_flat_smash_bounces_up() -> void:
+	var tops := []
+	for z: float in [1.5, 2.5, 3.5, 5.0]:
+		for az: float in [0.3, 0.45, 0.6, 0.75, 0.9]:
+			var m := strike(Vector3(0.2, 2.7, z), Inp.FLAT, 1.0, 0, Vector2(0.1, az))
+			if m.last_kind != T.K.SMASH: continue
+			Shots.back(m.ball.p, m.ball.v, m.ball.s, m.ball.kick)
+			tops.append(Shots.top)
+	tops.sort()
+	print("    a full one climbs %.1f m in the middle, %.1f at most" % [tops[tops.size() / 2], tops[-1]])
+	h.ok(tops[tops.size() / 2] > 2.4 and tops[-1] < 6.5, "%s" % [tops])

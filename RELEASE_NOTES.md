@@ -12,7 +12,7 @@ What changed for players in each version, newest first. Everyone in a match need
 - Distance to the net to win the point. Where you stand should matter. From further back you only save it.
   - Before: up to 2.4 m
   - Now: up to 1.5 m
-- A ball higher than 2.9 m goes out over the side, where you aim it. It is a fast tap down, and how far outside it lands is different every time. Only someone right at the side door has a chance to save it.
+- A ball higher than 2.9 m goes out over the side. You choose left or right, the exact direction, height and distance are different every time. Only someone right at the side door has a chance to save it.
 - Letting go for the winner. Slightly early was missed too often.
   - Before: 0.03 s early to 0.03 s late
   - Now: 0.05 s early to 0.03 s late
@@ -24,18 +24,25 @@ What changed for players in each version, newest first. Everyone in a match need
   - None: 55 km/h
   - Half: 100 km/h
   - Full: 129 km/h
-- A well hit flat smash bounces higher.
-- A flat smash can come back over the net, but never higher than 0.5 m above it. It was held back completely.
+- A well hit flat smash bounces about 30% higher.
+- A flat smash can come back over the net, but never higher than 1 m above it. It was held back completely.
 - A rushed kick smash is slower.
-- A kick smash drifts a little to the right of whoever hit it once it comes off the glass, because everyone is right-handed.
-- A kick smash of 60% or better cannot be volleyed or blocked near the net. Stay behind the service line or let it bounce. No ring shows on it there.
+- A kick smash drifts a little to the right of whoever hit it once it comes off the glass, because everyone is right-handed. A bit more or less every time.
+- A kick smash now follows real flight. Hit straight it comes home highest. At an angle it has further to go and crosses the net lower, or leaves over the side from 86%.
+- A kick smash under 93% can no longer fly home out of reach.
+- No ring on flat and kick smashes. They are too fast to read it. The ball still lights up.
+- A great kick smash that is still going up can only be popped up, now at a random height and depth.
+  - Before: about 8.7 m high
+  - Now: 3.5 to 6.5 m high
 - Bandeja or vibora now depends on preparation.
   - Under 60%: bandeja, a little faster than before
   - 60% and more: vibora
 - After a bounce, the ball has to be 2.3 m high to smash it.
 
 **At the net**
-- The third quick press in a row misses. Hammering the button was too strong.
+- Recovery after a missed swing. Hammering the button was too strong.
+  - Before: 0.3 s
+  - Now: 0.4 s
 - Time for a full preparation in a quick exchange. Same reason.
   - Before: 0.27 s
   - Now: 0.4 s
@@ -52,7 +59,7 @@ What changed for players in each version, newest first. Everyone in a match need
 - Drives are slightly slower at the top.
 - The second glass takes less speed out of the ball.
   - Before: up to 35%
-  - Now: up to 28%
+  - Now: up to 20%
 
 **Serve and drop shot**
 - The slice serve bounces a little higher. It was too hard to return.
@@ -60,7 +67,8 @@ What changed for players in each version, newest first. Everyone in a match need
 - Fixed: holding a button before the serve could serve from the wrong place.
 
 **Bots and tutorial**
-- Both follow all the new rules.
+- Both follow all the new rules. New lesson: the x3 challenge.
+- The preparation arc has a small mark at 50%.
 - The chiquita is shown as Ctrl + left click. It is easier than Ctrl + E, which still works.
 - The coach stands still while you serve and relaxes after hitting the ball.
 

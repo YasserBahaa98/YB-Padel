@@ -195,9 +195,9 @@ func test_the_moment_stays() -> void:
 	print("    moved on %d of %d shots, fastest ball %.0f km/h" % [moved, shots, fast * 3.6])
 	h.ok(shots > 40 and moved < shots * 0.2 and fast < T.TOP + 0.5, "it stays where it was")
 
-## Three quick presses at the net and the swing finds nothing; one is enough, and further back it still only gets worse.
-func test_spamming_at_the_net_misses() -> void:
-	for x: Array in [[3.0, 6, 0], [3.0, 12, 0], [3.0, 0, 1], [8.0, 6, 1]]:
+## Hammering still finds the ball, at the net too: it only makes the shot worse.
+func test_spamming_still_hits() -> void:
+	for x: Array in [[3.0, 6], [3.0, 12], [3.0, 0], [8.0, 6]]:
 		var hits := 0
 		for ph: int in 12:
 			var m := MatchSim.new()
@@ -214,7 +214,7 @@ func test_spamming_at_the_net_misses() -> void:
 				if m.last_team == 0 or m.ph != MatchSim.Ph.RALLY: break
 			hits += int(m.last_team == 0)
 		print("    %.0f m from the net, a press every %d ticks: hit %d of 12" % [x[0], x[1], hits])
-		h.ok(hits > 5 if x[2] else hits == 0, "%s: %d" % [x, hits])
+		h.ok(hits > 5, "%s: %d" % [x, hits])
 
 ## More preparation is never a slower smash.
 func test_a_smash_gets_faster() -> void:
