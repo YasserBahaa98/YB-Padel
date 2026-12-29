@@ -3,12 +3,7 @@ class_name Lab extends Tutor
 ## the ball did in figures. The kick smash is all machine: click where it is struck and where it lands, then hit it as often as you like. Nothing here reaches a match; "Copy numbers" is how a good set gets into T.TUNE.
 
 static var file := "user://lab.cfg"
-const SAVED := 1                 # one more whenever T.MIXED_TUNE changes
-const NOT_IN := {T.Idea.A: ["kick_aim", "kick_h0", "kick_h1", "kick_jump"], T.Idea.MIXED: ["kick_aim"]}      # sliders a version has no use for
-const IDEAS := [[T.Idea.OLD, "2.0", "86% goes over the side from anywhere."],
-	[T.Idea.A, "Idea A", "Quality and the length of the flight decide."],
-	[T.Idea.B, "Idea B", "In matches now. Deeper or further back needs more."],
-	[T.Idea.MIXED, "Mixed", "Your zones. Outside them it loses quality."]]
+const SAVED := 2                 # one more whenever the normal numbers of the kick smash change: what was saved before is dropped
 const TABS := [["Kick smash", "KICK SMASH", "kick_"], ["Lob", "THE LOB", "lob_"]]
 
 var _tab := 0
@@ -29,9 +24,8 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	if c.load(file) == OK:
 		for k: String in T.TUNE:
-			T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
-	if c.get_value("lab", "saved", 0) != SAVED:      # by an older build: take the new normals
-		T.pick_idea(roundi(T.tune.kick_idea))
+			if c.get_value("lab", "saved", 0) == SAVED or not k.begins_with("kick_"):
+				T.tune[k] = clampf(float(c.get_value("tune", k, T.TUNE[k][1])), T.TUNE[k][2], T.TUNE[k][3])
 	_side = UI.panel(0.88, 20)
 	_side.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_side.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -103,37 +97,23 @@ func _build() -> void:
 		top.add_child(_button(TABS[i][0], _open.bind(i), UI.MINT if i == _tab else UI.LEMON))
 		(top.get_child(i) as Button).modulate.a = 1.0 if i == _tab else 0.6
 	_box.add_child(top)
-	if _tab == 0:
-		var about := ""
-		var row := UI.hbox(8)
-		for one: Array in IDEAS:
-			var on: bool = roundi(T.tune.kick_idea) == one[0]
-			var b := _button(one[1], func() -> void:
-				T.pick_idea(one[0])
-				_save()
-				_build(), UI.MINT if on else UI.LEMON)
-			b.modulate.a = 1.0 if on else 0.6
-			row.add_child(b)
-			if on: about = one[2]
-		_box.add_child(row)
-		_box.add_child(UI.label(about, 19, UI.CREAM, 500, 90))
 	for k: String in T.TUNE:
-		if k.begins_with(TABS[_tab][2]) and k != "kick_idea" and k not in NOT_IN.get(roundi(T.tune.kick_idea), []):
+		if k.begins_with(TABS[_tab][2]):
 			var e: Array = T.TUNE[k]
 			_row(e[0], e[2], e[3], T.tune[k], func(x: float) -> String: return "%.2f" % x if e[3] < 10.0 else "%.1f" % x, func(x: float) -> void:
 				T.tune[k] = x
 				_save())
 	var low := UI.hbox(10)
-	low.add_child(_button("Back to normal", func() -> void:      # the numbers, not the version
+	low.add_child(_button("Back to normal", func() -> void:
 		for k: String in T.TUNE:
-			if k.begins_with(TABS[_tab][2]) and k != "kick_idea":
-				T.tune[k] = T.normal(k, roundi(T.tune.kick_idea))
+			if k.begins_with(TABS[_tab][2]):
+				T.tune[k] = T.TUNE[k][1]
 		_save()
 		_build(), UI.CORAL))
 	low.add_child(_button("Copy numbers", func() -> void:
 		var s := "YB Padel shot lab"
 		for k: String in T.TUNE:
-			s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.normal(k, roundi(T.tune.kick_idea))]
+			s += "\n%s = %.3f   (%s, normal %.2f)" % [k, T.tune[k], T.TUNE[k][0], T.TUNE[k][1]]
 		DisplayServer.clipboard_set(s)
 		hud.toast("Copied. Paste it anywhere."), UI.MINT))
 	_box.add_child(low)

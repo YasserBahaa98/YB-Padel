@@ -125,21 +125,17 @@ const SHOT := {
 	K.BAJADA:   [17.0, 29.0,  -0.5,  4.0, 0.16, 4.0, 9.4, 0.0, 1.0],
 }
 
-enum Idea { A, B, MIXED, OLD }      # what decides over a kick smash: T.tune.kick_idea
-
 ## The numbers of the kick smash and the lob. The shot lab changes them live; everywhere else they are these defaults.
 ## name: [what the slider says, value, from, to]
 const TUNE := {
 	"kick_p0": ["Power of a bad one, m/s", 21.0, 12.0, 35.0],
 	"kick_p1": ["Power of a great one, m/s", 28.0, 15.0, 42.0],
-	"kick_aim": ["Quality lost per m off target", 0.11, 0.0, 0.4],
 	"kick_cross": ["Comes back over the net from", 0.65, 0.3, 1.0],
-	"kick_finish": ["Full flight, x3 from", 0.86, 0.5, 1.0],
+	"kick_finish": ["Full flight, x3 from", 0.88, 0.5, 1.0],
 	"kick_high": ["Too high to jump at the net from", 0.925, 0.65, 1.0],      # shown as 93%
 	"kick_h0": ["Net height, just enough, m", 1.4, 1.0, 4.0],
 	"kick_h1": ["Net height, nearly perfect, m", 3.1, 1.0, 5.0],
 	"kick_jump": ["Jump at full flight", 0.56, 0.1, 1.2],
-	"kick_idea": ["Version: 0 idea A, 1 idea B, 2 mixed, 3 like 2.0", 1.0, 0.0, 3.0],      # Idea: four buttons in the lab, until one of them is chosen
 	"lob_t0": ["Flight of a bad one, s", 2.55, 1.0, 3.0],
 	"lob_t1": ["Flight of a clean one, s", 1.5, 0.9, 2.5],
 	"lob_top": ["Dive (topspin)", 40.0, 0.0, 60.0],
@@ -149,15 +145,6 @@ const TUNE := {
 	"lob_on": ["Speed kept forward", 0.34, 0.0, 1.0],
 }
 static var tune := defaults()
-
-## The normal value of a number, which depends on the version of the kick smash.
-static func normal(k: String, idea: int) -> float:
-	return MIXED_TUNE[k] if idea == Idea.MIXED and k in MIXED_TUNE else TUNE[k][1]
-
-static func pick_idea(idea: int) -> void:
-	tune.kick_idea = float(idea)
-	for k: String in MIXED_TUNE:
-		tune[k] = normal(k, idea)
 
 static func defaults() -> Dictionary:
 	var d := {}
@@ -199,26 +186,24 @@ const SAVE_MIN := 0.8              # an exit save from their half lands where it
 const SAVE_STRAY := [1.4, 0.6]     # and a drive into the net from there: how much wider an error pulls it than other shots, and m it rises at the worst
 const NET_AIM := 0.09              # aimed closer to the net than this share of the half: straight into the net, if the way is open
 const KICK_FROM := 5.2             # m from the net: from further back no flat smash leaves the court or comes home
-const KICK_AIM := [2.6, 5.7, 8.5, 9.0]      # the best landing depth of a kick smash: struck this far from the net it is just short of their service line, struck from there right in front of their back glass
 const KICK_DRIFT := 0.25           # share by which the spin that makes it drift off the glass is more or less every time
-const KICK_AIM_OK := 1.25          # m off the best depth that cost nothing
-## Over the side, idea A: only the flight decides. [quality, jump off the floor], a straight line in between ...
-const KICK_JUMPS := [[0.0, -0.42], [0.65, -0.3], [0.86, 0.0], [0.93, 0.15], [1.0, 0.3]]
-const KICK_TIRED := [10.6, 0.04]   # ... and this much less for every m it flies beyond the first (more, if it is shorter)
-## Over the side, idea B: the deeper it lands the better it has to be. Up to the first depth kick_finish is enough, at the second (their service line) it takes the third more,
-## then so much more for every m deeper, and beyond the service line for every m it is struck further from the net than the last
-const KICK_DEEP := [5.9, 6.95, 0.07, 0.03, 0.02, 2.6]
-## Mixed: where it should land, struck 1, 3, 5, 7 and 9 m from the net: [nearly as good from, best from, best to, nearly as good to]. In the best zone it loses nothing ...
+## Where a kick smash should land, struck 1, 3, 5, 7 and 9 m from the net: [nearly as good from, best from, best to, nearly as good to]. In the best zone it loses nothing ...
+## Straight, to come home ...
 const ZONES_HOME := [[3.5, 4.9, 6.3, 8.8], [4.3, 6.3, 6.9, 8.5], [5.5, 6.9, 7.3, 8.3], [6.5, 7.3, 7.8, 8.8], [7.0, 7.8, 10.0, 11.0]]
+## ... and at an angle, to leave over the side
 const ZONES_SIDE := [[3.3, 4.1, 5.8, 8.0], [3.8, 4.8, 6.0, 8.0], [5.6, 6.4, 7.7, 8.5], [6.4, 7.2, 8.4, 9.2], [6.2, 7.0, 10.0, 11.0]]
 const ZONE_LOSS := 0.14            # ... at the edge of the wider one this much, and so on beyond it ...
 const ZONE_DEEP := 0.10            # ... but straight and too deep never more than this: it still comes home, only never over everybody
 const ZONE_NEED := [0.0, 0.01, 0.03, 0.05, 0.08]      # an x3 from there takes this much more than kick_finish
-const MIXED_TUNE := {"kick_finish": 0.88, "kick_high": 0.925}      # the numbers mixed has for itself
 const ZONE_WIDE := [1.2, 2.2]      # m from the middle where its line meets the back glass: up to the first it is a straight one, from the second on one for the side
-## Like 2.0: more drift, always the same and to the side it is aimed at
-const OLD_DRIFT := 4.0
-const X4_NEED := 0.90              # the quality an x4 takes, whatever version of the kick smash is on: it is a shot of its own, the flat button plays it too
+## Where to aim for the two, struck 1, 3, 5, 7 and 9 m from the net and x m to the right of the middle: measured from thousands of smashes, a test plays them again.
+## Coming home: [middle, more for every m of x, half as wide]. Over the side: the same line for the left and right edge of the area on the left, then of the one on the right
+const AREA_HOME := [[-0.1, 0.87, 0.45], [-0.3, 0.78, 1.0], [-0.25, 0.70, 1.1], [-0.25, 0.71, 1.1], [-0.25, 0.65, 1.1]]
+const AREA_SIDE := [[-2.68, 0.45, -2.06, 0.66, 1.56, 0.66, 2.65, 0.43], [-2.73, 0.44, -2.45, 0.59, 1.89, 0.57, 2.80, 0.40], [-3.27, 0.36, -3.12, 0.46, 2.31, 0.48, 3.19, 0.34],
+	[-3.74, 0.29, -3.40, 0.40, 2.56, 0.42, 3.56, 0.24], [-3.80, 0.26, -3.80, 0.40, 2.67, 0.37, 3.60, 0.20]]
+const AREA_X := 4.1                # no closer to the side walls than this, m from the middle ...
+const AREA_DEEP := 0.4             # ... and at least this much to either side of the best depth: there it costs a few percent at most
+const X4_NEED := 0.90              # the quality an x4 takes. It is a shot of its own, the flat button plays it too: nothing about the kick smash above touches it
 const X4_FROM := 1.5               # only a kick smash struck with the feet this close to the net (m) can leave over their back wall ...
 const X4_NEAR := [1.0, 0.15]       # at its best up to this far from the net (the ball; you stand 0.3 m behind it), then this much quality is lost per m
 const X4_AIM := 1.6                # ... tapped down right under you, about here ...

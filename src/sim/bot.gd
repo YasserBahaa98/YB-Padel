@@ -5,6 +5,7 @@ const LEVELS: Array[String] = ["Normal", "Hard", "Insane"]
 const SKILL := [0.72, 0.87, 0.98]
 const RISKY := 5                   # ticks of room to block a ball: with no more than this they would rather not
 const POP_T := 28                  # ticks to hold for a pop-up: enough for T.POP_PREP and a little more
+const KICK_WIDE := 0.35           # share of their kick smashes that go for the side
 const KICK_IN := 7.6               # m from the net up to which an easy lob gets a kick smash
 
 static func _h(a: int, b: int) -> float:       # deterministic 0..1 hash
@@ -158,7 +159,7 @@ static func think(m: MatchSim, i: int, skill := 0.7) -> int:
 		kind = [Inp.SLICE, Inp.SLICE, Inp.FLAT, Inp.TOP][int(r2 * 3.99)]
 		if ready > 0.6 and absf(pb.z) < KICK_IN and r2 < kick_share(absf(pb.z), able):      # an easy lob: everybody knows what to do with it
 			kind = Inp.TOP
-			aim = Vector2(aim.x * 0.6, MatchSim.kick_best(absf(pb.z)) / T.HALF_L)
+			aim = _kick_aim(pb, z, aim.x, _h(m.traj + 5, m.rally + 3))
 	else:
 		kind = [Inp.TOP, Inp.FLAT, Inp.SLICE, Inp.FLAT, Inp.LOB, Inp.TOP][int(r * 5.99)]
 		if _foes(m, tm, 5.5) > 0 and pb.z * z > 4.0 and r2 < lerpf(0.2, 0.45, m.attack):
@@ -241,6 +242,17 @@ static func _foes(m: MatchSim, tm: int, d: float) -> int:
 static func kick_share(near: float, able: float) -> float:
 	return lerpf(0.6, 1.0, able) * lerpf(0.9, 0.35, smoothstep(T.KICK_FROM - 0.6, KICK_IN, near))
 
+## Where a kick smash met at b goes: some over the side, the rest home as close to the free lane as that still works.
+static func _kick_aim(b: Vector3, z: float, gap: float, r: float) -> Vector2:
+	var all := MatchSim.kick_areas(b.z * z, b.x * z)
+	var a := all[0]
+	var to := Vector2(clampf(gap * 0.6 * T.half_w * 0.93 * z, a.position.x, a.end.x), a.get_center().y)
+	if r < KICK_WIDE:
+		a = all[1] if all[1].size.x > all[2].size.x else all[2]
+		if a.size.x > 0.0:
+			to = a.get_center()
+	return Vector2(to.x * z / (T.half_w * 0.93), to.y / T.HALF_L)
+
 ## How often a ground ball goes over their heads while they hold the net. A lob is for getting them off it: more when
 ## deep, when under attack and when there is time to make it a good one, never from up close.
 static func lob_share(near: float, attack: float, ready: float) -> float:
@@ -274,7 +286,7 @@ static func _choose(m: MatchSim, tm: int, b: Vector3, air: bool, high: bool, r: 
 				return [Inp.TOP, Vector2(0.92 * signf(gap + 0.01), 0.3)]
 			if near + 0.4 < T.X4_FROM and r < 0.4:      # the feet are a little behind the ball
 				return [Inp.TOP, Vector2(gap * 0.2, T.X4_AIM / T.HALF_L)]
-			return [Inp.TOP, Vector2(gap * 0.6, MatchSim.kick_best(near) / T.HALF_L)]
+			return [Inp.TOP, _kick_aim(b, z, gap, _h(m.traj + 5, m.rally + 3))]
 		if ready > 0.6 and near < T.KICK_FROM - 0.6:
 			return [Inp.FLAT, Vector2(gap * 0.6, 0.6)]
 		return [Inp.SLICE, Vector2(gap, 0.85)]          # keep the net, no gifts

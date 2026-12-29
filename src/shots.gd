@@ -1562,6 +1562,11 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if l.has("touch"):
 		btn |= Inp.TOUCH
 	aim = l.get("aim", aim)
+	if l.has("area"):
+		var from := m.path_at(m.smash_spot(0)[0]) if m.smash_spot(0)[0] >= 0 else q.p
+		var r := MatchSim.kick_areas(from.z, from.x)
+		var c: Vector2 = (r[0] if l.area == 0 else r[1] if r[1].size.x > r[2].size.x else r[2]).get_center()
+		aim = Vector2(c.x / (T.half_w * 0.93), c.y / T.HALF_L)
 	if l.has("foot"):
 		var to := t.spot - q.p
 		if t.phase == "live" and t.hit.is_empty():
@@ -1594,6 +1599,9 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 		var under: Vector3 = (t._under() if l.has("out") else m.jump_spot(0)[1]) - q.p
 		mv = Vector2(under.x, under.z) * 4.0 if under.length() > 0.1 else Vector2.ZERO
 		hold = 12
+	if l.has("area") and m.smash_spot(0)[0] >= 0 and t.hit.is_empty():
+		var d: Vector3 = m.smash_spot(0)[1] - q.p
+		mv = Vector2(d.x, d.z) * 4.0 if d.length() > 0.1 else Vector2.ZERO
 	var best := m.best_contact(0, 90)
 	if T.K.SAVE in l.kind and m.exited > 0:      # wait for it to come down to where the footprints are meant for
 		best = m.chase_spot(0)[0]
@@ -1748,6 +1756,26 @@ func drill(names := ["RULO", "READ THE FENCE", "DROP SHOT", "CHIQUITA"]) -> void
 			if t.n >= int(Tutor.LESSONS[i].n): break
 		_want(t.n >= int(Tutor.LESSONS[i].n), "%s: %d good, %s" % [nm, t.n, says])
 
+## The kick smash lessons: the two kinds of areas follow the pupil, and aiming into them passes.
+func drill_kick() -> void:
+	await drill(["KICK SMASH", "THE X3 CHALLENGE", "WHICH SMASH"])
+	var t: Tutor = app.find_children("*", "Tutor", true, false)[0]
+	app.menu.tutorial.emit(Tutor.LESSONS.find_custom(func(l: Dictionary) -> bool: return l.t == "KICK SMASH"))
+	await _frames(3)
+	t = app.find_children("*", "Tutor", true, false)[0]
+	t._phase("home")
+	var was: Array[Vector3] = []
+	for p: Vector3 in [Vector3(0, 0, 1.3), Vector3(-3.4, 0, 3.0), Vector3(2.5, 0, 5.5), Vector3(0, 0, 8.6)]:
+		Net.local_input = func() -> int: return Inp.none()
+		for k in 40:
+			t.m.pl[0].p = p
+			t._phase("home")
+			await get_tree().process_frame
+		var a: Array[MeshInstance3D] = app.view.fx.areas
+		_want(a[0].visible and (a[1].visible or a[2].visible) and a[0].position != Vector3.ZERO and a[0].position not in was, "the areas follow the pupil: %s" % a[0].position)
+		was.append(a[0].position)
+		await snap("areas_%d" % was.size())
+
 ## The x4 challenge: aimed too deep, too short and too wide it says so, aimed right it counts.
 func drill_x4() -> void:
 	_game()
@@ -1846,22 +1874,16 @@ func lab() -> void:
 		await _till(func() -> bool: return l.phase == "idle", 700)
 		_want(l.phase == "idle", "ready for the next one")
 	T.tune.kick_h0 = T.TUNE.kick_h0[1]
-	# the same smash by every version, switched with the buttons
+	# at an angle into its zone
 	l._from = Vector3(0, T.Y_OVER, 4.0)
-	l._to = Vector3(-3.0, 0, -7.0)
-	l._quality = 0.9
-	for one: Array in Lab.IDEAS:
-		for b: Button in l._box.find_children("*", "Button", true, false):
-			if b.text == one[1]:
-				b.pressed.emit()
-				break
-		_want(roundi(T.tune.kick_idea) == one[0], "the button chooses the version")
-		l.fire()
-		await _till(func() -> bool: return l._landed, 200)
-		await _frames(15)
-		print("    %s: %s" % [one[1], l._say.text])
-		await snap("lab_idea_%d" % one[0])
-		await _till(func() -> bool: return l.phase == "idle", 700)
+	l._to = Vector3(-3.0, 0, -6.8)
+	l._quality = 0.95
+	l.fire()
+	await _till(func() -> bool: return l._landed, 200)
+	await _frames(15)
+	print("    at an angle: ", l._say.text)
+	await snap("lab_side")
+	await _till(func() -> bool: return l.phase == "idle", 700)
 	l._open(1)
 	for q: float in [0.0, 0.5, 1.0]:
 		l._quality = q

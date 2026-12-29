@@ -2,6 +2,25 @@
 
 What changed for players in each version, newest first. Everyone in a match needs the same version.
 
+## 2.3
+
+**Kick smash**
+- Where it lands now counts as much as preparation and timing. Every distance from the net has a best spot: near the net a short one, from the back a deep one.
+  - Straight, over everybody: 93%, as before
+  - Straight and too deep: costs up to 10%
+  - Too short, or an x3 off its spot: costs 14% at the edge of the good area, more beyond it
+- Quality for an x3. It depends on where you stand, no longer on how deep it lands.
+  - Before: 86% to 6 m deep, then more and more
+  - Now: 88% near the net, 91% from 5 m, 96% from 9 m
+- The x4 does not change.
+- Bots use the new spots too.
+
+**Tutorial**
+- The kick smash lessons show where to aim: green to come back home over everybody, yellow to go over the side. The areas move with you, and the balls come to different places.
+
+**Shot lab**
+- Only the new kick smash is left. Version 2.2 still has all four to compare.
+
 ## 2.2
 
 **Kick smash**

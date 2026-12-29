@@ -104,9 +104,9 @@ func _blocks() -> void:
 
 func _kick() -> void:
 	var tn: Dictionary = T.tune
-	card("Kick smash", "What each quality does", "partly", "Quality is preparation and feet, minus what too short an aim costs. It decides how hard the ball jumps off the floor.", [{"as": "ladder", "rows": [
+	card("Kick smash", "What each quality does", "partly", "Quality is preparation and feet, minus what the landing spot costs: aiming counts as much as the other two. It decides how hard the ball jumps off the floor.", [{"as": "ladder", "rows": [
 		[0, T.SITTER[0], "Slow gift", "sits up, easy to volley"], [T.SITTER[0], tn.kick_cross, "Stays over there", "a real smash that does not come back"],
-		[tn.kick_cross, tn.kick_finish, "Comes home", "over the net, low enough to jump at"], [tn.kick_finish, tn.kick_high, "x3 at an angle", "if it lands in front of their service line; deeper needs more"],
+		[tn.kick_cross, tn.kick_finish, "Comes home", "over the net, low enough to jump at"], [tn.kick_finish, tn.kick_high, "x3 at an angle", "near the net; from further back it takes more"],
 		[tn.kick_high, 1.0, "Over everybody", "straight, higher than anyone can jump"]]}])
 	var views := []
 	for z: float in [2.8, 4.0, 5.5]:
@@ -126,15 +126,17 @@ func _kick() -> void:
 		views.append({"name": "Hit from %s" % m(z), "x": xs, "lines": lines})
 	card("Kick smash", "Straight or at an angle", "no", "How high it crosses the net on its way home. Nothing is scripted: an angled ball has further to go and is already falling. It drifts to the right, so the right side opens a little earlier. A gap in the line means it stays in.",
 		[{"as": "lines", "views": views, "ref": T.JUMP_TOP, "refname": "Highest jump " + m(T.JUMP_TOP), "xname": "Angle in degrees, left to right", "unit": " m", "mark": "x3"}])
-	card("Kick smash", "Where to aim it", "partly", "Too short costs quality. Too deep costs none, but straight it comes home lower. The further back you stand, the deeper the best spot is.", [
-		{"as": "bars", "unit": " m", "max": 10, "rows": [2.6, 4.0, 5.5, 7.0, 8.5].map(func(z: float) -> Array: return ["Hit from %s: best depth" % m(z), snappedf(MatchSim.kick_best(z), 0.1)])},
-		facts([["No loss", "up to %s too short" % m(T.KICK_AIM_OK)], ["After that", "-%s for every metre" % pc(tn.kick_aim)], ["Straight and more than %s too deep" % m(T.KICK_AIM_OK), "comes home as if it had %s less for every metre" % pc(tn.kick_aim)]])])
-	var deep := [5.0, 6.0, 6.5, 7.0, 8.0, 9.0]
-	card("Kick smash", "Over the side (x3)", "partly", "The quality it takes, by where it lands and where you hit it. Good enough, the flight still decides: too straight it comes home, too wide it meets the side glass.", [
-		{"as": "heat", "unit": "%", "corner": "Hit this far from the net", "over": "Lands this deep (their service line is at %s)" % m(T.SERVICE), "cols": deep.map(m), "rows": [2.6, 4.0, 5.5, 7.0].map(func(z: float) -> Dictionary:
-			return {"name": m(z), "v": deep.map(func(d: float) -> Variant:
-				var n := ceili(MatchSim.side_need(d, z) * 100.0 - 0.001)
-				return n if n <= 100 else "never")})}])
+	var spots := [1.0, 3.0, 5.0, 7.0, 9.0]
+	card("Kick smash", "Where to land it", "partly", "How deep it should land, by where you hit it. In these areas it costs nothing. The tutorial draws them on the court, a match does not.", [
+		{"as": "ranges", "max": 10, "unit": " m", "rows": spots.map(func(z: float) -> Array: return ["Straight, hit from " + m(z), snappedf(MatchSim.kick_zone(z, false)[1], 0.1), snappedf(MatchSim.kick_zone(z, false)[2], 0.1)])},
+		{"as": "ranges", "max": 10, "unit": " m", "rows": spots.map(func(z: float) -> Array: return ["Over the side, hit from " + m(z), snappedf(MatchSim.kick_zone(z, true)[1], 0.1), snappedf(MatchSim.kick_zone(z, true)[2], 0.1)])}])
+	var deep := [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
+	for wide: float in [0.0, 1.0]:
+		card("Kick smash", "What a bad spot costs, " + ("over the side" if wide > 0.5 else "straight"), "no", "Taken off the quality of your hit. " + ("Too short and too deep cost the same." if wide > 0.5 else "Too short costs more and more, too deep never more than %s." % pc(T.ZONE_DEEP)), [
+			{"as": "heat", "unit": "%", "corner": "Hit this far from the net", "over": "Lands this deep", "cols": deep.map(m), "rows": spots.map(func(z: float) -> Dictionary:
+				return {"name": m(z), "v": deep.map(func(d: float) -> int: return roundi(MatchSim.zone_loss(z, d, wide) * 100.0))})}])
+	card("Kick smash", "Over the side (x3)", "partly", "The quality it takes, after the landing spot has cost its part. Good enough, the flight still decides: too straight it comes home, too wide it meets the side glass. From far back only one side is left, because the ball drifts to the right.", [
+		facts(spots.map(func(z: float) -> Array: return ["Hit from " + m(z), pc(MatchSim.x3_need(z))]))])
 	card("Kick smash", "The x4", "partly", "Tapped straight down right at the net, with kick smash or flat. It leaves over the back wall and nobody can touch it inside the court.", [facts([
 		["Quality needed", pc(T.X4_NEED)], ["Your feet from the net", "up to " + m(T.X4_FROM)], ["Lost for every metre the ball is beyond %s" % m(T.X4_NEAR[0]), "-" + pc(T.X4_NEAR[1])], ["Aim no deeper than", m(T.X4_DEEP)]])])
 
