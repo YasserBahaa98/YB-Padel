@@ -183,7 +183,7 @@ static func cast(seats: Array, players: Dictionary, my_id: int, duel: bool) -> A
 			used.append(int(p.char))
 	for i in 4:
 		if out[i].is_empty() and not (duel and i & 1):
-			var c := i * 2 + 1
+			var c := i * 3 + 1
 			while used.has(c % Looks.CHARS.size()):
 				c += 1
 			used.append(c % Looks.CHARS.size())

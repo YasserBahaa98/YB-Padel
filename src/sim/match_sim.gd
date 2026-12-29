@@ -1467,7 +1467,7 @@ func _over_side(q: Pl, z: float) -> float:
 			if got > peak - 0.1 or got > least - 0.1 and n > 5:
 				return ball.v.length()
 			ball.kick = (1.0 + ball.kick) * clampf(sqrt(peak / got), 1.02, 1.2) - 1.0 if got > 0.0 else ball.kick + 0.05
-		deep = lerpf(deep, 4.5, 0.4)      # not from here: a little less extreme
+		deep = lerpf(T.TAP_SIDE[0], T.TAP_SIDE[1], Ball._h(tick * 5 + 31 + m * 17, rally + 7))      # not from here: another spot
 	return ball.v.length()
 
 ## How high this tap climbs on its way out over a side, 0 if it does not leave there.

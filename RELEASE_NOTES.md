@@ -4,6 +4,13 @@ What changed for players in each version, newest first. Everyone in a match need
 
 ## 2.1
 
+**New players**
+- Four new fruits: Guava Lova, Big Juice, Granny Smash and Sour Grapes.
+
+**Tutorial**
+- New part "Good to know": five short lessons on rules nobody told you about, like how long you cannot swing after a miss.
+- The save challenge is gone. One exit save lesson per half is enough.
+
 **x4**
 - Nobody can touch a perfect x4 from inside the court. A perfect shot should win the point.
 
@@ -13,6 +20,9 @@ What changed for players in each version, newest first. Everyone in a match need
   - Before: up to 2.4 m
   - Now: up to 1.5 m
 - A ball higher than 2.9 m goes out over the side. You choose left or right, the exact direction, height and distance are different every time. Only someone right at the side door has a chance to save it.
+- Where that ball leaves the court, measured from the net. Most of them left at the same spot, now it is spread evenly.
+  - Before: 2.1 to 9.5 m
+  - Now: 2 to 8 m, from the doorway to the end of the first side glass
 - Letting go for the winner. Slightly early was missed too often.
   - Before: 0.03 s early to 0.03 s late
   - Now: 0.05 s early to 0.03 s late

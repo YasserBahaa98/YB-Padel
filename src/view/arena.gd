@@ -43,6 +43,7 @@ static func font(weight := 700, stretch := 100) -> SystemFont:
 	f.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial"])
 	f.font_weight = weight
 	f.font_stretch = stretch
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER      # letters on whole pixels left gaps: "Re ad"
 	f.multichannel_signed_distance_field = false
 	return f
 

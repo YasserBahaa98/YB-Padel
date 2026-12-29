@@ -63,12 +63,13 @@ func lineup() -> void:
 	studio()
 	cam(Vector3(0, 1.35, 7.6), Vector3(0, 0.95, 0), 38)
 	var fs := []
-	for i in 8:
+	var all := Looks.CHARS.size()
+	for i in all:
 		fs.append(Fruit.make(i))
 		add_child(fs[i])
 	for k in 50:
-		for i in 8:
-			var d := Fruit.still(Vector3((i - 3.5) * 1.18, 0, 0), 0.0)
+		for i in all:
+			var d := Fruit.still(Vector3((i - (all - 1) * 0.5) * 9.4 / all, 0, 0), 0.0)
 			d.look = Vector3(0, 1.35, 7.6)
 			fs[i].drive(d, 1.0 / 60)
 		await get_tree().process_frame
@@ -1561,8 +1562,6 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if l.has("touch"):
 		btn |= Inp.TOUCH
 	aim = l.get("aim", aim)
-	if l.has("want"):
-		aim = Vector2(0, 0.02) if l.want[t.n % 2] == "net" else Vector2(0, 0.75)
 	if l.has("foot"):
 		var to := t.spot - q.p
 		if t.phase == "live" and t.hit.is_empty():
@@ -1574,7 +1573,7 @@ func _pupil(t: Tutor, m: MatchSim, st: Dictionary) -> int:
 	if l.has("net") and not t.hit.is_empty() and t.phase == "live":
 		return Inp.pack(Vector2(0, -1), aim, 0)
 	if T.K.SAVE in l.kind:
-		var go: Vector3 = Vector3(6.4, 0, 0.5) if l.has("want") and st.run.size() == 1 else st.run[0]      # stay on their half: only from there is there a net drive
+		var go: Vector3 = st.run[0]
 		if st.run.size() == 1 and m.exited > 0:
 			var c: Array = m.chase_spot(0)
 			go = c[1] if c[0] >= 0 else go
@@ -1794,8 +1793,11 @@ func drill_push() -> void:
 func drill_fence() -> void:
 	await drill(["READ THE FENCE"])
 
+func drill_notes() -> void:
+	await drill(["ONE PRESS ONLY", "RUN FIRST, THEN HOLD", "STAND STILL AS THEY HIT", "HIGH AND LOW BALLS", "TAKE LOBS EARLY"])
+
 func drill_saves() -> void:
-	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF", "THE SAVE CHALLENGE"])
+	await drill(["EXIT SAVE", "SAVE FROM THEIR HALF"])
 
 func lab() -> void:
 	Lab.file = "res://build/lab_test.cfg"      # not the player's own

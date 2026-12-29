@@ -17,7 +17,9 @@ const POOR := {"at": Vector3(0, 0, 3.6), "from": Vector3(0.4, 2.7, -4.6), "to": 
 ## A short lob: only right at the net can a kick smash leave over the back wall.
 const GIFT := {"at": Vector3(0, 0, 1.5), "from": Vector3(0, 1, -8), "to": Vector3(0.35, 0, 2.4), "pace": 6.0, "clr": 3.0, "k": T.K.LOB, "kick": T.LOB_BOUNCE}
 
-## tac: a tactics lesson (when to play what), the second course, kept at the end; all the others teach how to hit and say it short. want: a save that goes into the net, then one over the fence. perfect: only a perfect one. kind: shots that count. charge: least preparation. good: let go while it is green, from the right spot. wall: off the glass. zone: where it must land. out: it must leave over the back wall, or with door through a side door. btn: only with this button. net: inside the own service line by the time it lands. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
+const ANY := [T.K.FLAT, T.K.SLICE, T.K.LOB, T.K.BLOCK, T.K.VOLLEY, T.K.CHIQUITA, T.K.DROP, T.K.SMASH, T.K.KICK, T.K.RULO, T.K.BANDEJA, T.K.VIBORA, T.K.BAJADA]
+
+## tac: a tactics lesson (when to play what), the second course; note: a rule worth knowing, the third course, with its numbers read from T (FACTS); both are kept at the end, in this order; all the others teach how to hit and say it short. perfect: only a perfect one. kind: shots that count. charge: least preparation. good: let go while it is green, from the right spot. wall: off the glass. zone: where it must land. out: it must leave over the back wall, or with door through a side door. btn: only with this button. net: inside the own service line by the time it lands. n: how often. mirror: every other one comes to the other side. bot: the scripted pupil in shots.gd needs help.
 const LESSONS := [
 	{"t": "FEET FIRST", "s": "Run to each marker with {move}. The last one is far: tap {dash} for a quick push.", "run": [Vector3(-3, 0, 5), Vector3(3, 0, 8.6), Vector3(-3.6, 0, 2.4)], "at": Vector3(0, 0, 8.0)},
 	{"t": "PICK YOUR SEAT", "s": "Press {cam} to change the camera, also in the middle of a rally.", "cam": true, "at": Vector3(0, 0, 8.0)},
@@ -56,8 +58,6 @@ const LESSONS := [
 		"feed": {"at": Vector3(3.6, 0, 3.6), "from": Vector3(-1, 2.8, -2.6), "to": Vector3(1.8, 0, 5.0), "pace": 18.0, "clr": 0.1, "top": 10.0, "kick": 0.4, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "flat", "n": 2},
 	{"t": "SAVE FROM THEIR HALF", "s": "Run round the net post: the ball goes where you aim. Aim at the net itself to drive it in.",
 		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "n": 2},
-	{"t": "THE SAVE CHALLENGE", "s": "First aim at the net until the marker turns yellow. Then aim deep and lift it over the fence.",
-		"feed": {"at": Vector3(3.6, 0, 3.0), "from": Vector3(-2.34, 2.8, -3.09), "to": Vector3(1.2, 0, 7.69), "pace": 18.0, "clr": 0.1, "top": 8.48, "kick": 0.864, "k": T.K.KICK}, "mirror": true, "kind": [T.K.SAVE], "key": "lob", "want": ["net", "over"], "n": 2},
 	{"t": "THE SERVE", "s": "Hold {flat} and let go while the white line is in the green.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.FLAT, "key": "flat", "good": true, "n": 2},
 	{"t": "SPIN SERVE", "s": "Same, with {top}: it curves sideways. Aim wide.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.TOP, "key": "top", "good": true, "n": 1},
 	{"t": "SLICE SERVE", "s": "Same, with {slice}: short and slow. Aim left or right.", "serve": true, "at": Vector3(1.6, 0, 7.5), "kind": [T.K.SERVE], "btn": Inp.SLICE, "key": "slice", "good": true, "n": 1},
@@ -76,6 +76,16 @@ const LESSONS := [
 		"feed": {"at": Vector3(0, 0, 2.7), "from": Vector3(0.2, 0.9, -8), "to": Vector3(0.75, 0, 3.6), "pace": 11.0, "clr": 0.12, "top": 5.0, "k": T.K.CHIQUITA, "dip": true}, "kind": [T.K.SLICE], "key": "slice", "good": true, "n": 2},
 	{"t": "POP IT UP", "tac": true, "s": "A great kick smash still going up can only be popped up: slow, any height, any depth, often theirs to smash again. In the air it takes the exact moment, so let it bounce, and let {flat} go when the ball lights up.",
 		"feed": KICKED, "kind": [T.K.LOB], "key": "flat", "n": 2},
+	{"t": "ONE PRESS ONLY", "note": true, "s": "Miss, and you cannot swing for {miss}. Every extra quick press takes {mash} off your next shot, and makes a miss {longer} longer. Return three balls with a single press each.",
+		"feed": NETTED, "kind": [T.K.BLOCK, T.K.VOLLEY], "key": "flat", "n": 3},
+	{"t": "RUN FIRST, THEN HOLD", "note": true, "s": "While you hold a shot you run at only {slow} of your speed, and a dash takes {dashed} off the arc. So get there first, then prepare.",
+		"feed": {"at": Vector3(-2.6, 0, 7.6), "from": Vector3(0, 1, -7), "to": Vector3(2.2, 0, 5.2), "pace": 9.5, "clr": 0.9}, "kind": ANY, "key": "flat", "foot": true, "n": 2},
+	{"t": "STAND STILL AS THEY HIT", "note": true, "s": "Stand still the moment they hit and you start {split} faster for {splitfor}. Running backwards you only make {backpedal} of your speed, so turn a deep ball into a lob early.",
+		"feed": DEEP, "kind": ANY, "key": "flat", "mirror": true, "n": 2},
+	{"t": "HIGH AND LOW BALLS", "note": true, "s": "Met near the floor a shot comes out up to {low} slower, between chest and head up to {high} faster. Go and meet the ball where it is comfortable.",
+		"feed": DEEP, "kind": ANY, "key": "flat", "n": 2},
+	{"t": "TAKE LOBS EARLY", "note": true, "s": "Let a good lob bounce and your answer is up to {soft} slower. Only a bajada off the glass keeps its speed. So smash it before it lands, or let it come off the glass.",
+		"feed": HIGH, "kind": ANY, "key": "flat", "n": 2},
 ]
 
 const TOSS := 66                 # ticks the coach's ball is up in the air before it is hit: time to get ready
@@ -118,12 +128,27 @@ func _init(v: MatchView, h: Hud, first := -1) -> void:
 	single = first >= 0
 	at = first
 
-## The first tactics lesson: where the second course starts.
-static func first_tac() -> int:
+const COURSES := ["HOW TO HIT", "TACTICS", "GOOD TO KNOW"]
+
+static func course(i: int) -> int:
+	return 2 if LESSONS[i].has("note") else int(LESSONS[i].has("tac"))
+
+## Where a course starts, or the end of the list.
+static func first_of(c: int) -> int:
 	for i in LESSONS.size():
-		if LESSONS[i].get("tac", false):
+		if course(i) == c:
 			return i
 	return LESSONS.size()
+
+## "THE X4 CHALLENGE" as "The X4 Challenge".
+static func title(i: int) -> String:
+	return str(LESSONS[i].t).capitalize().replace("X 4", "X4").replace("X 3", "X3")
+
+## The numbers in the notes, straight from the rules.
+static func facts() -> Dictionary:
+	var pc := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
+	return {"miss": "%.1f s" % (T.MISS_REC * T.DT), "mash": pc.call(T.MASH), "longer": "%.2f s" % (T.MASH_REC * T.DT), "slow": pc.call(T.CHARGE_SLOW), "dashed": pc.call(T.DASH_COST), "split": pc.call(T.SPLIT_BOOST - 1.0),
+		"splitfor": "%.1f s" % (T.SPLIT_T * T.DT), "backpedal": pc.call(T.BACKPEDAL), "low": pc.call(T.LOW[2]), "high": pc.call(T.HIGH[2]), "soft": pc.call(T.LOB_SOFT)}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -177,7 +202,7 @@ func pick(i: int) -> void:
 
 ## -1 is the first course from its beginning, -2 the tactics.
 func _start(i: int) -> int:
-	return i if i >= 0 else (first_tac() if i == -2 else 0)
+	return i if i >= 0 else first_of(-1 - i)
 
 func _exit_tree() -> void:
 	hud.lesson = false
@@ -195,7 +220,7 @@ func _key(k: String) -> String:
 func _go(i: int) -> void:
 	if single:
 		i = posmod(i, LESSONS.size())
-	if i >= LESSONS.size() or not single and i == first_tac() and at == i - 1:      # a course ends where the next begins
+	if i >= LESSONS.size() or not single and at == i - 1 and course(i) != course(at):      # a course ends where the next begins
 		_finish()
 		return
 	at = maxi(i, 0)
@@ -575,20 +600,10 @@ func _judge(l: Dictionary, p: Vector3) -> void:
 		_miss("Out. " + _why_out())
 	elif l.has("net") and m.pl[0].p.z > T.SERVICE:
 		_miss("Good lob, but you stayed at the back. Hit it, then run to the net at once.")
-	elif l.has("want") and _save_fault(l, p) != "":
-		_miss(_save_fault(l, p))
 	elif l.has("zone") and Vector2(p.x - _zone(l).x, p.z - _zone(l).z).length() > 1.9:
 		_miss("In, but %s. Point at the green circle before you let go." % ("too short" if p.z > _zone(l).z + 1.2 else ("too deep" if p.z < _zone(l).z - 1.2 else "the wrong side")))
 	else:
 		_pass()
-
-## The save challenge asks for the drive into the net first, then the lob over the fence.
-func _save_fault(l: Dictionary, p: Vector3) -> String:
-	if l.want[n % l.want.size()] == "net":
-		return "" if hit.get("netted", false) else "In, but not off the net. Aim right down at it, until the marker turns yellow."
-	if hit.get("netted", false):
-		return "That one hit the net. This time aim deep, behind their service line."
-	return "" if p.z < -T.SERVICE else "In, but short. Aim behind their service line."
 
 func _pass() -> void:
 	_passed = true
@@ -612,12 +627,15 @@ func _later() -> void:
 	_down = 0
 
 func _draw_text(l: Dictionary) -> void:
-	var t0 := first_tac()
-	_head.text = "TACTICS   %d / %d" % [at + 1 - t0, LESSONS.size() - t0] if at >= t0 else "HOW TO HIT   %d / %d" % [at + 1, t0]
+	var c := course(at)
+	_head.text = "%s   %d / %d" % [COURSES[c], at + 1 - first_of(c), first_of(c + 1) - first_of(c)]
 	_title.text = l.t
 	var s: String = l.s.replace("{go}", _cue())
 	for k: String in KEY.keys() + Binds.ACTIONS.keys():
 		s = s.replace("{%s}" % k, "[b][color=#ffd43d]%s[/color][/b]" % _key(k))
+	var num := facts() if l.has("note") else {}
+	for k: String in num:
+		s = s.replace("{%s}" % k, "[b]%s[/b]" % num[k])
 	if _text.text != s:
 		_text.text = s
 	var need: int = l.run.size() if l.has("run") else int(l.get("n", 1))

@@ -68,6 +68,26 @@ def shape_dragon(a, t):
     return Vector((r * math.cos(a), r * math.sin(a) * 0.94, Z0 + 0.96 * t))
 
 
+def shape_guava(a, t):
+    r = 0.420 * sup(t, 2.1, 2.0) * (1.10 - 0.24 * t)
+    r *= 1 + 0.012 * math.cos(6 * a + 1.0) * math.sin(math.pi * t)
+    return Vector((r * math.cos(a), r * math.sin(a) * 0.94, Z0 - 0.03 + 1.0 * t))
+
+def shape_orange(a, t):
+    r = 0.435 * sup(t, 2.0, 2.0)
+    return Vector((r * math.cos(a), r * math.sin(a) * 0.95, Z0 - 0.02 + 0.88 * t))
+
+def shape_apple(a, t):
+    th = math.pi * t
+    r = 0.425 * math.sin(th) * (1.0 - 0.11 * math.cos(th))
+    z = -0.455 * math.cos(th) - (0.105 * math.exp(-(r / 0.15) ** 2) if t > 0.5 else 0.0)
+    return Vector((r * math.cos(a), r * math.sin(a) * 0.94, Z0 + 0.43 + z))
+
+def shape_grape(a, t):
+    r = 0.375 * max(t, 0) ** 0.50 * max(0.0, 1 - t ** 6) ** 0.5
+    return Vector((r * math.cos(a), r * math.sin(a) * 0.93, Z0 - 0.04 + 0.98 * t))
+
+
 # --- textures. X, Y, Z: surface position arrays; A angle, V height. return rgb (sRGB), height, roughness, ao
 def tex_mango(X, Y, Z, A, V):
     n = fbm(X * 3, Y * 3, Z * 3, 4, 1)
@@ -177,6 +197,43 @@ def tex_dragon(X, Y, Z, A, V):
     c = mix_a(c, [0.98, 0.60, 0.40], smooth(0.62, 0.80, fbm(X * 10, Y * 10, Z * 4, 3, 4)) * 0.35)
     return c, n * 0.5, 0.36 + 0.15 * n
 
+def tex_guava(X, Y, Z, A, V):
+    n = fbm(X * 4, Y * 4, Z * 4, 4, 1)
+    c = mix([1.0, 0.88, 0.16], [0.95, 0.84, 0.18], n)
+    c = mix_a(c, [0.60, 0.74, 0.24], smooth(0.78, 1.05, V + (n - 0.5) * 0.3) * 0.7)
+    c = mix_a(c, [0.98, 0.66, 0.42], smooth(0.55, 0.80, fbm(X * 2.4 + 3, Y * 2.4, Z * 2.4, 3, 7)) * 0.40)
+    d, i = cells(X * 20, Y * 20, Z * 20, 3)
+    sp = smooth(0.20, 0.08, d) * (i > 0.62)
+    c = mix_a(c, [0.58, 0.46, 0.16], sp * 0.55)
+    lump = fbm(X * 9, Y * 9, Z * 9, 3, 5)
+    return c, lump * 0.4 - sp * 0.12, 0.40 + 0.14 * n
+
+def tex_orange(X, Y, Z, A, V):
+    n = fbm(X * 4, Y * 4, Z * 4, 4, 1)
+    c = mix([1.0, 0.53, 0.04], [0.96, 0.40, 0.03], n)
+    c = mix_a(c, [0.62, 0.60, 0.12], smooth(0.94, 1.0, V) * 0.7)
+    d, i = cells(X * 46, Y * 46, Z * 46, 3)
+    pore = smooth(0.50, 0.05, d)
+    c = c * (1 - pore * 0.06)[..., None]
+    return c, -pore * 0.24 + n * 0.4, 0.33 + 0.12 * n
+
+def tex_apple(X, Y, Z, A, V):
+    n = fbm(X * 4, Y * 4, Z * 4, 4, 1)
+    streak = fbm(np.cos(A) * 6, np.sin(A) * 6, V * 1.6, 4, 2)
+    c = mix([0.45, 0.72, 0.13], [0.62, 0.82, 0.22], streak)
+    c = mix_a(c, [0.93, 0.50, 0.32], smooth(0.10, 0.75, X * 1.3 + (n - 0.5) * 0.8) * 0.42)
+    d, i = cells(X * 24, Y * 24, Z * 24, 6)
+    sp = smooth(0.15, 0.07, d) * (i > 0.45)
+    c = mix_a(c, [0.90, 0.95, 0.62], sp * 0.7)
+    c = mix_a(c, [0.46, 0.36, 0.12], smooth(0.955, 1.0, V) * 0.75 + smooth(0.05, 0.0, V) * 0.7)
+    return c, n * 0.12, 0.17 + 0.10 * n + sp * 0.1
+
+def tex_grape(X, Y, Z, A, V):
+    n = fbm(X * 5, Y * 5, Z * 5, 4, 1)
+    c = mix([0.34, 0.08, 0.42], [0.50, 0.14, 0.52], n)
+    c = mix_a(c, [0.66, 0.52, 0.80], smooth(0.50, 0.85, fbm(X * 7 + 2, Y * 7, Z * 7, 4, 8)) * 0.35)      # the bloom
+    return c, n * 0.15, 0.24 + 0.22 * n
+
 def mix_a(c, col, t):
     return c + (np.asarray(col) - c) * np.clip(t, 0, 1)[..., None]
 
@@ -195,6 +252,10 @@ CH = {
     "lemon":  dict(sh=shape_lemon, tx=tex_lemon, limb=(0.93, 0.74, 0.08), acc=(0.20, 0.55, 0.30), shoe=(0.20, 0.55, 0.30), ft=0.60, eg=0.115, er=0.088, lw=0.98, at=0.44),
     "avo":    dict(sh=shape_avo, tx=tex_avo, limb=(0.20, 0.32, 0.10), acc=(0.98, 0.45, 0.10), shoe=(0.98, 0.45, 0.10), ft=0.755, eg=0.095, er=0.082, lw=1.05, at=0.52),
     "dragon": dict(sh=shape_dragon, tx=tex_dragon, limb=(0.80, 0.10, 0.36), acc=(0.35, 0.85, 0.35), shoe=(0.30, 0.10, 0.36), ft=0.68, eg=0.115, er=0.092, lw=1.04, at=0.47),
+    "guava":  dict(sh=shape_guava, tx=tex_guava, limb=(0.95, 0.80, 0.16), acc=(0.96, 0.36, 0.46), shoe=(0.98, 0.94, 0.92), ft=0.68, eg=0.112, er=0.092, lw=1.06, at=0.46),
+    "orange": dict(sh=shape_orange, tx=tex_orange, limb=(0.94, 0.42, 0.05), acc=(0.08, 0.36, 0.78), shoe=(0.10, 0.30, 0.66), ft=0.66, eg=0.116, er=0.092, lw=1.18, at=0.47),
+    "apple":  dict(sh=shape_apple, tx=tex_apple, limb=(0.42, 0.66, 0.14), acc=(0.50, 0.20, 0.56), shoe=(0.94, 0.90, 0.96), ft=0.60, eg=0.118, er=0.086, lw=0.92, at=0.47),
+    "grape":  dict(sh=shape_grape, tx=tex_grape, limb=(0.38, 0.10, 0.44), acc=(0.62, 0.84, 0.20), shoe=(0.92, 0.92, 0.88), ft=0.70, eg=0.112, er=0.092, lw=0.94, at=0.50),
 }
 
 
@@ -769,7 +830,109 @@ def wb2(z, J):
     t = float(smooth(zt - 0.14, zt + 0.10, np.float64(z)))
     return {"body": 1 - t, "top": t}
 
-WARDROBE = {"mango": w_mango, "melon": w_melon, "pine": w_pine, "banana": w_banana, "berry": w_berry, "lemon": w_lemon, "avo": w_avo, "dragon": w_dragon}
+def petals(B, m, p, d, n, r, w, ws, curl=0.25):
+    d = Vector(d).normalized()
+    a = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    b = d.cross(a)
+    for i in range(n):
+        k = i / n * math.tau
+        v, f, uv = leaf(p, a * math.cos(k) + b * math.sin(k) + d * 0.25, d, r, w, curl, 6)
+        B.add(v, f, m, uv, ws)
+
+def w_guava(B, M, c, J, top):
+    ctr = Vector((0, 0, top - 0.012))
+    v, f, uv = ellipsoid(ctr + Vector((0, 0, 0.004)), (0.040, 0.040, 0.016), 14, 8)
+    B.add(v, f, M["pit"], uv, {"tuft": 1})
+    for i in range(5):                              # the dry little crown every guava wears
+        a = i / 5 * math.tau + 0.3
+        v, f, uv = leaf(ctr + Vector((math.cos(a) * 0.028, math.sin(a) * 0.028, 0)), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.9), (-math.cos(a), -math.sin(a), 0.5), 0.085, 0.026, -0.35)
+        B.add(v, f, M["pit"], uv, {"tuft": 0.8, "tuft2": 0.2})
+    band(B, M["accent"], c, 0.885, 0.055, 0.012, sag=0.012)
+    # a guava flower behind the ear
+    p = c["sh"](0.02 * math.tau, 0.875) + Vector((0.016, -0.010, 0.010))
+    d = Vector((0.80, -0.55, 0.25))
+    petals(B, M["white"], p, d, 5, 0.085, 0.036, {"top": 1})
+    v, f, uv = ellipsoid(p + d.normalized() * 0.022, (0.022, 0.022, 0.022), 12, 8)
+    B.add(v, f, M["gold"], uv, {"top": 1})
+    v, f, uv = leaf(p - Vector((0.004, 0, 0)), (0.35, 0.65, 0.35), (0.8, -0.2, 0.4), 0.14, 0.036, -0.25)
+    B.add(v, f, M["leaf"], uv, {"top": 1})
+
+def w_orange(B, M, c, J, top):
+    ctr = Vector((0, 0, top - 0.010))
+    petals(B, M["leaf"], ctr + Vector((-0.03, 0.02, 0.006)), (0, 0, 1), 5, 0.055, 0.020, {"tuft": 1}, -0.2)
+    for d, l in (((-0.75, -0.45, 0.75), 0.24), ((-0.35, 0.85, 0.60), 0.18)):
+        v, f, uv = leaf(ctr + Vector((-0.03, 0.02, 0.012)), d, (0, -0.4, 1), l, 0.058, -0.32)
+        B.add(v, f, M["leaf"], uv, {"tuft": 0.5, "tuft2": 0.5})
+    # freshly tapped: a bendy straw
+    a, b, e = Vector((0.10, -0.03, top - 0.06)), Vector((0.135, -0.045, top + 0.17)), Vector((0.235, -0.105, top + 0.225))
+    pts = [a.lerp(b, i / 12) for i in range(13)] + [b.lerp(e, (i + 1) / 6) for i in range(6)]
+    n = 10
+    v, f, uv = tube(pts, 0.0155, n)
+    side = len(pts) - 1
+    q = lambda k: k // n if k < side * n else side - 1
+    for m, odd in (("white", 0), ("accent", 1)):
+        B.add(v, [g for k, g in enumerate(f) if (q(k) // 2) % 2 == odd], M[m], None, {"tuft": 0.7, "tuft2": 0.3})
+    band(B, M["accent"], c, 0.870, 0.070, 0.013, sag=0.012)
+    band(B, M["white"], c, 0.870, 0.018, 0.0165, sag=0.012)
+
+def w_apple(B, M, c, J, top):
+    sh = c["sh"]
+    ctr = Vector((0, 0, top - 0.010))
+    stem(B, M["pit"], ctr, {"tuft": 1}, 0.17, 0.013, (0.025, 0.01))
+    v, f, uv = leaf(ctr + Vector((0.018, 0, 0.105)), (0.85, 0.15, 0.45), (0, 0, 1), 0.21, 0.050, -0.32)
+    B.add(v, f, M["leaf"], uv, {"tuft": 0.4, "tuft2": 0.6})
+    # reading glasses
+    y = min(eye_center(c, 1).y - c["er"] * 0.50, face_point(c, 0, eye_center(c, 1).z).y) - 0.010
+    r, g = c["er"] * 1.18, c["eg"] * 1.02
+    z = eye_center(c, 1).z - 0.004
+    for s in (1, -1):
+        pts = [Vector((s * g + math.cos(k) * r, y + 0.040 * (abs(s * g + math.cos(k) * r) / 0.22) ** 2, z + math.sin(k) * r * 1.12)) for k in np.linspace(0, math.tau, 33)]
+        v, f, uv = tube(pts, 0.0068, 8, caps=False)
+        B.add(v, f, M["accent"], uv, {"top": 1})
+        a = max(pts, key=lambda p: p.x * s)
+        tp = sh(0.0 if s > 0 else math.pi, c["ft"])
+        v, f, uv = tube([a, Vector((tp.x + s * 0.010, a.y * 0.5, z + 0.01)), Vector((tp.x + s * 0.012, 0.03, z + 0.01))], 0.0058, 7)
+        B.add(v, f, M["accent"], uv, {"top": 1})
+    v, f, uv = tube([(g - r, y, z + 0.012), (0, y - 0.008, z + 0.026), (r - g, y, z + 0.012)], 0.0062, 7)
+    B.add(v, f, M["accent"], uv, {"top": 1})
+    # her good pearls
+    for i in range(30):
+        a = i / 30 * math.tau
+        p = sh(a, 0.375 - 0.050 * max(0, -math.sin(a)) ** 1.5) + Vector((math.cos(a), math.sin(a), 0)) * 0.010
+        v, f, uv = ellipsoid(p, (0.0215, 0.0215, 0.0215), 12, 8)
+        B.add(v, f, M["white"], uv, {"body": 1})
+
+def w_grape(B, M, c, J, top):
+    sh = c["sh"]
+    ez = eye_center(c, 1).z
+    rows = 9
+    for j in range(rows):
+        t = 0.10 + 0.84 * j / (rows - 1)
+        rad = sh(0, t).x
+        n = max(5, round(math.tau * rad / 0.150))
+        for i in range(n):
+            a = (i + 0.5 * (j % 2)) / n * math.tau
+            p = sh(a, t)
+            if p.y < 0 and ((p.x / 0.285) ** 2 + ((p.z - ez + 0.075) / 0.265) ** 2 < 1):      # keep the face clear
+                continue
+            if abs(p.z - J["armL"][0].z) < 0.060 and abs(math.cos(a)) > 0.90:      # and the shoulders
+                continue
+            k = 0.088 + 0.010 * math.sin(i * 2.7 + j * 1.9)
+            nrm = Vector((math.cos(a), math.sin(a), 0.0))
+            v, f, uv = ellipsoid(p - nrm * 0.022, (k, k, k * 1.06), 16, 11)
+            B.add(v, f, M["skin"], uv, wb2(p.z, J))
+    ctr = Vector((0, 0, top - 0.005))
+    stem(B, M["leaf"], ctr, {"tuft": 1}, 0.14, 0.017, (0.03, 0.01))
+    v, f, uv = tube([ctr + Vector((-0.075, 0, 0.128)), ctr + Vector((0.05, 0.012, 0.140)), ctr + Vector((0.135, 0.01, 0.128))], 0.013, 9)      # the bit of vine it was cut from
+    B.add(v, f, M["leaf"], uv, {"tuft": 0.7, "tuft2": 0.3})
+    for d, l, w in (((-0.75, -0.35, 0.10), 0.24, 0.075), ((-0.55, 0.70, 0.12), 0.21, 0.066), ((0.80, 0.45, 0.10), 0.20, 0.062)):
+        v, f, uv = leaf(ctr + Vector((0.01, 0, 0.115)), d, (0, 0, 1), l, w, -0.35, 9)
+        B.add(v, f, M["accent"], uv, {"tuft": 0.5, "tuft2": 0.5})
+    pts = [ctr + Vector((0.135 + 0.022 * math.cos(k * 2.3), -0.02 + 0.022 * math.sin(k * 2.3), 0.128 + 0.012 * k)) for k in np.linspace(0, 6, 26)]
+    v, f, uv = tube(pts, 0.0052, 6)
+    B.add(v, f, M["leaf2"], uv, {"tuft": 0.3, "tuft2": 0.7})
+
+WARDROBE = {"mango": w_mango, "melon": w_melon, "pine": w_pine, "banana": w_banana, "berry": w_berry, "lemon": w_lemon, "avo": w_avo, "dragon": w_dragon, "guava": w_guava, "orange": w_orange, "apple": w_apple, "grape": w_grape}
 
 for nm in args or CH:
     build(nm)

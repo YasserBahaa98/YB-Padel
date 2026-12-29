@@ -451,7 +451,7 @@ func test_sideways_tap() -> void:
 					ats.append(-at.z)
 	ats.sort()
 	print("    leaves %.1f to %.1f m from the net, middle %.1f" % [ats[0], ats[-1], ats[ats.size() / 2]])
-	h.ok(ats[0] < 3.0 and ats[-1] > 8.5, "anywhere along the side")
+	h.ok(ats[0] < 3.0 and ats[-1] > 7.0 and ats[-1] < 8.2, "from the doorway to the end of the first side glass")
 
 ## Hammered down, not dropped: quick to the floor, from just over the fence to 3 m above it, and never twice as far outside.
 func test_a_sideways_tap_is_quick() -> void:
